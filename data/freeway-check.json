@@ -1,0 +1,68 @@
+{
+  "trips": [
+    {
+      "ref": "I 680",
+      "from": 32817058,
+      "km": 6.81,
+      "elevatedWays": [
+        31993817,
+        156651840,
+        51383539
+      ],
+      "samples": 65200,
+      "maxHeightErrorM": 0.0279,
+      "maxHalfMeterGradePercent": 13.04
+    },
+    {
+      "ref": "CA 237",
+      "from": 5315072683,
+      "km": 0.696,
+      "elevatedWays": [],
+      "samples": 6420,
+      "maxHeightErrorM": 0,
+      "maxHalfMeterGradePercent": 6.08
+    },
+    {
+      "ref": "I 880",
+      "from": 1080420351,
+      "km": 6.627,
+      "elevatedWays": [],
+      "samples": 72008,
+      "maxHeightErrorM": 0,
+      "maxHalfMeterGradePercent": 4.06
+    },
+    {
+      "ref": "CA 237",
+      "from": 1068644387,
+      "km": 0.83,
+      "elevatedWays": [],
+      "samples": 7380,
+      "maxHeightErrorM": 0,
+      "maxHalfMeterGradePercent": 5.96
+    },
+    {
+      "ref": "I 880",
+      "from": 258474804,
+      "km": 6.917,
+      "elevatedWays": [],
+      "samples": 74749,
+      "maxHeightErrorM": 0,
+      "maxHalfMeterGradePercent": 2.81
+    },
+    {
+      "ref": "I 680",
+      "from": 313445252,
+      "km": 6.864,
+      "elevatedWays": [
+        51383538,
+        156651841,
+        183198733
+      ],
+      "samples": 51711,
+      "maxHeightErrorM": 0.013,
+      "maxHalfMeterGradePercent": 9.95
+    }
+  ],
+  "returns": 4,
+  "lanesSampledAtHalfMeterIntervals": 277468
+}

@@ -1,0 +1,61 @@
+{
+  "views": [
+    {
+      "label": "stop-ayer",
+      "node": 5372825614,
+      "from": 469919762,
+      "metres": 14,
+      "street": "Ayer Street"
+    },
+    {
+      "label": "stop-kennedy",
+      "node": 1343838915,
+      "from": 8568492075,
+      "metres": 12,
+      "street": "North Park Victoria Drive"
+    },
+    {
+      "label": "signal-calaveras",
+      "node": 3707882185,
+      "from": 8356250176,
+      "metres": 10,
+      "street": "North Park Victoria Drive"
+    },
+    {
+      "label": "signal-jacklin",
+      "node": 1703242167,
+      "from": 14103264800,
+      "metres": 7,
+      "street": "Jacklin Road"
+    },
+    {
+      "label": "signal-return",
+      "node": 3707882185,
+      "from": 8356250176,
+      "metres": 10,
+      "street": "North Park Victoria Drive"
+    },
+    {
+      "label": "stop-phone",
+      "node": 5372825614,
+      "from": 469919762,
+      "metres": 9,
+      "street": "Ayer Street"
+    }
+  ],
+  "cycle": [
+    {
+      "state": "green",
+      "seconds": 0.08333333333333333
+    },
+    {
+      "state": "yellow",
+      "seconds": 6.166666666666763
+    },
+    {
+      "state": "red",
+      "seconds": 9.500000000000101
+    }
+  ],
+  "errors": []
+}

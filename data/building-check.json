@@ -1,0 +1,80 @@
+{
+  "inCity": {
+    "footprints": 14012,
+    "modeled": 14001,
+    "omitted": 11,
+    "custom": 17,
+    "adjusted": 514,
+    "measuredHeights": 13942,
+    "fittedRoofs": 13386,
+    "estimatedRoofGeometry": 598,
+    "measuredColors": 13990,
+    "fittedWithColor": 13381,
+    "mapPreviews": 13016
+  },
+  "includingBuffer": {
+    "footprints": 16432,
+    "modeled": 16421,
+    "omitted": 11,
+    "custom": 17,
+    "adjusted": 696,
+    "measuredHeights": 16311,
+    "fittedRoofs": 15524,
+    "estimatedRoofGeometry": 880,
+    "measuredColors": 16344,
+    "fittedWithColor": 15481,
+    "mapPreviews": 14585
+  },
+  "roofBytes": 2323420,
+  "faces": 365329,
+  "nearVerticalOrZeroPlanArea": 76966,
+  "maximumRelativeAreaError": 0.009492225992436376,
+  "minimumWallToPavementM": 0.5156173570902212,
+  "canopyCandidates": 26465,
+  "sample": [
+    {
+      "osmId": 23979980,
+      "relativeP99": 14.15,
+      "roofRange": [
+        11.25,
+        11.25
+      ],
+      "color": "#acafb4",
+      "triangles": 8
+    },
+    {
+      "osmId": 23979994,
+      "relativeP99": 19.16,
+      "roofRange": [
+        14.34,
+        14.34
+      ],
+      "color": "#a4a9ae",
+      "triangles": 18
+    },
+    {
+      "osmId": 23980005,
+      "relativeP99": 19.18,
+      "roofRange": [
+        14.34,
+        14.34
+      ],
+      "color": "#a8acb2",
+      "triangles": 15
+    }
+  ],
+  "omittedIds": [
+    51382973,
+    304323237,
+    304323238,
+    304323239,
+    1206321106,
+    1374346720,
+    1386880162,
+    1386880163,
+    1386880169,
+    1386880171,
+    1386880180
+  ],
+  "notes": "The in-city count uses the OSM boundary with its interior holes, verified against the original import. Relative roof height is p99 minus ground. Frontages, fixtures and trees are approximations. Road edge tests sample the packed wall outlines, excluding custom landmarks."
+}

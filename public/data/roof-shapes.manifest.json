@@ -1,0 +1,49 @@
+{
+  "description": "Polygonal roofs fitted to class 6 lidar returns inside and near OSM building exteriors.",
+  "sources": [
+    "data/lidar-manifest.json",
+    "data/buildings.manifest.json"
+  ],
+  "credit": "NOAA Digital Coast, USGS 3DEP Santa Clara County 2020. Building outlines © OpenStreetMap contributors.",
+  "license": "Building-linked data licensed under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/",
+  "notice": "https://www.openstreetmap.org/copyright",
+  "importer": "scripts/fit_roofs.py",
+  "output": "src/generated/roof-shapes.json",
+  "outputSha256": "0f3700c54db89422578ea0bd32881b03876ba762dfa1d2e8296f4480a33255c9",
+  "lidarSummarySha256": "fb982e04f744ae1a8051cb24d687f1e176f5049b15ee615948a15b44cb868e1a",
+  "footprintsSha256": "e201f95e55af2f3d7690e292d9030a2bc404a00a72214c6799acfc3ab3ddb97c",
+  "projection": "Game-local easting X and southing Z at 2 cm offsets relative to the first footprint vertex. Y absolute NAVD88 elevation rounded to 1 cm. All coordinates stored in metres.",
+  "format": "buildings[osmId] = [exterior count, flat X Z Y vertices, flat triangle indices]. Exterior vertices first in positive X/Z area order. Vertical wall steps use two elevations at one X/Z. All nonvertical roof faces point upward.",
+  "method": [
+    "Align axes to the length-weighted orthogonal directions of the footprint. Find steps in adjacent 60 cm cells.",
+    "Vote for planar slopes and intercepts on each section, refit inliers, and combine planes where they match the observed points, penalizing extra faces.",
+    "Clip the inferred gables and hips to the footprint. Triangulate planar faces, add vertical step triangles, and compare the final mesh against retained interior returns.",
+    "Retry weak fits with a 35 cm inset or a lower step threshold, preserving the same validation sample and acceptance limits."
+  ],
+  "selection": "Coverage at least 60%, 28 interior returns, robust height 2.1 to 70 m and valid outlines 8 to 10,000 square metres up to 80 corners. Maximum 96 triangles. Within each accepted footprint median absolute residual at most 0.26 m, 80th percentile at most 0.68 m.",
+  "limitations": "Simplified geometry. Roof edges follow OSM walls. Overhangs, dormers, chimneys, irregular slopes or small rooftop objects may be missing. Residuals compare to the fitting samples, not independent survey checks.",
+  "summaries": 16352,
+  "fitted": 15541,
+  "excluded": {
+    "branched": 7,
+    "complexity": 117,
+    "coverage": 2,
+    "height": 8,
+    "inverted": 1,
+    "open": 1,
+    "outline": 62,
+    "residual": 593,
+    "sparse": 20
+  },
+  "triangles": {
+    "total": 350298,
+    "median": 18.0,
+    "maximum": 96
+  },
+  "interiorReturnsTestedOnAcceptedRoofs": 26603708,
+  "medianAcrossFittedBuildingsOfAbsoluteResidualsM": {
+    "p50": 0.0412,
+    "p80": 0.1147,
+    "p90": 0.3225
+  }
+}

@@ -1,0 +1,240 @@
+{
+  "layer": "Observed roof RGB estimates by OpenStreetMap footprint ID",
+  "source": "USDA National Agriculture Imagery Program 2022, California natural color. Served by the California Department of Fish and Wildlife.",
+  "service": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer",
+  "serviceInfo": "https://wildlife.ca.gov/Data/GIS/Map-Services",
+  "operation": "ImageServer exportImage. The service supports analysis and copying. No raw images are shipped.",
+  "acquired": "2026-12-12",
+  "license": "Public domain USDA NAIP imagery. The footprint-indexed derivative database is available under ODbL 1.0.",
+  "licenseSource": "https://data.usgs.gov/datacatalog/data/USGS:EROS5e83a340bf820c39",
+  "stateCatalogLicense": "Creative Commons Attribution",
+  "stateCatalogSource": "https://data.ca.gov/@california-department-of-fish-and-wildlife/naip-2022-60cm-california",
+  "attribution": "USDA NAIP 2022 via California Department of Fish and Wildlife. Footprints © OpenStreetMap contributors.",
+  "osmNotice": "https://www.openstreetmap.org/copyright",
+  "osmLicense": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "footprintSource": "data/buildings.manifest.json",
+  "footprintSha256": "e201f95e55af2f3d7690e292d9030a2bc404a00a72214c6799acfc3ab3ddb97c",
+  "output": "src/generated/roof-colors.json",
+  "outputSha256": "8730a6dc7f1511b58ec96f4c4a26b0980124ac0ff14ce0f665f4471fb64e2d3f",
+  "format": "OSM ID to [red,green,blue,confidence]. First three are observed 8-bit natural color values, treated as sRGB. Last is an evidence score from 0 to 1, not a probability. Scores below 0.35 are weak.",
+  "acquisitionDates": [
+    "20220518",
+    "20220519"
+  ],
+  "nativeResolutionM": 0.6,
+  "exportResolutionEPSG3857": 0.755,
+  "projection": "WGS84 footprints transformed to EPSG:3857, north-up rasters, 0.755 projected metres per pixel, approximately 0.60 m on the ground at Milpitas.",
+  "selection": "All retained OSM footprints, grouped spatially. Export extents cover entire footprints. The catalog query reports primary source rasters only.",
+  "method": "Sample pixel centers 1.5 m inside the footprint, reducing to about 0.2 m for small roofs. Exclude no-data, very dark, clipped and excess-green pixels. Reject strong color outliers. Take channel medians with at least six pixels and 20% retention.",
+  "confidence": "Clear pixel fraction weighted by sample count, median absolute RGB deviation, brightness and inset. Lower values indicate limited or inconsistent evidence.",
+  "limitations": "Estimates of overhead appearance on flight dates. Building dates, registration shifts, rooftop equipment, shade, trees, JPEG compression and courtyards can affect colors. No wall or facade colors measured.",
+  "all": {
+    "footprints": 16432,
+    "withSample": 16421,
+    "omitted": 11,
+    "atLeast035": 16355,
+    "atLeast060": 15285,
+    "medianConfidence": 0.759
+  },
+  "inCity": {
+    "footprints": 14012,
+    "withSample": 14008,
+    "omitted": 4,
+    "atLeast035": 14001,
+    "atLeast060": 13202,
+    "medianConfidence": 0.764
+  },
+  "rejected": {
+    "insufficientClearPixels": 7,
+    "excessiveOutliers": 2,
+    "deepShadow": 2
+  },
+  "catalog": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/query?where=Category%3D1&geometry=-121.94%2C37.39%2C-121.83%2C37.475&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Name%2CLowPS%2CCategory&returnGeometry=true&f=json",
+  "sourceRasters": [
+    {
+      "OBJECTID": 6520,
+      "Name": "m_3712133_ne_10_060_20220519_20220908",
+      "LowPS": 0.6,
+      "Category": 1
+    },
+    {
+      "OBJECTID": 6521,
+      "Name": "m_3712133_nw_10_060_20220519_20220908",
+      "LowPS": 0.6,
+      "Category": 1
+    },
+    {
+      "OBJECTID": 6522,
+      "Name": "m_3712133_se_10_060_20220519_20220908",
+      "LowPS": 0.6,
+      "Category": 1
+    },
+    {
+      "OBJECTID": 6523,
+      "Name": "m_3712133_sw_10_060_20220519_20220908",
+      "LowPS": 0.6,
+      "Category": 1
+    },
+    {
+      "OBJECTID": 6525,
+      "Name": "m_3712134_nw_10_060_20220518_20220908",
+      "LowPS": 0.6,
+      "Category": 1
+    },
+    {
+      "OBJECTID": 6527,
+      "Name": "m_3712134_sw_10_060_20220518_20220908",
+      "LowPS": 0.6,
+      "Category": 1
+    }
+  ],
+  "exports": [
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13573173.520%2C4502533.590%2C-13571572.165%2C4503854.840&bboxSR=3857&imageSR=3857&size=2121%2C1750&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "fd3a44cb6cf800fbaf92acb09cc3fb4ef6916c2c7485896a7406bb8982b0faf5",
+      "width": 2121,
+      "height": 1750,
+      "buildings": 278
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13573027.050%2C4500177.235%2C-13571540.455%2C4502503.390&bboxSR=3857&imageSR=3857&size=1969%2C3081&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "3627092c843634589c714b073c6e5109695ebb5c0330db986a1b9969a211df34",
+      "width": 1969,
+      "height": 3081,
+      "buildings": 269
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13573162.950%2C4497911.480%2C-13571558.575%2C4500263.305&bboxSR=3857&imageSR=3857&size=2125%2C3115&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "36e265e9e2d47635fee2cfa428c4a6062db0b896a03f2aee3ee23057a014219e",
+      "width": 2125,
+      "height": 3115,
+      "buildings": 334
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13573843.960%2C4495666.865%2C-13571559.330%2C4498011.895&bboxSR=3857&imageSR=3857&size=3026%2C3106&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "b1e89b226d280606fcb0e2f3766a9ce8e9b2b1454efbe67ba13979996b5a4ce1",
+      "width": 3026,
+      "height": 3106,
+      "buildings": 126
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13573015.725%2C4493912.245%2C-13571552.535%2C4495769.545&bboxSR=3857&imageSR=3857&size=1938%2C2460&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "ec5d784aa7eb0a2e6a7a3fd36dfdd0894efb40ae8a2e4fcdb39f150e3f219d72",
+      "width": 1938,
+      "height": 2460,
+      "buildings": 117
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13571615.955%2C4502493.575%2C-13569310.940%2C4504781.225&bboxSR=3857&imageSR=3857&size=3053%2C3030&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "551d42f65e3a03b57417996c672c4b66705bb808a160806e1794c8cc78dfa322",
+      "width": 3053,
+      "height": 3030,
+      "buildings": 2126
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13571601.610%2C4500240.655%2C-13569304.900%2C4502535.100&bboxSR=3857&imageSR=3857&size=3042%2C3039&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "62102dc80f0a6a4423f7249934251a46a1ae8f1b0abeb4725c32611516ae57cc",
+      "width": 3042,
+      "height": 3039,
+      "buildings": 2767
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13571627.280%2C4497983.960%2C-13569249.785%2C4500270.855&bboxSR=3857&imageSR=3857&size=3149%2C3029&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "c1ac907439fe281cc3069b468f5f9d113aea13a3bae3e9a56430d1a7fede7a09",
+      "width": 3149,
+      "height": 3029,
+      "buildings": 1085
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13571668.050%2C4495666.110%2C-13569253.560%2C4498019.445&bboxSR=3857&imageSR=3857&size=3198%2C3117&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "933482c9bcf10ecb932c00a193ab85cc90e904e23bc2dcfd55ba7669b944c55d",
+      "width": 3198,
+      "height": 3117,
+      "buildings": 1167
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13571633.320%2C4493950.750%2C-13569271.680%2C4495758.220&bboxSR=3857&imageSR=3857&size=3128%2C2394&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "461984bb411ad807ac535ef46ce4f6a593bef40e9d953e5a09b66d7faa52c2dd",
+      "width": 3128,
+      "height": 2394,
+      "buildings": 266
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13569333.590%2C4502511.695%2C-13567477.800%2C4503860.880&bboxSR=3857&imageSR=3857&size=2458%2C1787&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "e9d0644f0ad71e43cf81237e2792b40207fd6b6143de21b86ebf8c9a76af406c",
+      "width": 2458,
+      "height": 1787,
+      "buildings": 56
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13569335.855%2C4500239.900%2C-13567038.390%2C4502533.590&bboxSR=3857&imageSR=3857&size=3043%2C3038&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "8b4e9845c3d563e152bbd0efe70a4c088471b3ac3c57e371fccff2221e39819c",
+      "width": 3043,
+      "height": 3038,
+      "buildings": 2074
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13569356.240%2C4497869.200%2C-13567039.145%2C4500285.200&bboxSR=3857&imageSR=3857&size=3069%2C3200&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "459b5ce17a5e9d4fd39bcae2fcfaba0b6cb6ab9227ecc24856948e9cb73c448d",
+      "width": 3069,
+      "height": 3200,
+      "buildings": 1752
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13569381.155%2C4495664.600%2C-13566996.865%2C4498042.095&bboxSR=3857&imageSR=3857&size=3158%2C3149&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "3d075fff52bc331a16be92ab56e3c5e6c24da4c22e6b53dc32ec88a929aca882",
+      "width": 3158,
+      "height": 3149,
+      "buildings": 934
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13569368.320%2C4494911.110%2C-13568189.010%2C4495752.935&bboxSR=3857&imageSR=3857&size=1562%2C1115&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "aa46467e03bf57c9f0944fd92977d413bbdd654c882de4eb8e0f7e1b588a200d",
+      "width": 1562,
+      "height": 1115,
+      "buildings": 41
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13566248.660%2C4502621.170%2C-13565844.735%2C4502972.245&bboxSR=3857&imageSR=3857&size=535%2C465&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "55426a57dbce6a21ec5e513401f6aeeeacbc0f1f2ee8296b4eb5bd2376201ac8",
+      "width": 535,
+      "height": 465,
+      "buildings": 3
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13567079.160%2C4500210.455%2C-13565666.555%2C4501749.145&bboxSR=3857&imageSR=3857&size=1871%2C2038&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "cb37c53a6e8d558777e436655666d6637d0ae3eda20345d1c936c12e5730dcec",
+      "width": 1871,
+      "height": 2038,
+      "buildings": 84
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13567070.100%2C4497967.350%2C-13564852.665%2C4500267.835&bboxSR=3857&imageSR=3857&size=2937%2C3047&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "53a0b53e90be8d2517ab95ebb5ee600d23c383fdf6973dda10e17f3786a9c22a",
+      "width": 2937,
+      "height": 3047,
+      "buildings": 1945
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13567085.955%2C4496786.530%2C-13564828.505%2C4498013.405&bboxSR=3857&imageSR=3857&size=2990%2C1625&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "6bcb76d40126dee2ff4083e4fb335cec88248a7a264c065aff2612acc54f07aa",
+      "width": 2990,
+      "height": 1625,
+      "buildings": 951
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13564465.350%2C4502560.015%2C-13564033.490%2C4502870.320&bboxSR=3857&imageSR=3857&size=572%2C411&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "236cbdfb44629fdd62a0c992b78f6b27fce63bbe0459537c360ea097f12420c1",
+      "width": 572,
+      "height": 411,
+      "buildings": 10
+    },
+    {
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-13564718.275%2C4500566.815%2C-13562805.860%2C4502375.040&bboxSR=3857&imageSR=3857&size=2533%2C2395&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B6520%2C6521%2C6522%2C6523%2C6525%2C6527%5D%7D&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+      "sha256": "988ee30e3e73d333141cee5394d76668fb1182bc723b425c1f7dd0ffce41f2df",
+      "width": 2533,
+      "height": 2395,
+      "buildings": 47
+    }
+  ]
+}

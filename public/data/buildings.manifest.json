@@ -1,0 +1,252 @@
+{
+  "layer": "OpenStreetMap building exteriors and grounds",
+  "source": "https://download.geofabrik.de/north-america/us/california/norcal/norcal-261211.osm.pbf",
+  "acquired": "2026-12-12",
+  "sourceSha256": "769fc4abd8ac253bb47f28d023d9bda7f1a2fbd0e1c6ec4da327662a14d1897d",
+  "sourceDigestScope": "OSM XML subset from scripts/roads_clip.py",
+  "cropWestSouthEastNorth": [
+    -121.936,
+    37.392,
+    -121.833,
+    37.471
+  ],
+  "cityBoundary": "https://www.openstreetmap.org/relation/112134",
+  "cityBoundaryFile": "data/roads-city.json",
+  "selection": "Exterior rings intersecting Milpitas with a 360 m scenery buffer.",
+  "projection": "WGS 84 in longitude, latitude degrees. The crop and game share a local east/south metre grid.",
+  "originLongitudeLatitude": [
+    -121.884355,
+    37.4355405
+  ],
+  "attribution": "© OpenStreetMap contributors",
+  "notice": "https://www.openstreetmap.org/copyright",
+  "databaseLicense": "Open Database License 1.0 https://opendatacommons.org/licenses/odbl/1-0/",
+  "output": "src/generated/buildings.json",
+  "outputSha256": "e201f95e55af2f3d7690e292d9030a2bc404a00a72214c6799acfc3ab3ddb97c",
+  "counts": {
+    "buildings": 16432,
+    "intersectCity": 14012,
+    "bufferOnly": 2420,
+    "grounds": 703,
+    "groundsByType": {
+      "parking": 206,
+      "golf_course": 2,
+      "park": 51,
+      "school": 19,
+      "playground": 101,
+      "pitch": 316,
+      "sports_centre": 8
+    },
+    "measuredOrTaggedHeight": 1538,
+    "taggedLevels": 124
+  },
+  "publicLandmarkReferences": {
+    "Victorian Square": "https://images3.loopnet.com/d2/pOPNDWesXzE-BpD2fFj8ZO2lEAFAcYbuT0ft6FhNPpk/document.pdf",
+    "Ocean Supermarket": "https://www.loopnet.com/Listing/20-60-S-Park-Victoria-Dr-Milpitas-CA/41504489/",
+    "Calaveras Dempsey Retail": "https://www.loopnet.com/Listing/49-91-Dempsey-Rd-Milpitas-CA/40218457/",
+    "Cardoza Park and Milpitas Sports Center": "https://www.milpitas.gov/Facilities/Facility/Details/Cardoza-Park-10",
+    "Milpitas Transit Center": "https://www.bart.gov/stations/mlpt",
+    "Ed R. Levin County Park at Downing Road": "https://files.santaclaracounty.gov/exjcpb1516/2025-09/ed-r-levin-brochure-cover.pdf",
+    "Great Mall": "https://www.milpitas.gov/DocumentCenter/View/1173/Metro-Specific-Plan-Adopted-February-7-2023-PDF",
+    "Milpitas City Hall": "https://www.milpitas.gov/Facilities/Facility/Details/Milpitas-Community-Center-74",
+    "Milpitas Square": "https://www.milpitas.gov/DocumentCenter/View/5665/Milpitas-Final-Citywide-Travel-Safety-Plan_03282024-PDF"
+  },
+  "publicLandmarkGeometry": [
+    {
+      "name": "Milpitas Square",
+      "way": 26448796,
+      "centerXZ": [
+        -2911.24,
+        1458.92
+      ],
+      "boundsXZ": [
+        -3076.98,
+        1263.46,
+        -2760.22,
+        1682.58
+      ]
+    },
+    {
+      "name": "Cardoza Park",
+      "way": 38097161,
+      "centerXZ": [
+        48.17,
+        -527.54
+      ],
+      "boundsXZ": [
+        -128.44,
+        -770.11,
+        222.54,
+        -296.08
+      ]
+    },
+    {
+      "name": "Victorian Square",
+      "way": 39041820,
+      "centerXZ": [
+        -119.94,
+        -64.43
+      ],
+      "boundsXZ": [
+        -189.19,
+        -91.24,
+        -49.99,
+        -38.01
+      ]
+    },
+    {
+      "name": "Higuera Adobe Park",
+      "way": 39226029,
+      "centerXZ": [
+        -1099.6,
+        -2548.44
+      ],
+      "boundsXZ": [
+        -1171.94,
+        -2646.76,
+        -1019.7,
+        -2440.12
+      ]
+    },
+    {
+      "name": "Milpitas High School",
+      "way": 39226211,
+      "centerXZ": [
+        -1612.99,
+        -1669.12
+      ],
+      "boundsXZ": [
+        -1816.85,
+        -1952.0,
+        -1338.69,
+        -1387.5
+      ]
+    },
+    {
+      "name": "McCarthy Center",
+      "way": 40479316,
+      "centerXZ": [
+        -3294.47,
+        -169.24
+      ],
+      "boundsXZ": [
+        -3511.9,
+        -871.96,
+        -3098.61,
+        347.46
+      ]
+    },
+    {
+      "name": "Milpitas City Hall",
+      "way": 157811593,
+      "centerXZ": [
+        -1301.91,
+        293.24
+      ],
+      "boundsXZ": [
+        -1339.91,
+        257.04,
+        -1263.83,
+        324.29
+      ]
+    },
+    {
+      "name": "Dixon Landing Park",
+      "way": 158914044,
+      "centerXZ": [
+        -2787.92,
+        -1881.93
+      ],
+      "boundsXZ": [
+        -2926.7,
+        -2025.54,
+        -2655.84,
+        -1742.94
+      ]
+    },
+    {
+      "name": "Great Mall",
+      "way": 158925764,
+      "centerXZ": [
+        -1144.44,
+        2218.34
+      ],
+      "boundsXZ": [
+        -1372.79,
+        1892.05,
+        -915.03,
+        2522.79
+      ]
+    },
+    {
+      "name": "Hillcrest Park",
+      "way": 197883817,
+      "centerXZ": [
+        1632.23,
+        1286.34
+      ],
+      "boundsXZ": [
+        1536.59,
+        1151.72,
+        1766.5,
+        1430.82
+      ]
+    },
+    {
+      "name": "Milpitas Town Center",
+      "way": 252248586,
+      "centerXZ": [
+        -1084.07,
+        105.35
+      ],
+      "boundsXZ": [
+        -1441.0,
+        -42.57,
+        -818.77,
+        275.66
+      ]
+    },
+    {
+      "name": "Milpitas Transit Center",
+      "way": 394227414,
+      "centerXZ": [
+        -592.99,
+        2814.26
+      ],
+      "boundsXZ": [
+        -632.21,
+        2743.43,
+        -554.04,
+        2875.11
+      ]
+    },
+    {
+      "name": "Alviso Adobe Park",
+      "way": 546665040,
+      "centerXZ": [
+        1208.29,
+        -278.29
+      ],
+      "boundsXZ": [
+        1166.46,
+        -313.09,
+        1279.62,
+        -225.0
+      ]
+    },
+    {
+      "name": "Ed R. Levin County Park at Downing Road",
+      "node": 65548770,
+      "centerXZ": [
+        2358.41,
+        -1155.6
+      ]
+    }
+  ],
+  "approximations": [
+    "Only complete closed exterior ways. Courtyards, multipart rings split across several ways, roof-only covers and sheds omitted.",
+    "Rings omit the repeated closing point. osmId identifies the exterior way, including for multipolygons.",
+    "Five public venue labels attached to representative outlines. Tenant names may refer to part of a strip.",
+    "Original stylized models and inferred heights where source tags are absent. No facade imagery or street addresses."
+  ]
+}

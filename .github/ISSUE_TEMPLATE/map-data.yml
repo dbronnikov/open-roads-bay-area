@@ -1,0 +1,28 @@
+name: Map or data correction
+description: Report missing coverage, inaccurate geometry, or a source/provenance issue.
+title: "Map/data: "
+labels: ["map-data"]
+body:
+  - type: textarea
+    id: location
+    attributes:
+      label: Location
+      description: Give a public street, intersection, landmark, or coordinate. Do not submit a private address.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Public source or evidence
+      description: Link the public source and include its date/license if known.
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: Include a route, search term, screenshot, or check command if applicable.

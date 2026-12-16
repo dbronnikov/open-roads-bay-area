@@ -1,0 +1,180 @@
+{
+  "visits": [
+    {
+      "name": "Koi Palace",
+      "x": -2756.434602511698,
+      "z": 1817.086088938156,
+      "parking": true,
+      "travel": 1.2317441444257826
+    },
+    {
+      "name": "Tandoori Pizza",
+      "x": -76.02107922080887,
+      "z": -47.29849427938523,
+      "parking": true,
+      "travel": 1.2495375238968065
+    },
+    {
+      "name": "Sea Wagyu House",
+      "x": -1063.953303186795,
+      "z": 211.98873331218303,
+      "parking": true,
+      "travel": 1.1574958211565407
+    },
+    {
+      "name": "Nike Factory Store",
+      "x": -1013.9356664570656,
+      "z": 2097.7836403053007,
+      "parking": true,
+      "travel": 1.250147871838955
+    },
+    {
+      "name": "Northwood Plaza",
+      "x": -375.93876979727145,
+      "z": 3078.402385267677,
+      "parking": true,
+      "travel": 1.2588553843384542
+    },
+    {
+      "name": "Hashi Market",
+      "x": -1437.0311975349584,
+      "z": 242.9373147050833,
+      "parking": true,
+      "travel": 1.254484236277855
+    },
+    {
+      "name": "Foothill Square",
+      "x": -1605.8944061490533,
+      "z": -1299.2396761964637,
+      "parking": true,
+      "travel": 1.1800250035133761
+    },
+    {
+      "name": "Marathon · N Park Victoria",
+      "x": 26.86,
+      "z": -51.81,
+      "parking": true,
+      "travel": 2.969770958377829
+    },
+    {
+      "name": "76 · S Park Victoria",
+      "x": -6.21,
+      "z": 34.47,
+      "parking": true,
+      "travel": 3.035410533316928
+    },
+    {
+      "name": "Shell · E Calaveras",
+      "x": -610.95,
+      "z": 212.38,
+      "parking": true,
+      "travel": 3.04321128753031
+    },
+    {
+      "name": "Shell · Jacklin Road",
+      "x": -731.6560850525572,
+      "z": -1229.6632438854745,
+      "parking": true,
+      "travel": 3.0970011694435033
+    },
+    {
+      "name": "ARCO · Landess Avenue",
+      "x": 782.77,
+      "z": 2148.39,
+      "parking": true,
+      "travel": 2.9320579898369274
+    },
+    {
+      "name": "Chevron · S Park Victoria",
+      "x": 857.14,
+      "z": 2120.16,
+      "parking": true,
+      "travel": 2.957603792000328
+    },
+    {
+      "name": "Chevron · Great Mall",
+      "x": -1220.63,
+      "z": 2514.53,
+      "parking": true,
+      "travel": 3.0528668365625515
+    },
+    {
+      "name": "City Gas · N Main Street",
+      "x": -1977.59,
+      "z": 526.71,
+      "parking": true,
+      "travel": 3.0366962020634864
+    },
+    {
+      "name": "76 · W Calaveras",
+      "x": -2253.02,
+      "z": 855.31,
+      "parking": true,
+      "travel": 3.0031886834952157
+    },
+    {
+      "name": "Gulf · S Abbott Avenue",
+      "x": -2571.11,
+      "z": 943.24,
+      "parking": true,
+      "travel": 3.040869133095202
+    },
+    {
+      "name": "ARCO · S Abbott Avenue",
+      "x": -2638.77,
+      "z": 844.88,
+      "parking": true,
+      "travel": 3.0092730634591764
+    },
+    {
+      "name": "Shell · S Main Street",
+      "x": -1604.72,
+      "z": 3414.33,
+      "parking": true,
+      "travel": 3.005531429783598
+    },
+    {
+      "name": "Rotten Robbie · S Main Street",
+      "x": -1681.560134998875,
+      "z": 3417.973000449998,
+      "parking": true,
+      "travel": 3.055725841286648
+    },
+    {
+      "name": "Shell · N Milpitas",
+      "x": -2434.45,
+      "z": -2462.95,
+      "parking": true,
+      "travel": 3.016658321998628
+    },
+    {
+      "name": "76 · N Milpitas",
+      "x": -2315.35,
+      "z": -2102.85,
+      "parking": true,
+      "travel": 2.9951263170991775
+    },
+    {
+      "name": "Chevron · California Circle",
+      "x": -3227.7288496265805,
+      "z": -1830.7708993886101,
+      "parking": true,
+      "travel": 3.049317104586034
+    },
+    {
+      "name": "Chevron · N McCarthy",
+      "x": -3454.817727211227,
+      "z": -1658.0432734690876,
+      "parking": true,
+      "travel": 3.01488315140737
+    },
+    {
+      "name": "Chevron · Cypress Drive",
+      "x": -3293.13,
+      "z": 1564.57,
+      "parking": true,
+      "travel": 2.891383982499105
+    }
+  ],
+  "issues": []
+}

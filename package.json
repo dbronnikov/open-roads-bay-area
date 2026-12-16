@@ -1,0 +1,34 @@
+{
+  "name": "open-roads-bay-area",
+  "version": "3.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "start": "node scripts/serve.mjs",
+    "bake": "node scripts/bake.mjs",
+    "build": "tsc --noEmit && vite build",
+    "test": "node scripts/check.mjs && node scripts/city-check.mjs && node scripts/building-check.mjs && node scripts/parking-check.mjs && node scripts/freeway-check.mjs && node scripts/controls-check.mjs && node scripts/commerce-check.mjs && node scripts/rail-check.mjs",
+    "smoke:controls": "node scripts/controls-smoke.mjs",
+    "smoke:freeway": "node scripts/freeway-smoke.mjs",
+    "smoke:parking": "node scripts/parking-smoke.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:garage": "node scripts/garage-smoke.mjs",
+    "smoke:mobile": "node scripts/mobile-smoke.mjs",
+    "smoke:commerce": "node scripts/commerce-smoke.mjs",
+    "smoke:city-hall": "node scripts/city-hall-smoke.mjs",
+    "smoke:rail": "node scripts/rail-smoke.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "playwright": "^1.58.2",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}

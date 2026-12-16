@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Open Roads: Bay Area</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Choose from 11 cars and drive through the Bay Area. Explore public roads, neighborhoods, landmarks, and open-world routes with touch controls or a keyboard." />
+    <meta name="robots" content="noindex" />
+    <meta property="og:title" content="Open Roads: Bay Area" />
+    <meta property="og:type" content="website" />
+    <meta property="og:description" content="An open-world 3D driving game built from public Bay Area data." />
+    <meta name="theme-color" content="#211d44" />
+    <link rel="icon" href="./sunset.svg" />
+  </head>
+  <body>
+    <canvas id="scene" aria-label="3D driving game"></canvas>
+    <div id="loading" role="status">
+      <img src="./sunset.svg" alt="" />
+      <div>MILPITAS <em>AFTER HOURS</em></div>
+      <progress aria-label="Loading game" id="loadProgress" max="100" value="0"></progress>
+      <span id="loadStatus">Loading Milpitas</span>
+    </div>
+    <div id="hud">
+      <header>
+        <img alt="" src="./sunset.svg" />
+        <div>MILPITAS<span>AFTER HOURS</span></div>
+      </header>
+      <button id="openGarage" type="button" aria-label="Open garage" aria-haspopup="dialog" title="Choose a car (G)">
+        <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M3 10 6 4q.5-1 2-1h12q1.5 0 2 1l3 6M3 10h22l1 2v6H2v-6ZM5 18v3m18-3v3M6 14h2m12 0h2M2 8l2 1m22-1-2 1"/></svg>
+        <span>Garage</span><kbd>G</kbd>
+      </button>
+      <aside>
+        <div class="pin">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z" />
+            <circle cx="12" cy="9" r="3.2" />
+          </svg>
+        </div>
+        <div>
+          <b id="street">Ayer Street</b>
+          <div id="meta"></div>
+        </div>
+      </aside>
+      <div id="cue" hidden>
+        <svg viewBox="0 0 32 32"><path d="M25 27v-8a7 7 0 0 0-7-7H5m7-7-7 7 7 7" /></svg><span></span>
+      </div>
+      <button id="nav" type="button" aria-label="Open map">
+        <canvas id="radar" width="420" height="420"></canvas><span>Map</span>
+      </button>
+      <div id="dash">
+        <canvas id="dial" width="520" height="430"></canvas>
+        <div id="speed">0</div>
+        <div id="unit">MPH</div>
+        <div id="gear">N</div>
+      </div>
+      <div id="guide">
+        <span><kbd>WASD</kbd> Drive</span><span><kbd>Space</kbd> Handbrake</span
+        ><span><kbd>C</kbd> Camera</span><span><kbd>R</kbd> Reset</span><span><kbd>M</kbd> Map</span>
+      </div>
+      <div id="touchTools" role="group" aria-label="Driving options">
+        <button id="soundPad" aria-label="Mute sound" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+          <path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
+        </button>
+        <button id="cameraPad" aria-label="Wide chase camera" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <button id="resetPad" aria-label="Reset car on road. Hold to return to Ayer Street.">
+          <svg viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1.2 7M4 4v6h6"/></svg>
+        </button>
+      </div>
+      <div id="steering" role="group" aria-label="Steering">
+        <button id="steerLeft" aria-label="Steer left">
+          <svg viewBox="0 0 32 32"><path d="m21 5-11 11 11 11"/></svg>
+        </button>
+        <button id="steerRight" aria-label="Steer right">
+          <svg viewBox="0 0 32 32"><path d="m11 5 11 11-11 11"/></svg>
+        </button>
+      </div>
+      <div id="pedals" role="group" aria-label="Pedals">
+        <button id="driftPad" aria-label="Handbrake to drift">
+          <svg viewBox="0 0 30 26">
+            <g transform="rotate(-10 15 11)"><path d="m6 9 2-5q.3-1 2-1h10q1.7 0 2 1l2 5M5 14V9h20v5Zm2 1v1m16-1v1M8 11.5h2m10 0h2"/></g>
+            <path d="M9 19c-9 1 4 3-5 6m17-7c-10 2 5 3-6 7"/>
+          </svg>Drift
+        </button>
+        <button id="brakePad" aria-label="Brake, hold to reverse">
+          <svg viewBox="0 0 40 28"><rect x="3" y="4" width="34" height="20" rx="5"/><path d="m11 10-2 8m8-8-2 8m8-8-2 8m8-8-2 8"/></svg>
+          <span>Brake</span>
+        </button>
+        <button id="goPad" aria-label="Accelerate">
+          <svg viewBox="0 0 28 40"><rect x="4" y="3" width="20" height="34" rx="5"/><path d="M11 10v20m6-20v20"/></svg>
+          <span>Gas</span>
+        </button>
+      </div>
+      <div id="toast" role="status"></div>
+    </div>
+    <div id="credit">
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+      &nbsp; · &nbsp; <a href="./credits.html" target="_blank" rel="noopener">Data &amp; credits</a>
+    </div>
+    <section id="preview" hidden aria-label="Building view">
+      <div class="location">
+        <h2 id="viewName"></h2>
+        <div><i id="viewColor"></i><span id="viewInfo"></span></div>
+      </div>
+      <div id="siteIcon" hidden>
+        <svg viewBox="0 0 40 50">
+          <path
+            d="M20 48C15 39 2 30 2 19a18 18 0 0 1 36 0c0 11-13 20-18 29z"
+            stroke="#211a37"
+            stroke-width="2"
+            fill="#64ffe4"
+          />
+          <circle cx="20" cy="19" r="7" fill="#1e1a39" />
+        </svg>
+      </div>
+      <div id="viewTools">
+        <button id="viewMap">Map <kbd>M</kbd></button>
+        <button id="viewNow">See the block</button>
+        <button id="driveNow">Drive from here</button>
+      </div>
+    </section>
+    <div id="pause" hidden>
+      <section id="sheet" aria-label="Milpitas street map">
+        <div id="topbar">
+          <div id="mapbrand">
+            <img src="./sunset.svg" alt="" />
+            <h1>Milpitas <em>After Hours</em></h1>
+          </div>
+          <div id="status"><i></i> FREE DRIVE</div>
+          <button id="mapGarage" aria-haspopup="dialog">Garage <kbd>G</kbd></button>
+          <button id="resume">Resume <kbd>Esc</kbd></button>
+        </div>
+        <div id="mapbody">
+          <div id="directory">
+            <label id="searchline"
+              ><svg viewBox="0 0 24 24">
+                <circle cx="10" cy="10" r="6.8" />
+                <path d="m15 15 6 6" /></svg
+              ><input
+                type="search"
+                id="search"
+                placeholder="Search streets or places"
+                aria-label="Search streets or places"
+                autocomplete="off"
+                spellcheck="false"
+            /></label>
+            <div id="summary"></div>
+            <div id="matches"></div>
+            <div id="selection" hidden>
+              <button id="dismiss" aria-label="Clear selection">×</button>
+              <div id="placeName"></div>
+              <div id="placeInfo"></div>
+              <div id="actions">
+                <button id="route">Set route</button><button id="travel">Start here</button>
+              </div>
+            </div>
+            <button id="cancelRoute" hidden>Clear active route</button>
+          </div>
+          <div id="atlas">
+            <canvas id="big" aria-label="Drag to pan, click a street to choose a destination"></canvas>
+            <div id="mapTools">
+              <button id="locate" aria-label="Center on car" title="Center on car">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="7.5" />
+                  <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+                  <path d="M12 1v4m-11 7h4m7 11v-4m11-7h-4" />
+                </svg>
+              </button>
+              <button id="fit" aria-label="Fit city" title="Fit city">
+                <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>
+              </button>
+              <button id="plus" aria-label="Zoom in">+</button
+              ><button id="minus" aria-label="Zoom out">−</button>
+            </div>
+            <div id="mapHint">
+              Click a street to explore &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Drag to pan
+            </div>
+          </div>
+        </div>
+        <footer>
+          <span>WASD / arrows &nbsp; Drive</span><span>Space &nbsp; Handbrake</span
+          ><span>C &nbsp; Camera</span><span>R &nbsp; Reset</span><span>H &nbsp; HUD</span
+          ><span>F &nbsp; Sound</span><span>T &nbsp; Trains</span><span>M &nbsp; Map</span>
+        </footer>
+      </section>
+    </div>
+    <dialog id="garage" aria-labelledby="garageTitle">
+      <div class="garageLayout">
+        <div class="garageBar">
+          <img src="./sunset.svg" alt="" />
+          <h2 id="garageTitle">Garage</h2>
+          <span id="garageCount"></span>
+          <button id="garageBack">Back <kbd>Esc</kbd></button>
+        </div>
+        <div id="fleet" role="group" aria-label="Choose a vehicle"></div>
+        <div id="showroom">
+          <div class="vehicleHeader" aria-live="polite" aria-atomic="true">
+            <div id="vehicleMake"></div>
+            <h3 id="vehicleName"></h3>
+            <div id="vehicleEngine"></div>
+          </div>
+          <div class="stage">
+            <canvas id="turntable" aria-label="Vehicle preview. Drag to rotate."></canvas>
+            <span><svg viewBox="0 0 32 18" aria-hidden="true"><path d="M10 14C-2 12-1 3 16 3s18 9 6 11M25 10l-4 4 5 2"/></svg>Drag to rotate</span>
+          </div>
+          <dl id="performance">
+            <div><dt>Power</dt><dd><b id="carPower"></b> hp</dd></div>
+            <div><dt>Weight</dt><dd><b id="carMass"></b> lb</dd></div>
+            <div><dt>0–60 mph</dt><dd><b id="carSprint"></b> s</dd></div>
+            <div><dt>Top speed</dt><dd><b id="carTop"></b> mph</dd></div>
+            <div><dt>Turn radius</dt><dd><b id="carRadius"></b> ft</dd></div>
+          </dl>
+          <div class="garageActions">
+            <p id="carFeel"></p>
+            <button id="garageDrive">Drive <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

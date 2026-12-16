@@ -1,0 +1,221 @@
+{
+  "updates": {
+    "w39042025": {
+      "name": "Gohan Sushi",
+      "previous": "Sushi King",
+      "kind": "restaurant",
+      "address": "74 Ranch Drive",
+      "source": "https://eservices.sccgov.org/facilityinspection/Home/ShowDetail/PR0307949"
+    },
+    "n3330495619": {
+      "name": "Idly Express",
+      "previous": "Lotus",
+      "kind": "fast_food",
+      "address": "131 Ranch Drive",
+      "source": "https://www.idlyexpress.com/"
+    },
+    "n3330495618": {
+      "name": "Ramen 101",
+      "previous": "Happi House",
+      "kind": "restaurant",
+      "address": "133 Ranch Drive",
+      "source": "https://eservices.sccgov.org/facilityinspection/Home/ShowHistory/PR0306809"
+    },
+    "n1700616948": {
+      "name": "The Sandwich Spot",
+      "previous": "Subway",
+      "kind": "fast_food",
+      "address": "176 Ranch Drive",
+      "source": "https://www.thesandwichspotmilpitas.com/order-online"
+    },
+    "n4365393889": {
+      "name": "Mr. Hello",
+      "previous": "Green Barn",
+      "kind": "restaurant",
+      "address": "190 Ranch Drive",
+      "source": "https://eservices.sccgov.org/facilityinspection/Home/ShowHistory/PR0330650"
+    },
+    "n1700616938": {
+      "name": "Aria Dining & Banquets",
+      "previous": "Home Town Buffet",
+      "kind": "restaurant",
+      "address": "212 Ranch Drive",
+      "source": "https://stgencep.sccgov.org/sccdineout/INSPECTIONREPORT_DAUXD3HQ4.pdf#page=1"
+    },
+    "n8921266378": {
+      "name": "The Nail House",
+      "previous": "Pink N' Nail Spa",
+      "kind": "beauty",
+      "address": "238 Ranch Drive",
+      "source": "https://thenailhouseca.com/contact-us"
+    },
+    "n13135443601": {
+      "name": "Michaels",
+      "previous": "Michael's Arts and Crafts",
+      "kind": "art",
+      "address": "153 Ranch Drive",
+      "source": "https://locations.michaels.com/CA/milpitas/5153"
+    },
+    "n3248794862": {
+      "name": "Ross Dress for Less",
+      "previous": "Ross",
+      "kind": "department_store",
+      "address": "239 Ranch Road #8",
+      "source": "https://jobs.rossstores.com/search/jobdetails/retail-associate/c55e2be3-f551-43b2-a424-793fbf02a4e2"
+    },
+    "n6715012777": {
+      "name": "BMO Bank",
+      "previous": "Bank of the West",
+      "kind": "bank",
+      "address": "1360 East Calaveras Boulevard",
+      "source": "https://usbranches.bmo.com/ca/milpitas/tk607136/"
+    },
+    "n8325691350": {
+      "name": "Fifth Third Bank",
+      "previous": "Comerica Bank",
+      "kind": "bank",
+      "address": "1289 South Park Victoria Drive",
+      "source": "https://locations.53.com/ca/milpitas/1289-s-park-victoria-dr.html"
+    },
+    "n11030945363": {
+      "name": "Made in India Grocery Store",
+      "previous": "Cathay Bank",
+      "kind": "supermarket",
+      "address": "1759 North Milpitas Boulevard",
+      "source": "https://stgencep.sccgov.org/sccdineout/INSPECTIONREPORT_DATTJUL23.pdf#page=1"
+    }
+  },
+  "additions": [
+    {
+      "id": "mc-crepe-shibuya",
+      "name": "Crepe Shibuya",
+      "kind": "cafe",
+      "building": 39042025,
+      "address": "76 Ranch Drive",
+      "source": "https://order.toasttab.com/online/crepeshibuyamilpitas"
+    },
+    {
+      "id": "mc-munnar",
+      "name": "Munnar Kitchen",
+      "kind": "restaurant",
+      "building": 39042025,
+      "address": "80 Ranch Drive",
+      "source": "https://eservices.sccgov.org/facilityinspection/Home/ShowHistory/PR0402147"
+    },
+    {
+      "id": "mc-tea-top",
+      "name": "Tea Top",
+      "kind": "cafe",
+      "building": 39042025,
+      "address": "82 Ranch Drive",
+      "source": "https://eservices.sccgov.org/facilityinspection/Home/ShowHistory/PR0419446"
+    },
+    {
+      "id": "mc-verizon",
+      "name": "Verizon",
+      "kind": "mobile_phone",
+      "building": 39042000,
+      "address": "172 Ranch Drive",
+      "source": "https://www.verizon.com/nextgendigital/nos/storelocator/detail/california/milpitas/milpitas-mccarthy-ranch-317995"
+    },
+    {
+      "id": "mc-pet-clinic",
+      "name": "Milpitas Pet Clinic",
+      "kind": "veterinary",
+      "building": 39042056,
+      "address": "175 Ranch Drive",
+      "source": "https://milpitaspetclinic.com/contact-us/"
+    },
+    {
+      "id": "mc-cunados",
+      "name": "Taqueria Los Cuñados",
+      "kind": "restaurant",
+      "building": 39042003,
+      "address": "196 Ranch Drive",
+      "source": "https://taquerialoscunados.com/"
+    },
+    {
+      "id": "mc-summerhill",
+      "name": "SummerHill Homes Design Gallery",
+      "kind": "office",
+      "building": 39041996,
+      "address": "200 Ranch Drive",
+      "source": "https://images1.showcase.com/d2/4DeLb2iZC3pY7HoBnDTC6W7v_tdYk0GehxPMk7BB66g/document.pdf#page=6"
+    },
+    {
+      "id": "mc-sunmed",
+      "name": "Sun Med Spa",
+      "kind": "beauty",
+      "building": 39041996,
+      "address": "242 Ranch Drive",
+      "source": "https://www.sunaestheticclinic.com/"
+    },
+    {
+      "id": "mc-thalappakatti",
+      "name": "Dindigul Thalappakatti",
+      "kind": "restaurant",
+      "building": 39041996,
+      "address": "252 Ranch Drive",
+      "source": "https://thalappakatti.us/contact-us"
+    },
+    {
+      "id": "mc-chase-park-victoria",
+      "name": "Chase",
+      "kind": "bank",
+      "building": 1168117400,
+      "address": "1285 South Park Victoria Drive",
+      "source": "https://www.chase.com/locator/banking/us/ca/milpitas/1285-s-park-victoria-dr"
+    },
+    {
+      "id": "mc-poppy",
+      "name": "Poppy Bank",
+      "kind": "bank",
+      "building": 252246859,
+      "address": "555 East Calaveras Boulevard",
+      "source": "https://www.poppy.bank/location/poppy-bank-milpitas-branch/"
+    },
+    {
+      "id": "mc-slice-house",
+      "name": "Slice House",
+      "kind": "restaurant",
+      "building": 978665113,
+      "address": "1286 Great Mall Parkway",
+      "source": "https://www.livethefields.com/"
+    },
+    {
+      "id": "mc-mokkoji",
+      "name": "Mokkoji Shabu Shabu",
+      "kind": "restaurant",
+      "building": 1215149978,
+      "address": "1425 McCandless Drive #GM1",
+      "source": "https://stgencep.sccgov.org/sccdineout/INSPECTIONREPORT_DALKNDQB0.pdf#page=1"
+    }
+  ],
+  "removals": {
+    "n3330495616": {
+      "name": "Starbucks",
+      "address": "127 Ranch Drive",
+      "source": "https://www.restaurantji.com/ca/milpitas/starbucks-6/"
+    },
+    "n6702186374": {
+      "name": "Kelly-Moore Paints",
+      "address": "301 West Calaveras Boulevard",
+      "source": "https://www.loopnet.com/Listing/301-W-Calaveras-Blvd-Milpitas-CA/35923190/"
+    },
+    "n6681830932": {
+      "name": "U.S. Bank",
+      "address": "100 North Milpitas Boulevard",
+      "source": "https://branchwatch.com/cities/ca/milpitas"
+    },
+    "n10589899123": {
+      "name": "Meriwest Credit Union",
+      "address": "117 North Milpitas Boulevard",
+      "source": "https://www.clubpilates.com/location/milpitas"
+    },
+    "n10609060461": {
+      "name": "Kokolo Donburi Japanese Rice Bowl",
+      "address": "179 Ranch Drive",
+      "source": "https://www.theeconiccompany.com/brochure/8294/#page=4"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "source": "2020 USGS 3DEP Santa Clara County class 5 high vegetation, via NOAA Digital Coast",
+  "pointCatalog": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/9329/index.html",
+  "license": "USGS 3DEP public domain. NOAA access constraints none. Terrain and buildings can change over time.",
+  "footprints": {
+    "file": "src/generated/buildings.json",
+    "sha256": "e201f95e55af2f3d7690e292d9030a2bc404a00a72214c6799acfc3ab3ddb97c",
+    "license": "\u00a9 OpenStreetMap contributors, Open Database License 1.0. The building-linked database is distributed under ODbL 1.0.",
+    "attribution": "https://www.openstreetmap.org/copyright",
+    "details": "data/buildings.manifest.json"
+  },
+  "sourceTilesAndHashes": "data/lidar-manifest.json",
+  "ground": "public/data/elevation.manifest.json",
+  "groundSHA256": "55ce21042a120714d7ea9357714631a6eb7401bc615a5e19adae35159f13ac05",
+  "processing": [
+    "Combine each 1 m UTM cell across cached roof tiles and take its highest non-withheld class 5 return.",
+    "Keep local maxima within a radius of sqrt(5) m with at least three neighbours within 3 m of the maximum elevation.",
+    "Project cell centers to local east/south metres. Subtract bilinear bare-earth DEM elevation at that location.",
+    "Keep peaks 3\u201330 m above ground and 0.8\u201340 m from the nearest OSM building perimeter outside all footprints.",
+    "Round to decimetres, then greedily keep tallest peaks first. Start at 5 m spacing and increase spacing by 0.25 m as needed to keep at most 60,000 instances."
+  ],
+  "limitations": "Points approximate canopy peaks. Trunk positions, species, individual trees and present-day conditions are uncertain. The outer 40 m search radius ends at the edges of the roof survey tiles.",
+  "tileCount": 93,
+  "class5Returns": 88888323,
+  "localPeaks": 130813,
+  "nearbyCandidates": 38876,
+  "minimumSpacing": 5.0,
+  "treeCount": 29481,
+  "medianHeight": 13.0,
+  "fields": [
+    "xEast",
+    "zSouth",
+    "heightAboveGround"
+  ],
+  "output": "src/generated/canopy.json",
+  "outputSHA256": "64dbc3130102e245b832ea1336345144257b64308e261aa2c9ddc94113623a26",
+  "importer": "scripts/canopy.py"
+}

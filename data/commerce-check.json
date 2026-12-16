@@ -1,0 +1,140 @@
+{
+  "counts": {
+    "centers": 82,
+    "venues": 1196,
+    "greatMallTenants": 181,
+    "facades": 773,
+    "monuments": 53,
+    "publicStations": 18,
+    "fleetStations": 1
+  },
+  "checked": 1296,
+  "failed": [],
+  "badSurface": [],
+  "far": [
+    [
+      "Building 21 Cafetaria",
+      117
+    ],
+    [
+      "Cisco Systems Building 24",
+      147
+    ],
+    [
+      "Cisco Systems Building 23",
+      116
+    ],
+    [
+      "Cisco Systems Building 22",
+      134
+    ],
+    [
+      "Cisco Systems Building 21",
+      147
+    ],
+    [
+      "Cisco Systems Building 20",
+      122
+    ],
+    [
+      "Spring Valley Golf Course",
+      201
+    ],
+    [
+      "Milpitas High School",
+      213
+    ]
+  ],
+  "gas": [
+    {
+      "station": "Marathon · N Park Victoria",
+      "road": "Parking lot",
+      "toPumps": 18
+    },
+    {
+      "station": "76 · S Park Victoria",
+      "road": "Ocean Supermarket",
+      "toPumps": 10
+    },
+    {
+      "station": "Shell · E Calaveras",
+      "road": "Parking lot",
+      "toPumps": 13
+    },
+    {
+      "station": "Shell · Jacklin Road",
+      "road": "Parking lot",
+      "toPumps": 11
+    },
+    {
+      "station": "ARCO · Landess Avenue",
+      "road": "Parking lot",
+      "toPumps": 10
+    },
+    {
+      "station": "Chevron · S Park Victoria",
+      "road": "Parking lot",
+      "toPumps": 10
+    },
+    {
+      "station": "Chevron · Great Mall",
+      "road": "Great Mall parking",
+      "toPumps": 11
+    },
+    {
+      "station": "City Gas · N Main Street",
+      "road": "Parking lot",
+      "toPumps": 0
+    },
+    {
+      "station": "76 · W Calaveras",
+      "road": "Parking lot",
+      "toPumps": 12
+    },
+    {
+      "station": "Gulf · S Abbott Avenue",
+      "road": "Parking lot",
+      "toPumps": 11
+    },
+    {
+      "station": "ARCO · S Abbott Avenue",
+      "road": "Parking lot",
+      "toPumps": 4
+    },
+    {
+      "station": "Shell · S Main Street",
+      "road": "Parking lot",
+      "toPumps": 12
+    },
+    {
+      "station": "Rotten Robbie · S Main Street",
+      "road": "Parking lot",
+      "toPumps": 0
+    },
+    {
+      "station": "Shell · N Milpitas",
+      "road": "Parking lot",
+      "toPumps": 9
+    },
+    {
+      "station": "76 · N Milpitas",
+      "road": "Parking lot",
+      "toPumps": 11
+    },
+    {
+      "station": "Chevron · California Circle",
+      "road": "Parking lot",
+      "toPumps": 7
+    },
+    {
+      "station": "Chevron · N McCarthy",
+      "road": "Parking lot",
+      "toPumps": 11
+    },
+    {
+      "station": "Chevron · Cypress Drive",
+      "road": "Parking lot",
+      "toPumps": 10
+    }
+  ]
+}

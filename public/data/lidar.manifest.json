@@ -1,0 +1,725 @@
+{
+  "retrieved": "2026-12-12",
+  "project": "2020 Lidar Santa Clara County CA, USGS 3DEP CA_SantaClaraCounty_2020_A20",
+  "credit": "Sanborn Map Company, Inc., U.S. Geological Survey and NOAA Office for Coastal Management",
+  "acquisition": [
+    "2020-04-03",
+    "2020-04-22"
+  ],
+  "selectedTileDatePrefixes": [
+    "20200414",
+    "20200415"
+  ],
+  "metadata": "https://www.fisheries.noaa.gov/inport/item/64802",
+  "pointCatalog": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/9329/index.html",
+  "tileIndex": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/9329/tileindex_ca2020_santa_clara_m9329.zip",
+  "tileIndexSHA256": "f69cedd7e5c2622a0d28dd99b06ba0cc0887576d8b35859550ccc84f6c01eba0",
+  "pointBaseURL": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/9329/",
+  "classificationReport": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/9329/supplemental/312020310_SantaClara_County_CA_2020_LidarReport.pdf",
+  "sourceLicense": "USGS 3DEP public domain. NOAA access constraints none. Terrain and buildings can change over time.",
+  "sourceLicenseReference": "https://data.usgs.gov/datacatalog/data/USGS%3Ab7e353d2-325f-4fc6-8d95-01254705638a",
+  "footprints": {
+    "file": "src/generated/buildings.json",
+    "sha256": "e201f95e55af2f3d7690e292d9030a2bc404a00a72214c6799acfc3ab3ddb97c",
+    "license": "\u00a9 OpenStreetMap contributors, Open Database License 1.0. The building-linked database is distributed under ODbL 1.0.",
+    "attribution": "https://www.openstreetmap.org/copyright",
+    "details": "data/buildings.manifest.json"
+  },
+  "selection": "NOAA index polygons within 4 m of any imported building, including the buffered municipal edge. Every intersecting tile is aggregated before summarizing a footprint.",
+  "projection": "NAD83(2011) UTM zone 10N (EPSG:6339), NAVD88 metres (EPSG:5703). Reprojected via pyproj to WGS84 then local east/south metres as in scripts/bake.mjs. No local survey control adjustment.",
+  "horizontalOperation": "Inverse of UTM zone 10N + NAD83(2011) to WGS 84 (1) + axis order change (2D)",
+  "nominalOperationAccuracyMetres": 2.0,
+  "localGridOriginLonLat": [
+    -121.884355,
+    37.4355405
+  ],
+  "processing": [
+    "Drop withheld points. Retain one actual class 6 return per occupied 0.4 m square and one actual class 2 return per occupied 1 m square in each tile.",
+    "Store class 6 samples in original game X,Z order with absolute NAVD88 elevation for optional roof fitting. These samples include a 0.8 m perimeter buffer and are excluded from the runtime bundle.",
+    "Summarize only footprints with at least eight retained class 6 points inside the outline. Percentiles use absolute metres inside the footprint without the perimeter buffer.",
+    "Ground is median class 2 elevation in the 0.5\u20134 m exterior ring or bilinearly sampled 3DEP elevation at footprint centroid if fewer than five ground points. See public/data/elevation.manifest.json.",
+    "Coverage is the fraction of UTM 1 m cells centered inside a 0.8 m inset touched by the retained class 6 samples. Use the full polygon if the inset is less than 4 m\u00b2."
+  ],
+  "limitations": "Survey and footprint dates differ. Buildings may be absent, rebuilt, merged or split. Class 6 can miss roof edges or include nearby structures. Heights summarize sampled returns, including some rooftop equipment. No facade imagery or addresses used.",
+  "tileStatistics": "Points count all returns across complete source tiles. Class 6 and class 2 counts exclude withheld returns and precede thinning and clipping.",
+  "tileCount": 93,
+  "totals": {
+    "bytes": 10776708819,
+    "points": 1785660870,
+    "buildingPoints": 283575638,
+    "groundPoints": 874601396
+  },
+  "footprintCount": 16432,
+  "buildingSummaries": 16352,
+  "retainedInteriorSamplesAcrossFootprints": 37839443,
+  "insufficientReturns": 80,
+  "groundFallbacks": 1,
+  "coverageAtLeast90Percent": 16130,
+  "coverageMedian": 1.0,
+  "summaries": "src/generated/lidar.json",
+  "summariesSHA256": "fb982e04f744ae1a8051cb24d687f1e176f5049b15ee615948a15b44cb868e1a",
+  "summaryColumns": [
+    "ground",
+    "p10",
+    "p50",
+    "p95",
+    "p99",
+    "coverageFraction",
+    "nInside",
+    "nGround"
+  ],
+  "importer": "scripts/lidar.py",
+  "tilesByFilename": {
+    "20200414_CA_SantaClaraCounty_A20_14259775.copc.laz": {
+      "bytes": 114462703,
+      "points": 19356380,
+      "buildingPoints": 1416393,
+      "groundPoints": 12829057,
+      "sha256": "540c7e7cc6ae180784dc003e4f4e5da956e99feda2f328369a4e6f1d7788dc26"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14509700.copc.laz": {
+      "bytes": 107286163,
+      "points": 16758344,
+      "buildingPoints": 3964939,
+      "groundPoints": 6876918,
+      "sha256": "13e803123ec8eb8d529d9570fff9efa1dc504355f68ca1aea36c6419446f5d52"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14509725.copc.laz": {
+      "bytes": 130581978,
+      "points": 21117594,
+      "buildingPoints": 3344811,
+      "groundPoints": 10871503,
+      "sha256": "f65d5060b0489d0a145fd663eedc72ca34762cac54ee036fd512e0d7de0271d1"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14509750.copc.laz": {
+      "bytes": 152831370,
+      "points": 25030322,
+      "buildingPoints": 2786935,
+      "groundPoints": 12356110,
+      "sha256": "aed1522d7ab487d1f39103eb9aadfd8f1033720a3d7650fdfa61f189a3e7ae75"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14509775.copc.laz": {
+      "bytes": 150497931,
+      "points": 24895386,
+      "buildingPoints": 2554807,
+      "groundPoints": 12384111,
+      "sha256": "eacc824f069f13ec6d6ed33981e9a6d976690797b4c1e7e9f6e3510dd1b266b0"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14509800.copc.laz": {
+      "bytes": 131813551,
+      "points": 22879627,
+      "buildingPoints": 518164,
+      "groundPoints": 15252531,
+      "sha256": "bc60d6c595856b62fcac80d4c186aaf29fe26b4b3d7fce97470526f5d07e0d7c"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14509825.copc.laz": {
+      "bytes": 114132499,
+      "points": 19595988,
+      "buildingPoints": 0,
+      "groundPoints": 12079279,
+      "sha256": "db5ba19b25929b2d7fb06087e2bb7aa7b46ab62baa703034007eb48bb3a56d86"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14509850.copc.laz": {
+      "bytes": 61409233,
+      "points": 12286571,
+      "buildingPoints": 0,
+      "groundPoints": 7791110,
+      "sha256": "01f511084f6ac22857e3f26fe3199791fee51fd0754b97d4f9f5fe247ee4781a"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14509900.copc.laz": {
+      "bytes": 93623263,
+      "points": 16478100,
+      "buildingPoints": 356250,
+      "groundPoints": 11850447,
+      "sha256": "5ffc449652efe717e9310652b6eba67c82359efb462d280cbf35c224efa7c883"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759675.copc.laz": {
+      "bytes": 106830588,
+      "points": 17328447,
+      "buildingPoints": 3856358,
+      "groundPoints": 7959780,
+      "sha256": "077a06c0c7c53f406dce7473a5ea0fccb15e904dd544830f32a785bc3832eaf8"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759700.copc.laz": {
+      "bytes": 126115185,
+      "points": 19320828,
+      "buildingPoints": 4443423,
+      "groundPoints": 6409498,
+      "sha256": "d7ac9a6f3ac8c17adc964604a38e60ffa3a4e892c8aa90fbccfdefdab2a5b3e3"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759725.copc.laz": {
+      "bytes": 163039477,
+      "points": 25143841,
+      "buildingPoints": 3382616,
+      "groundPoints": 8559348,
+      "sha256": "dd98f449676ed8f3d37a5f4dcb3ed0cc113f0de701251be8deae5d0292e099fc"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759750.copc.laz": {
+      "bytes": 154583447,
+      "points": 25320141,
+      "buildingPoints": 3339181,
+      "groundPoints": 12120152,
+      "sha256": "ab680ed5f0414fb7ddfc60be5eddb8564d693dd9773d681b2a2f496e5c482324"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759775.copc.laz": {
+      "bytes": 159395335,
+      "points": 26296170,
+      "buildingPoints": 3724999,
+      "groundPoints": 12599151,
+      "sha256": "587eb147d5abada7be964b313750a65c3c5c44ed8b4de90f5dbd0539ee0b1546"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759800.copc.laz": {
+      "bytes": 154278773,
+      "points": 26031197,
+      "buildingPoints": 2732250,
+      "groundPoints": 14046571,
+      "sha256": "56f5d1ededaceb4baaa4d62347bbebfd8ae51f838ea68d6b56d48a0623e83d5a"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759825.copc.laz": {
+      "bytes": 146660205,
+      "points": 25107442,
+      "buildingPoints": 4062807,
+      "groundPoints": 12950588,
+      "sha256": "4d9d65e919df7a17ef2f023b1387a18678c6e774a7255a2a130e5a37f2a6b1ae"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759850.copc.laz": {
+      "bytes": 150436548,
+      "points": 25099253,
+      "buildingPoints": 3728374,
+      "groundPoints": 12350577,
+      "sha256": "211b3c064f97901abe102a6bc7aa04530819cb870d4575fdd5037bbb5f1d6f5d"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759875.copc.laz": {
+      "bytes": 144921893,
+      "points": 24421994,
+      "buildingPoints": 2931756,
+      "groundPoints": 13623947,
+      "sha256": "e161362a620f62fffd8c48ffe8169fdf8b93b920e4e274223667e6fc19358df6"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759900.copc.laz": {
+      "bytes": 125994273,
+      "points": 21433062,
+      "buildingPoints": 3099273,
+      "groundPoints": 11312119,
+      "sha256": "b594155e3295f44682f10043061e081f7c9a258f437d20ca0cb3513648f63cf2"
+    },
+    "20200414_CA_SantaClaraCounty_A20_14759925.copc.laz": {
+      "bytes": 156450933,
+      "points": 26294516,
+      "buildingPoints": 5945237,
+      "groundPoints": 11780140,
+      "sha256": "708df6f931bf7df9e44829048a984c5cb61e2e9a5c1996cb363aca486c8fa61b"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009675.copc.laz": {
+      "bytes": 103091421,
+      "points": 16795192,
+      "buildingPoints": 3369779,
+      "groundPoints": 7028700,
+      "sha256": "46b38964a3705b690bc406916b87d5e60d5516c4a3cf47a0c841a1d73fec7c1b"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009700.copc.laz": {
+      "bytes": 113951932,
+      "points": 18044351,
+      "buildingPoints": 2619064,
+      "groundPoints": 7745424,
+      "sha256": "3eb31967b08e8f4601e5998308d5be6d7779d2a835edd25ba4258978cd2f6af1"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009725.copc.laz": {
+      "bytes": 119370293,
+      "points": 19417010,
+      "buildingPoints": 4936054,
+      "groundPoints": 8004318,
+      "sha256": "1da24aaa5b9590faba899924c9bfd04ca01991b062f9d93043ab12a8bc15f562"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009750.copc.laz": {
+      "bytes": 130935810,
+      "points": 21576887,
+      "buildingPoints": 3151847,
+      "groundPoints": 11108127,
+      "sha256": "b8e5f3eb37677c20b243610b01b4fd4dfb7e28622d52872dbca17e734076b077"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009775.copc.laz": {
+      "bytes": 122449092,
+      "points": 20269486,
+      "buildingPoints": 4069961,
+      "groundPoints": 9513824,
+      "sha256": "de891d665adac899f46dfed2252157772f538f667d16298d4e0e7ad0c8fab31b"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009800.copc.laz": {
+      "bytes": 156536866,
+      "points": 25727395,
+      "buildingPoints": 4424662,
+      "groundPoints": 12237509,
+      "sha256": "2bc4daf23eeda801a96ecd65f214c4594a36ae1114df8db8e9995347474ddbe7"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009825.copc.laz": {
+      "bytes": 167723735,
+      "points": 26796280,
+      "buildingPoints": 6374761,
+      "groundPoints": 10436007,
+      "sha256": "1728858a31757354e7121e928e8e730e49539b8502008e7539df471af354d1a1"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009850.copc.laz": {
+      "bytes": 163163032,
+      "points": 25897563,
+      "buildingPoints": 5069396,
+      "groundPoints": 10344723,
+      "sha256": "b21a35c1c088c51064a8d822ae1b9fee1c55d9fada7e0cf4d71b1a61f3977c84"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009875.copc.laz": {
+      "bytes": 163301407,
+      "points": 26158556,
+      "buildingPoints": 5466523,
+      "groundPoints": 10915870,
+      "sha256": "82149075d8023e07c915129b5238cb73fd2bde52504d2b566b321b2e5b156763"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009900.copc.laz": {
+      "bytes": 150061040,
+      "points": 24418290,
+      "buildingPoints": 6822144,
+      "groundPoints": 9613856,
+      "sha256": "2ddb2ef393cb87a6a65365cbb1eb3535b7d9e0bf338bdbed0474cc8ae37f5f61"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009925.copc.laz": {
+      "bytes": 163535940,
+      "points": 25910348,
+      "buildingPoints": 6506814,
+      "groundPoints": 9673911,
+      "sha256": "f4f8d9a0d3387f6f50a67229feeb659c2446355c31c1eee2195c889e9fefaae6"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15009950.copc.laz": {
+      "bytes": 169069225,
+      "points": 26500338,
+      "buildingPoints": 5628081,
+      "groundPoints": 10346904,
+      "sha256": "b00b968ff38bf947b205e2134aa9b2619c1f0db89b3c26a2261707e1116126cd"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259700.copc.laz": {
+      "bytes": 99812006,
+      "points": 16079842,
+      "buildingPoints": 4446296,
+      "groundPoints": 6567991,
+      "sha256": "072caa47fd56be6194ae69133c601e685c148935a722d4138c22fed68ae8c6c1"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259725.copc.laz": {
+      "bytes": 100971649,
+      "points": 16112943,
+      "buildingPoints": 4099053,
+      "groundPoints": 6731047,
+      "sha256": "21ec2765295f717971809db8f5337075ed8710f37ad2cc2116f27349f7ec9f79"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259750.copc.laz": {
+      "bytes": 109036678,
+      "points": 17348405,
+      "buildingPoints": 4304046,
+      "groundPoints": 6957436,
+      "sha256": "f13e92f228688be6876733ec08f45206cdb501d09376c5a85831a704e6d67df3"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259775.copc.laz": {
+      "bytes": 113836505,
+      "points": 18858649,
+      "buildingPoints": 3823681,
+      "groundPoints": 9005069,
+      "sha256": "e9e4623cf3ea310e57cb8f2e86bd3ea8dc3a27909d4318f1589bff935a47532b"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259800.copc.laz": {
+      "bytes": 119009512,
+      "points": 19859213,
+      "buildingPoints": 2666526,
+      "groundPoints": 10712303,
+      "sha256": "8d3016ac20bd8922f70ba31d320701161202cea7af4e78941b89dec3b913f95a"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259825.copc.laz": {
+      "bytes": 138010915,
+      "points": 22219878,
+      "buildingPoints": 4868143,
+      "groundPoints": 9054300,
+      "sha256": "c83398e0505ac8c730effdb5161feeb17ee1ba381967db60121aa8b276f65300"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259850.copc.laz": {
+      "bytes": 121679337,
+      "points": 19430514,
+      "buildingPoints": 3664374,
+      "groundPoints": 8548933,
+      "sha256": "0df7dd4674528025495ca987c498b23c5c93c00d120cfe2117c52dacc349906e"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259875.copc.laz": {
+      "bytes": 138484839,
+      "points": 22135794,
+      "buildingPoints": 4621934,
+      "groundPoints": 9389837,
+      "sha256": "2701587ea95e4b9a3c40da3615c164d4605bf1ca98c60726103c0d6d6958a019"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259900.copc.laz": {
+      "bytes": 131244193,
+      "points": 21017145,
+      "buildingPoints": 4657407,
+      "groundPoints": 8703508,
+      "sha256": "1e622b16cdb83848977a1fd7017be36b81a39533ff277da4895e859c125c29d8"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259925.copc.laz": {
+      "bytes": 130884027,
+      "points": 20926631,
+      "buildingPoints": 3710135,
+      "groundPoints": 8908098,
+      "sha256": "3ed8d9df0cfa0b79d2bc17944b15527a607d3ca0b967976444dfb60c3e756fad"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15259950.copc.laz": {
+      "bytes": 118629865,
+      "points": 19452518,
+      "buildingPoints": 1312417,
+      "groundPoints": 11484153,
+      "sha256": "9bc6859b17638737d9922fbed5eeaa96ba57039a5bf1403910b20d52ef5b465c"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509700.copc.laz": {
+      "bytes": 120038651,
+      "points": 18926233,
+      "buildingPoints": 5234454,
+      "groundPoints": 6365742,
+      "sha256": "1f04e4a087ffa18c4f9d9a30c018adf81454bf6e47838c80e27dd8b03a45ada2"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509725.copc.laz": {
+      "bytes": 111884816,
+      "points": 17776018,
+      "buildingPoints": 5041482,
+      "groundPoints": 7813106,
+      "sha256": "8c8ea9c657c2a041711050ee131849adf08bb580c4e05230cc796f74b2eb746b"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509750.copc.laz": {
+      "bytes": 103227114,
+      "points": 17259037,
+      "buildingPoints": 5484765,
+      "groundPoints": 7545524,
+      "sha256": "c8e7d0ce52d66670069a4ec84b840c75684ab9ada02494cb2dd5422001e37101"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509775.copc.laz": {
+      "bytes": 111041713,
+      "points": 17965006,
+      "buildingPoints": 4502494,
+      "groundPoints": 7682277,
+      "sha256": "8f87515adc9ee6718cb1b582ba15dcf23ac1d80ac6de1ec09246c4fea19b6231"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509800.copc.laz": {
+      "bytes": 122425896,
+      "points": 19966452,
+      "buildingPoints": 5541672,
+      "groundPoints": 8421198,
+      "sha256": "ee6fb19c58bc054a79300059734c0f91b239d2482f57e68f20a3aa9122f15129"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509825.copc.laz": {
+      "bytes": 129899359,
+      "points": 20847221,
+      "buildingPoints": 3895515,
+      "groundPoints": 9652802,
+      "sha256": "a6d22b4f08b245f733c45d13f306d87a88868b236fdd547969c1d83faef5f9e3"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509850.copc.laz": {
+      "bytes": 134540110,
+      "points": 21245522,
+      "buildingPoints": 5289890,
+      "groundPoints": 8486406,
+      "sha256": "bae248f21e74c61980af05a1ac940637712848f062ad89f0e8e7e8909c889fda"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509875.copc.laz": {
+      "bytes": 134812195,
+      "points": 21087003,
+      "buildingPoints": 4407794,
+      "groundPoints": 8558256,
+      "sha256": "6b2bfc69db21f5e6d3494d6c9af15c28acac95ce7a2b9551a4d3e943a0a86d04"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509900.copc.laz": {
+      "bytes": 127079962,
+      "points": 20130449,
+      "buildingPoints": 2933517,
+      "groundPoints": 9402832,
+      "sha256": "571601cfd133abfe108e8e0ac444cd5679caa2d763481834d601c7f993579dd8"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509925.copc.laz": {
+      "bytes": 110661854,
+      "points": 19074144,
+      "buildingPoints": 2042897,
+      "groundPoints": 9283638,
+      "sha256": "7268bbdbd4b23825732a07f2fe911201825d7a239ce9d8821e88b8af60fe3443"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15509950.copc.laz": {
+      "bytes": 91355701,
+      "points": 17168858,
+      "buildingPoints": 639587,
+      "groundPoints": 10845292,
+      "sha256": "451356cce590bcd0b1e54d6256f1c95f533fb3bf788e4b8abc5f609176b233dd"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15759700.copc.laz": {
+      "bytes": 124009960,
+      "points": 19053271,
+      "buildingPoints": 4375404,
+      "groundPoints": 6396265,
+      "sha256": "df57c17a08dc6e968ee6d290f8ca67bf036141b0e823bb5a33da3824a75380e3"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15759725.copc.laz": {
+      "bytes": 109071143,
+      "points": 17198362,
+      "buildingPoints": 4260493,
+      "groundPoints": 7380382,
+      "sha256": "20a428e025125b0597d53ef6ba4fdafe75fc97d4355f9e42ee4e86ad04402ca4"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15759750.copc.laz": {
+      "bytes": 101689720,
+      "points": 16612914,
+      "buildingPoints": 5088814,
+      "groundPoints": 7412465,
+      "sha256": "e45ef0dda35d6cce80c9a0eab4b1636acf35e603bbdaaf9e27b5d16190a0df8a"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15759775.copc.laz": {
+      "bytes": 105387596,
+      "points": 17077085,
+      "buildingPoints": 5345724,
+      "groundPoints": 6592337,
+      "sha256": "aa80a42e955fdec331464202387402ce3b45ae16d010fea84b4172f94317607e"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15759800.copc.laz": {
+      "bytes": 106971198,
+      "points": 17132730,
+      "buildingPoints": 4407325,
+      "groundPoints": 7418158,
+      "sha256": "01b6f2b6b8bf2ced533ca826966ba976bcafea8d11394695ef7363a7f2e21930"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15759825.copc.laz": {
+      "bytes": 115516542,
+      "points": 18154602,
+      "buildingPoints": 3315942,
+      "groundPoints": 8146462,
+      "sha256": "cec9dc220e7ee5c649c68b4f9eaba9474e56f11e33cd7de6038f3d1825dae4ea"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15759850.copc.laz": {
+      "bytes": 116423430,
+      "points": 18224055,
+      "buildingPoints": 3718533,
+      "groundPoints": 7904203,
+      "sha256": "5f535891ac1a4710d1fa181d4afded0a958df5217ce29a0a6da96e91032a45f1"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15759875.copc.laz": {
+      "bytes": 95735665,
+      "points": 17593836,
+      "buildingPoints": 2163448,
+      "groundPoints": 9370906,
+      "sha256": "3b5282bd665ba33512c1cfda96b0fa5a805cef4ad8ece5a56abe2d4c039bab19"
+    },
+    "20200414_CA_SantaClaraCounty_A20_15759900.copc.laz": {
+      "bytes": 83964200,
+      "points": 16279737,
+      "buildingPoints": 286850,
+      "groundPoints": 11861936,
+      "sha256": "6c1506c424a6ec898e88537bb73501f15aecf82cefa5c633ef8930b6bed3df79"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16009725.copc.laz": {
+      "bytes": 105373235,
+      "points": 16547065,
+      "buildingPoints": 3248711,
+      "groundPoints": 6635701,
+      "sha256": "ec778c08d21ceb98b7612e94b264df0eb48019865584f89516ad3dbdbd034804"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16009750.copc.laz": {
+      "bytes": 99566454,
+      "points": 16009132,
+      "buildingPoints": 2915207,
+      "groundPoints": 7340912,
+      "sha256": "62deebd6f63e4ca451868fddcafc6454e3f3592aa84d010bda0ada231fd886e3"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16009775.copc.laz": {
+      "bytes": 102761839,
+      "points": 16192112,
+      "buildingPoints": 3699003,
+      "groundPoints": 6578836,
+      "sha256": "c47b31cd51069f58a3763c6d0b6bcf4b33706544b7ecb58bb477e79e419d0243"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16009800.copc.laz": {
+      "bytes": 105241301,
+      "points": 16570767,
+      "buildingPoints": 3598863,
+      "groundPoints": 6847487,
+      "sha256": "8aa1775102f25c189c668c24f6c815245147ca6f5ab77193248ce48e11270b00"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16009825.copc.laz": {
+      "bytes": 105988258,
+      "points": 16639108,
+      "buildingPoints": 4105581,
+      "groundPoints": 6235123,
+      "sha256": "40a40f6a2ef688d6c82053989a048b3a82f5feae6407703774ca4439e02e7e59"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16009850.copc.laz": {
+      "bytes": 106550620,
+      "points": 16698678,
+      "buildingPoints": 3663671,
+      "groundPoints": 6659885,
+      "sha256": "c9903a8f54665432819dcde06b552177336c7a501c2527d67d111890cd3f6953"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16009875.copc.laz": {
+      "bytes": 86541819,
+      "points": 15914276,
+      "buildingPoints": 838591,
+      "groundPoints": 9204299,
+      "sha256": "945eab69f079430cc671bca6c810556c7e3d2a24feebff309e3b3ed2ceed07da"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16009900.copc.laz": {
+      "bytes": 87426591,
+      "points": 16185214,
+      "buildingPoints": 818144,
+      "groundPoints": 9671090,
+      "sha256": "2c77bb2baf6b3ca3f327afe4e066dea8e9b7d6bcc0b01b9e2957876c527277d9"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16009925.copc.laz": {
+      "bytes": 96258387,
+      "points": 17265296,
+      "buildingPoints": 303048,
+      "groundPoints": 9271753,
+      "sha256": "2b371af4239b83e7f2e2e435cb5d46e5c394b33cbd6120c9e901eb388adc4c99"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16259750.copc.laz": {
+      "bytes": 103950418,
+      "points": 16258097,
+      "buildingPoints": 3892900,
+      "groundPoints": 6578803,
+      "sha256": "fd07bf05053cf4630e8b63c7ac23991b5f93a0031f6dab7925efa109ec71c385"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16259775.copc.laz": {
+      "bytes": 106541602,
+      "points": 16683018,
+      "buildingPoints": 3614331,
+      "groundPoints": 6929627,
+      "sha256": "718f47a734f7bbca16cbf3b4d5ea9878e2a50675924e77201f4f30bace6f9b02"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16259800.copc.laz": {
+      "bytes": 111836922,
+      "points": 17168245,
+      "buildingPoints": 4164577,
+      "groundPoints": 6132629,
+      "sha256": "d16f7d19b8003a391a917384a63bef853f10f8e50c0236ce63414757fed5ae79"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16259825.copc.laz": {
+      "bytes": 110392010,
+      "points": 16961051,
+      "buildingPoints": 3176085,
+      "groundPoints": 7056170,
+      "sha256": "b07bad21fa5eca85d74d4b943a18d2b1622c767fefa2e5f05736993ad65cf949"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16259850.copc.laz": {
+      "bytes": 78319236,
+      "points": 15040070,
+      "buildingPoints": 400132,
+      "groundPoints": 10600773,
+      "sha256": "7614d2e1005229a802da96b5966a9bbad41a6e22c1d47b55d1858e993d136aa6"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16259875.copc.laz": {
+      "bytes": 75058892,
+      "points": 14652473,
+      "buildingPoints": 55143,
+      "groundPoints": 10997689,
+      "sha256": "5502451351ff5ba99e3f5073c9c539acc2f1c8a521e7ea59e2367df435671dd1"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16259900.copc.laz": {
+      "bytes": 85991133,
+      "points": 14475700,
+      "buildingPoints": 77774,
+      "groundPoints": 11592395,
+      "sha256": "6754d0e3eefe8a1ad1d113295020fbe81585cbe3fdb912beee078fd2fc27dc97"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16509750.copc.laz": {
+      "bytes": 107072784,
+      "points": 16565313,
+      "buildingPoints": 3726181,
+      "groundPoints": 6058136,
+      "sha256": "bf0120cc84cf6948563369d566c96e49daf27065718fc7c77002191c46d9ffc9"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16509775.copc.laz": {
+      "bytes": 106606003,
+      "points": 16607590,
+      "buildingPoints": 3061460,
+      "groundPoints": 7358570,
+      "sha256": "b83ab60c01df3d5af92858e360a772834bc81bffe73acd770e85341917507b0c"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16509800.copc.laz": {
+      "bytes": 84539543,
+      "points": 15793441,
+      "buildingPoints": 1630083,
+      "groundPoints": 9429221,
+      "sha256": "15be86a0a99a0a5d82d2144ef78e33826cdc38426f15ce91e770534cb44557fa"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16509825.copc.laz": {
+      "bytes": 75521031,
+      "points": 14903004,
+      "buildingPoints": 301297,
+      "groundPoints": 11153145,
+      "sha256": "0b15c636be48f253c9ffd3396833201837dbf4ddc83865e70ce36778252be3a1"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16509875.copc.laz": {
+      "bytes": 78277793,
+      "points": 15344367,
+      "buildingPoints": 30207,
+      "groundPoints": 10957422,
+      "sha256": "1071dee0ba696a88c5e37dbc08689d46adc7080a6c2209e570365de0b6f023fa"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16509900.copc.laz": {
+      "bytes": 73692180,
+      "points": 14367326,
+      "buildingPoints": 7822,
+      "groundPoints": 10075922,
+      "sha256": "218a5e48a54dff27c7be6837ac397d9692cdb69e1cf11a884b3afbbea8fc7b15"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16759775.copc.laz": {
+      "bytes": 87766685,
+      "points": 16065066,
+      "buildingPoints": 604979,
+      "groundPoints": 10646520,
+      "sha256": "e042e31815537d5e164ae5e1b71b6f30cb024b18b273545887748795b3dbc2ea"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16759875.copc.laz": {
+      "bytes": 102359772,
+      "points": 16392124,
+      "buildingPoints": 49190,
+      "groundPoints": 10719313,
+      "sha256": "26e0d8b0c3d9afb74739a82a6ff0d15bf1fa2474c49be266e576b2e31efd3599"
+    },
+    "20200415_CA_SantaClaraCounty_A20_16759900.copc.laz": {
+      "bytes": 90656823,
+      "points": 16284459,
+      "buildingPoints": 130641,
+      "groundPoints": 9999776,
+      "sha256": "b33062a9ab8ae659576423e9372ad9ca1844323497e25a910696e8884e6199f6"
+    },
+    "20200415_CA_SantaClaraCounty_A20_17009850.copc.laz": {
+      "bytes": 116694287,
+      "points": 19847517,
+      "buildingPoints": 406350,
+      "groundPoints": 9217931,
+      "sha256": "13382848b2d820e650dbbb0da4d41863c35d014f89a91220a97570ddca438537"
+    },
+    "20200415_CA_SantaClaraCounty_A20_17009875.copc.laz": {
+      "bytes": 96268755,
+      "points": 17430635,
+      "buildingPoints": 157844,
+      "groundPoints": 10451197,
+      "sha256": "36f0e2f7f7e87e606ca220c0b5c0ba8e066afc8810b91cb0db97af879ea63a43"
+    },
+    "20200415_CA_SantaClaraCounty_A20_17009900.copc.laz": {
+      "bytes": 96203563,
+      "points": 17415383,
+      "buildingPoints": 7301,
+      "groundPoints": 11359483,
+      "sha256": "b139f40df53ee6ce110e77eb2048c57f2707ad4793a3b1669a77f2155ad36367"
+    },
+    "20200415_CA_SantaClaraCounty_A20_17259850.copc.laz": {
+      "bytes": 75888564,
+      "points": 14857273,
+      "buildingPoints": 102284,
+      "groundPoints": 11152853,
+      "sha256": "dd482b6e27638b4c342530e45578bab643337b831fca28cffb9d9a8f6d66cc9c"
+    },
+    "20200415_CA_SantaClaraCounty_A20_17259875.copc.laz": {
+      "bytes": 71490827,
+      "points": 14606104,
+      "buildingPoints": 9967,
+      "groundPoints": 12113763,
+      "sha256": "de5d7b32e836ad11ac96e9fb2e1ba78c58497fdba001c9da18a4ed078f9b09ab"
+    }
+  }
+}

@@ -1,0 +1,183 @@
+import * as THREE from 'three'
+
+// Painted backdrop beyond the DEM. The sun is staged just off the Ayer Street
+// sightline, rather than using an astronomical sunset azimuth.
+const sunYaw = 1.365
+const sunAltitude = 0.151
+const tau = Math.PI * 2
+
+// Three periodic, piecewise linear ridge profiles. Bake these once into a
+// 16 KB lookup table so the mountains cost a single texture read per pixel.
+function makeRidges() {
+  const n = 4096
+  const map = new Uint8Array(n * 4)
+  const contours = [
+    [
+      0.084, 0.111, 0.105, 0.092, 0.127, 0.114, 0.088, 0.115, 0.119, 0.102, 0.129, 0.151, 0.133, 0.096, 0.12,
+      0.092, 0.08,
+    ],
+    [
+      0.062, 0.078, 0.068, 0.083, 0.076, 0.056, 0.081, 0.064, 0.075, 0.093, 0.071, 0.087, 0.098, 0.102, 0.076,
+      0.084, 0.066,
+    ],
+    [
+      0.031, 0.047, 0.039, 0.051, 0.054, 0.056, 0.043, 0.051, 0.036, 0.047, 0.064, 0.052, 0.068, 0.065, 0.039,
+      0.047, 0.042,
+    ],
+  ]
+  const lerp = (a: number, b: number, k: number) => a + (b - a) * k
+  const hash = (x: number) => {
+    const s = Math.sin(x * 19.1929) * 8914.23
+    return s - Math.floor(s) - 0.5
+  }
+  for (let i = 0; i < n; ++i) {
+    const a = (i + 0.5) / n
+    const offset = (a - 0.5) * tau - sunYaw
+    const east = Math.max(0, Math.cos(offset))
+    for (let row = 0; row < 3; ++row) {
+      const angles = contours[row]
+      const pos = THREE.MathUtils.clamp(offset * 10 + 8, 0, 15.999)
+      const j = Math.floor(pos)
+      const shape = lerp(angles[j], angles[j + 1], pos - j)
+      let h = lerp(0.046 - row * 0.016, shape, east * east)
+      for (let octave = 0; octave < 6; ++octave) {
+        const freq = 26 * 2 ** octave
+        const seed = 53 * row + freq
+        const p = a * freq
+        const k = Math.floor(p)
+        h +=
+          lerp(hash(seed + k), hash(seed + ((k + 1) % freq)), p - k) *
+          0.032 *
+          0.535 ** octave *
+          (0.55 + 0.45 * east)
+      }
+      map[4 * i + row] = Math.round(Math.max(h, 0) * 1275)
+    }
+  }
+  const tex = new THREE.DataTexture(map, n, 1)
+  tex.minFilter = tex.magFilter = THREE.LinearFilter
+  tex.wrapS = THREE.RepeatWrapping
+  tex.needsUpdate = true
+  return tex
+}
+
+const fragmentShader = /* glsl */ `
+  varying vec3 viewRay;
+  uniform vec3 toSun;
+  uniform sampler2D ridges;
+  uniform sampler2D noiseMap;
+
+  float noiseAt(vec2 p) {
+    return texture2D(noiseMap, (p + .5) / vec2(48., 240.)).r;
+  }
+
+  // Azimuth in turns, altitude in sine space. Integer multiples of the tile
+  // width keep the high stratus field continuous while turning through south.
+  float cloudDensity(vec2 p) {
+    float a = noiseAt(p);
+    float b = noiseAt(p * vec2(3., 2.1));
+    float c = noiseAt(p * vec2(8., 3.9));
+    return .58 * a + .28 * b + .14 * c;
+  }
+
+  void main() {
+    vec3 d = normalize(viewRay);
+    float u = .5 + atan(d.x, -d.z) / 6.2831853;
+    float h = d.y;
+    float distanceToSun = length(d - toSun);
+    float warm = smoothstep(-.25, 1., dot(d.xz, toSun.xz));
+    float glow = exp(-5.2 * distanceToSun);
+    float px = max(.00015, fwidth(h));
+    vec3 fog = vec3(.741, .580, .682);
+    vec3 peaks = texture2D(ridges, vec2(u, .5)).rgb * .2;
+
+    // Interpolate in display space for crisp color stops, then return to
+    // linear RGB for Three's output transform.
+    float t = h + .047 * (1. - warm);
+    vec3 sky = mix(vec3(1., .742, .516), vec3(1., .433, .499), smoothstep(.04, .153, t));
+    sky = mix(sky, vec3(.667, .39, .692), smoothstep(.123, .23, t));
+    sky = mix(sky, vec3(.329, .353, .695), smoothstep(.184, .309, t));
+    sky = mix(sky, vec3(.122, .141, .386), smoothstep(.238, .402, t));
+    sky = mix(sky, vec3(.047, .065, .213), smoothstep(.408, .85, t));
+    sky += glow * vec3(.257, .282, .067) * (1. - smoothstep(.18,.36,h));
+
+    vec2 star = vec2(u * 240., h * 43.);
+    vec2 c = floor(star);
+    c.y += 48. * floor(c.x / 48.);
+    vec2 jitter = vec2(noiseAt(c), noiseAt(c + vec2(9., 93.))) - .5;
+    float r = length(fract(star) - .5 - jitter * .78);
+    float light = smoothstep(.83, 1., noiseAt(c + vec2(19., 12.)));
+    sky += smoothstep(.165, .336, h) * light
+      * (.8 * exp(-780. * r*r) + .23 * exp(-100. * r*r));
+
+    float radius = .055;
+    float halo = max(distanceToSun - radius, 0.);
+    sky += vec3(.196,.282,.123) * exp(-33. * halo);
+    vec3 sun = mix(vec3(1.,.751,.435), vec3(1.,1.,.864),
+                   smoothstep(-radius, radius, h - toSun.y));
+    sky = mix(sun, sky, smoothstep(radius - px, radius + px, distanceToSun));
+
+    // Thin broken bands with a bright lower edge, sheared around the sky.
+    vec2 p = vec2(u * 48., (h + .006 * sin(u * 31.416) + .022 * d.x) * 89.);
+    p.x += h * 13.;
+    p.y += noiseAt(vec2(48. * u, h * 5.)) * .8;
+    float cloud = cloudDensity(p);
+    float edge = clamp(3.4 * (cloud - cloudDensity(p - vec2(0., .17))), 0., 1.);
+    float coverage = smoothstep(.610, .765, cloud) * (1. - smoothstep(.24, .432, h));
+    vec3 ink = mix(vec3(.664,.315,.589), vec3(1.,.52,.55), warm);
+    ink += vec3(.288,.298,.163) * (edge + glow) - .14 * smoothstep(.185,.32,h);
+    sky = mix(sky, ink, coverage * (.44 + edge * .5) * smoothstep(.025,.125,distanceToSun));
+
+    // Overlapping silhouettes fade into the same haze as the terrain.
+    vec3 farRidge = mix(vec3(.532,.414,.654), vec3(.786,.398,.549), warm);
+    vec3 midRidge = mix(vec3(.409,.355,.615), vec3(.571,.341,.545), warm);
+    vec3 nearRidge = mix(vec3(.306,.314,.557), vec3(.364,.302,.505), warm);
+    sky = mix(sky, farRidge + glow * vec3(.278,.155,.038), smoothstep(-px,px,peaks.r-h));
+    sky = mix(sky, midRidge + glow * vec3(.200,.072,.045), smoothstep(-px,px,peaks.g-h));
+    sky = mix(sky, nearRidge + glow * vec3(.109,.029,.007), smoothstep(-px,px,peaks.b-h));
+    sky = mix(fog, sky, smoothstep(-.006,.067,h));
+    float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
+    gl_FragColor = sRGBTransferEOTF(vec4(clamp(sky + (grain - .5) / 255., 0., 1.), 1.));
+    #include <colorspace_fragment>
+  }
+`
+
+export function makeSky(scene: THREE.Scene): (camera: THREE.Camera) => void {
+  let seed = 87163
+  const noise = Uint8Array.from({ length: 48 * 240 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed >>> 24
+  })
+  const texture = new THREE.DataTexture(noise, 48, 240, THREE.RedFormat)
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.minFilter = texture.magFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+
+  const sun = new THREE.Vector3(Math.sin(sunYaw), Math.tan(sunAltitude), -Math.cos(sunYaw)).normalize()
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      toSun: { value: sun },
+      ridges: { value: makeRidges() },
+      noiseMap: { value: texture },
+    },
+    side: THREE.BackSide,
+    depthWrite: false,
+    toneMapped: false,
+    vertexShader: /* glsl */ `
+      varying vec3 viewRay;
+      void main() {
+        viewRay = position;
+        vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        gl_Position = clip.xyww;
+      }`,
+    fragmentShader,
+  })
+  const sky = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), material)
+  sky.frustumCulled = false
+  // Draw after opaque scenery at far depth, saving fragment work below the skyline.
+  sky.renderOrder = 999
+  scene.add(sky)
+  return (camera) => {
+    camera.getWorldPosition(sky.position)
+  }
+}

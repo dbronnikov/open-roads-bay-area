@@ -1,0 +1,188 @@
+{
+  "title": "Milpitas After Hours",
+  "attribution": "© OpenStreetMap contributors. Elevation from U.S. Geological Survey, The National Map, 3DEP. Santa Clara County 2020 lidar via NOAA Digital Coast. USDA NAIP 2022 via California Department of Fish and Wildlife. Footprints © OpenStreetMap contributors.",
+  "models": {
+    "details": [
+      "lidar.manifest.json",
+      "roof-shapes.manifest.json",
+      "roof-colors.manifest.json",
+      "canopy.manifest.json"
+    ],
+    "file": "roofs.bin",
+    "format": "Gzip little-endian 16-bit words. Each roof or fallback offset in lots.json points to a perimeter vertex count, total vertex count and triangle count. Vertex triples are signed east and south offsets from the first footprint corner in 2 cm units, then height above local base in cm. Zero-based index triples follow.",
+    "method": "Heights use the 99th percentile of 2020 building points minus local ground. At least 35% coverage and 15 interior returns required. Roof planes use the measured shapes where available. Colors use inset 2022 NAIP samples scoring at least 0.35. Other surfaces use procedural estimates.",
+    "credit": "Santa Clara County 2020 lidar via NOAA Digital Coast. USDA NAIP 2022 via California Department of Fish and Wildlife. Footprints © OpenStreetMap contributors.",
+    "total": 16432,
+    "modeled": 16421,
+    "adjusted": 696,
+    "measuredHeights": 16311,
+    "fittedRoofs": 15524,
+    "measuredColors": 16344,
+    "canopySamples": 26465
+  },
+  "controls": {
+    "cityMatches": 72,
+    "conflicts": [
+      {
+        "node": 5274707739,
+        "approach": "2481829831/13388067661",
+        "resolution": "signal"
+      }
+    ],
+    "records": 427,
+    "inCityRecords": 379,
+    "missing": [],
+    "stopSigns": 1347,
+    "signalSites": 116,
+    "signalApproaches": 407,
+    "rampMeterSites": 7,
+    "rampMeterApproaches": 8,
+    "serviceDriveSigns": 14,
+    "details": "controls.manifest.json"
+  },
+  "highways": {
+    "main": {
+      "sourceEdges": 218,
+      "centerlineKm": 28.745
+    },
+    "ramp": {
+      "sourceEdges": 1213,
+      "centerlineKm": 39.011
+    },
+    "elevatedWays": 39,
+    "crossings": 96,
+    "note": "OSM gives direction, carriageways, junctions and signed destinations when present. Travel lanes use nominal 3.6 m widths. Interpolated curves, bridge profiles, barriers, structures, lane paint, signs and traffic are illustrative."
+  },
+  "parking": {
+    "mappedLots": 187,
+    "driveEdges": 11097,
+    "entrances": 1198,
+    "centerlineKm": 286.28,
+    "pavementHa": 258.5,
+    "rows": 4730,
+    "bays": 67383,
+    "file": "parking.json",
+    "geometry": "Local meters. Edges are [from, to, OSM way ID, flags] using shared OSM nodes. Bit 0 is an aisle, bit 1 one-way. Surface polygons have outer ring followed by holes. Rows are [first bay x, z, yaw, count] at pitch spacing.",
+    "method": "Ground-level OSM service roads and customer parking with street access. Surface outlines supplemented around aisles and selected retail centers using 2022 USDA NAIP via California Department of Fish and Wildlife. Bay layout, vehicles, lamps and markings are illustrative."
+  },
+  "directory": {
+    "file": "directory.json",
+    "geometry": "Local metres. Each entry has x and z. A fitted front stores the facade midpoint, outward rotation in radians and usable width. Indoor tenants use a numbered entrance for driving.",
+    "method": "OpenStreetMap venues and shopping areas, with selected updates from Santa Clara County food facilities, mall directories and business listings. Locations and illustrated signs are approximate."
+  },
+  "osm": {
+    "source": "https://download.geofabrik.de/north-america/us/california/norcal/norcal-261211.osm.pbf",
+    "acquired": "2026-12-12",
+    "extractBboxWSEN": [
+      -121.936,
+      37.392,
+      -121.833,
+      37.471
+    ],
+    "license": "Open Data Commons Open Database License (ODbL) 1.0",
+    "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "notice": "https://www.openstreetmap.org/copyright",
+    "sources": [
+      "src/generated/roads.json",
+      "src/generated/controls.json",
+      "src/generated/stop-evidence.json",
+      "src/generated/buildings.json",
+      "src/generated/businesses.json",
+      "src/generated/parking.json",
+      "src/generated/parking-plan.json"
+    ],
+    "derivatives": [
+      "directory.json",
+      "streets.json",
+      "parking.json",
+      "lots.json",
+      "surface.bin",
+      "roofs.bin"
+    ],
+    "details": [
+      "roads.manifest.json",
+      "buildings.manifest.json"
+    ]
+  },
+  "usgs": {
+    "source": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+    "acquired": "2026-12-12",
+    "export": [
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.95%2C37.448%2C-121.906666666667%2C37.482&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.906666666667%2C37.448%2C-121.863333333333%2C37.482&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.863333333333%2C37.448%2C-121.82%2C37.482&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.95%2C37.414%2C-121.906666666667%2C37.448&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.906666666667%2C37.414%2C-121.863333333333%2C37.448&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.863333333333%2C37.414%2C-121.82%2C37.448&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.95%2C37.38%2C-121.906666666667%2C37.414&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.906666666667%2C37.38%2C-121.863333333333%2C37.414&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.863333333333%2C37.38%2C-121.82%2C37.414&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image"
+    ],
+    "bboxWSEN": [
+      -121.95,
+      37.38,
+      -121.82,
+      37.482
+    ],
+    "license": "Public domain",
+    "sourceFile": "src/generated/elevation.json",
+    "details": "elevation.manifest.json"
+  },
+  "projection": {
+    "crs": "Local tangent approximation at OSM node 3707882184 on WGS84, no external projection files",
+    "originLonLat": [
+      -121.884355,
+      37.4355405
+    ],
+    "x": "east = (lon - originLon) * mx",
+    "z": "south = (originLat - lat) * mz",
+    "mx": 88501.40025591839,
+    "mz": 110985.82300890304,
+    "y": "NAVD88 orthometric metres. No vertical exaggeration.",
+    "horizontal": "metres at 1:1 local scale"
+  },
+  "streetSelection": {
+    "easting": [
+      -4372.11,
+      3677.28
+    ],
+    "southing": [
+      -3598.87,
+      4643.5
+    ],
+    "osmNodes": 12861,
+    "municipalStreetNames": 819,
+    "municipalSegments": 12144,
+    "municipalCenterlineKm": 369.816,
+    "isolatedLanes": [
+      "Sobeck Lane",
+      "Warner Lane",
+      "Boetcher Lane"
+    ],
+    "osmEdges": 13668,
+    "distinctNames": 914,
+    "rule": "Eligible OSM streets within Milpitas plus a 300 m buffer. Bridges over playable streets have independent decks. OSM IDs control connectivity."
+  },
+  "surface": {
+    "x": -5376,
+    "z": -4608,
+    "nx": 52,
+    "nz": 53,
+    "size": 192,
+    "step": 2,
+    "unit": "metres",
+    "file": "surface.bin",
+    "format": "Gzip-compressed little-endian differences modulo 65536 in units of 2 cm. Cumulative sum times 0.02 minus 16 metres. North to south rows, west to east columns",
+    "columns": 4993,
+    "rows": 5089,
+    "sourceResolution": "1 m USGS tiles exported to an approximately 7 m grid. The 2 m game mesh interpolates those samples.",
+    "conditioning": "Bilinear DEM, samples every 5.5 m or closer, seven along-graph smoothing steps (28 for freeways) and short spike relaxation. Ramps interpolate through mapped nodes with bounded cubic bends. Weighted road profiles meet at shared IDs. Eight-metre eased shoulder blend."
+  },
+  "approximations": [
+    "Horizontal distances use a constant local scale. Bridge deck profiles, road widths, curb paint, intersection markings, traffic control hardware and timing are approximate. Tree locations use sampled lidar crowns with additional procedural plantings. Trunks, widths and species are approximate.",
+    "At the map edge a fictional 17 m radius paved turnaround widens the last point of real Calaveras Road. Further travel beyond the buffered city limits is omitted.",
+    "Buildings follow mapped outlines. Roof geometry and colors use survey data where possible. Frontage, windows, finishes and public landmark models are interpretations. Models too close to estimated road edges are compressed toward their rear walls or occasionally omitted. The atlas retains all original footprints.",
+    "The east-facing sun and distant layered silhouettes are art direction. Physical terrain uses 3DEP.",
+    "Bundled game assets only. No external imagery, addresses or remote map requests."
+  ]
+}

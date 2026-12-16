@@ -1,0 +1,109 @@
+{
+  "credit": "U.S. Geological Survey, The National Map, 3D Elevation Program (3DEP)",
+  "license": "Public domain",
+  "productDocumentation": "https://data.usgs.gov/datacatalog/data/USGS%3A77ae0551-c61e-4979-aedd-d797abdcde0e",
+  "retrieved": "2026-12-12",
+  "service": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+  "catalogQuery": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/query?geometry=-121.95%2C37.38%2C-121.82%2C37.482&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&returnGeometry=false&outFields=%2A&f=json",
+  "export": [
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.95%2C37.448%2C-121.906666666667%2C37.482&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.906666666667%2C37.448%2C-121.863333333333%2C37.482&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.863333333333%2C37.448%2C-121.82%2C37.482&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.95%2C37.414%2C-121.906666666667%2C37.448&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.906666666667%2C37.414%2C-121.863333333333%2C37.448&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.863333333333%2C37.414%2C-121.82%2C37.448&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.95%2C37.38%2C-121.906666666667%2C37.414&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.906666666667%2C37.38%2C-121.863333333333%2C37.414&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image",
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-121.863333333333%2C37.38%2C-121.82%2C37.414&bboxSR=4326&imageSR=4326&size=548%2C539&adjustAspectRatio=false&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&mosaicRule=%7B%22mosaicMethod%22%3A%22esriMosaicLockRaster%22%2C%22lockRasterIds%22%3A%5B103890%2C59756%2C109134%2C140974%2C67093%2C60670%5D%7D&pixelType=F32&format=tiff&noData=-9999&interpolation=RSP_BilinearInterpolation&f=image"
+  ],
+  "sourceTiles": [
+    {
+      "OBJECTID": 103890,
+      "title": "USGS 1 Meter 10 x59y414 CA_SantaClaraCounty_2020_A20",
+      "URL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SantaClaraCounty_2020_A20/TIFF/USGS_1M_10_x59y414_CA_SantaClaraCounty_2020_A20.tif",
+      "StartDate": 20200403,
+      "EndDate": "20200422",
+      "pubdate": 20210611,
+      "LowPS": 1,
+      "VerticalDatum": "North American Vertical Datum of 1988 (NAVD 88)"
+    },
+    {
+      "OBJECTID": 59756,
+      "title": "USGS 1 Meter 10 x59y415 CA_SantaClaraCounty_2020_A20",
+      "URL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SantaClaraCounty_2020_A20/TIFF/USGS_1M_10_x59y415_CA_SantaClaraCounty_2020_A20.tif",
+      "StartDate": 20200403,
+      "EndDate": "20200422",
+      "pubdate": 20210611,
+      "LowPS": 1,
+      "VerticalDatum": "North American Vertical Datum of 1988 (NAVD 88)"
+    },
+    {
+      "OBJECTID": 109134,
+      "title": "USGS 1 Meter 10 x60y414 CA_SantaClaraCounty_2020_A20",
+      "URL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SantaClaraCounty_2020_A20/TIFF/USGS_1M_10_x60y414_CA_SantaClaraCounty_2020_A20.tif",
+      "StartDate": 20200403,
+      "EndDate": "20200422",
+      "pubdate": 20210611,
+      "LowPS": 1,
+      "VerticalDatum": "North American Vertical Datum of 1988 (NAVD 88)"
+    },
+    {
+      "OBJECTID": 140974,
+      "title": "USGS 1 Meter 10 x60y415 CA_SantaClaraCounty_2020_A20",
+      "URL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SantaClaraCounty_2020_A20/TIFF/USGS_1M_10_x60y415_CA_SantaClaraCounty_2020_A20.tif",
+      "StartDate": 20200403,
+      "EndDate": "20200422",
+      "pubdate": 20210611,
+      "LowPS": 1,
+      "VerticalDatum": "North American Vertical Datum of 1988 (NAVD 88)"
+    },
+    {
+      "OBJECTID": 67093,
+      "title": "USGS 1 Meter 10 x59y415 CA_AlamedaCounty_2021_B21",
+      "URL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_AlamedaCounty_2021_B21/TIFF/USGS_1M_10_x59y415_CA_AlamedaCounty_2021_B21.tif",
+      "StartDate": 20190702,
+      "EndDate": "20210702",
+      "pubdate": 20220810,
+      "LowPS": 1,
+      "VerticalDatum": "North American Vertical Datum of 1988 (NAVD 88)"
+    },
+    {
+      "OBJECTID": 60670,
+      "title": "USGS 1 Meter 10 x60y415 CA_AlamedaCounty_2021_B21",
+      "URL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_AlamedaCounty_2021_B21/TIFF/USGS_1M_10_x60y415_CA_AlamedaCounty_2021_B21.tif",
+      "StartDate": 20190702,
+      "EndDate": "20210702",
+      "pubdate": 20220810,
+      "LowPS": 1,
+      "VerticalDatum": "North American Vertical Datum of 1988 (NAVD 88)"
+    }
+  ],
+  "source": "Santa Clara County 2020 and adjoining Alameda County 2021 bare-earth DEMs. Native 1 m UTM zone 10N tiles via the USGS EPSG:3857 image service.",
+  "vertical": "NAVD88 orthometric metres, 1x. No vertical exaggeration.",
+  "cropEdgesWestSouthEastNorth": [
+    -121.95,
+    37.38,
+    -121.82,
+    37.482
+  ],
+  "gridCRS": "WGS 84 (EPSG:4326), longitude and latitude in degrees",
+  "gridSampleCenters": {
+    "west": -121.94996046228711,
+    "south": 37.380031539888684,
+    "east": -121.82003953771289,
+    "north": 37.48196846011132,
+    "cols": 1644,
+    "rows": 1617
+  },
+  "sampling": "Nine adjacent bilinear exports at about 7 m spacing, rounded to 0.01 m for storage. Flat array ordered west to east, then north to south. The stored precision does not imply centimetre accuracy.",
+  "sampleCount": 2658348,
+  "missingOrOutOfRange": 0,
+  "negativeNAVD88Samples": 3275,
+  "heightRangeM": [
+    -6.83,
+    739.43
+  ],
+  "gridFile": "src/generated/elevation.json",
+  "gridSHA256": "55ce21042a120714d7ea9357714631a6eb7401bc615a5e19adae35159f13ac05",
+  "importer": "scripts/elevation.py"
+}

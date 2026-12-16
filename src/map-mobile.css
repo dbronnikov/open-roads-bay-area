@@ -1,0 +1,309 @@
+/* The map uses the same controls in both layouts. A phone in portrait
+   places the destination below the canvas. Wider screens keep a directory. */
+html.touch-ui #pause:not([hidden]) {
+  position: fixed;
+  padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    calc(20px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: linear-gradient(155deg, #161731fa, #19142cf5);
+  backdrop-filter: none;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  -webkit-text-size-adjust: 100%;
+}
+html.touch-ui #sheet {
+  width: 100%;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px;
+  --map-rows: auto auto minmax(0, 1fr) auto auto;
+}
+html.touch-ui #sheet button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+html.touch-ui #sheet button:active {
+  filter: brightness(1.3);
+}
+html.touch-ui #sheet kbd,
+html.touch-ui #sheet footer {
+  display: none;
+}
+html.touch-ui #topbar {
+  padding: 0 3px;
+}
+html.touch-ui #mapbrand {
+  gap: 7px;
+}
+html.touch-ui #mapbrand img {
+  width: clamp(24px, 6vw, 33px);
+}
+html.touch-ui #sheet h1 {
+  font-size: clamp(19px, 5.6vw, 26px);
+}
+html.touch-ui #sheet #resume {
+  min-height: 42px;
+  padding: 0 8px 0 13px;
+  gap: 8px;
+  color: var(--mint);
+  font-weight: 700;
+}
+html.touch-ui #resume::after {
+  content: '';
+  border: 5px solid transparent;
+  border-left: 8px solid currentColor;
+  border-right: 0;
+}
+html.touch-ui #mapbody {
+  grid-template-columns: clamp(214px, 33vw, 300px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  border-radius: 13px;
+}
+html.touch-ui #directory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: var(--map-rows);
+  padding: 0;
+}
+html.touch-ui #searchline {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0 11px;
+  gap: 8px;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid #c7bfed38;
+  min-height: 46px;
+  background: #181831;
+  color: white;
+}
+html.touch-ui #sheet #search {
+  min-width: 0;
+  height: 42px;
+  font-size: 16px;
+}
+html.touch-ui .map-search #searchline {
+  grid-column: 1;
+  outline: none;
+  border-color: var(--mint);
+}
+html.touch-ui #sheet #closeSearch {
+  grid-row: 1;
+  grid-column: 2;
+  padding: 0 12px;
+  background: #242442;
+  font-weight: 700;
+  color: var(--mint);
+}
+html.touch-ui #summary {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin: 12px 13px 7px;
+}
+html.touch-ui #matches {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+html.touch-ui #matches button {
+  padding: 10px 13px;
+  min-height: 45px;
+  gap: 8px;
+}
+html.touch-ui #matches button:after {
+  font-size: 18px;
+}
+html.touch-ui #selection {
+  grid-row: 4;
+  grid-column: 1 / -1;
+  position: relative;
+  padding: 11px 10px;
+  background: linear-gradient(115deg, #2b2a47, #242341);
+  min-height: 0;
+}
+html.touch-ui #selection:not([hidden]) {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+html.touch-ui #sheet #dismiss {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 42px;
+  height: 42px;
+}
+html.touch-ui #placeName,
+html.touch-ui #placeInfo {
+  width: 100%;
+  padding-right: 28px;
+}
+html.touch-ui #placeName {
+  font-size: 17px;
+}
+html.touch-ui #placeInfo {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+html.touch-ui #actions {
+  display: contents;
+}
+html.touch-ui #actions button,
+html.touch-ui #selection #viewBuilding:not([hidden]) {
+  margin: 0;
+  padding: 6px 3px;
+  min-height: 44px;
+  min-width: 0;
+  font: 700 14px/1.1 Barlow, sans-serif;
+}
+html.touch-ui #selection #viewBuilding:not([hidden]) {
+  flex: 1.35;
+  gap: 5px;
+}
+html.touch-ui #selection #viewBuilding svg {
+  display: none;
+}
+html.touch-ui #sheet #cancelRoute {
+  grid-row: 5;
+  grid-column: 1 / -1;
+  margin: 0;
+  min-height: 42px;
+}
+html.touch-ui #pause.map-search #selection,
+html.touch-ui #pause.map-search #cancelRoute {
+  display: none;
+}
+html.touch-ui #atlas {
+  grid-row: 1;
+  grid-column: 2;
+  container-type: size;
+}
+html.touch-ui #big {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+html.touch-ui #mapTools {
+  top: 8px;
+  right: 8px;
+  gap: 0;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #14152ef5;
+  border: 1px solid #b2b6e143;
+  box-shadow: 0 3px 12px #11122a80;
+}
+html.touch-ui #mapTools button {
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+  box-shadow: none;
+  border: 0;
+}
+html.touch-ui #mapTools button + button {
+  border-top: 1px solid #abaad830;
+}
+html.touch-ui #mapHint {
+  right: 9px;
+  bottom: 9px;
+  left: auto;
+  transform: none;
+  padding: 7px 11px;
+  font-size: 12px;
+}
+@container (height < 226px) or (width < 268px) {
+  html.touch-ui #mapHint {
+    display: none;
+  }
+}
+@container (height < 195px) {
+  html.touch-ui #mapTools {
+    display: grid;
+    grid-template-columns: repeat(2, 44px);
+  }
+}
+@media (max-width: 539px), (orientation: portrait) and (max-width: 699px) {
+  html.touch-ui #status {
+    display: none;
+  }
+  html.touch-ui #mapbody {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: var(--map-rows);
+  }
+  html.touch-ui #directory {
+    display: contents;
+  }
+  html.touch-ui #atlas {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  html.touch-ui #pause:not(.map-search) #summary,
+  html.touch-ui #pause:not(.map-search) #matches {
+    display: none;
+  }
+  html.touch-ui .map-search #atlas {
+    visibility: hidden;
+  }
+  html.touch-ui #selection {
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  html.touch-ui #sheet #cancelRoute {
+    background: #1f1e38;
+  }
+}
+@media (min-width: 368px) and (max-width: 539px), (orientation: portrait) and (min-width: 368px) and (max-width: 699px) {
+  html.touch-ui #selection #viewBuilding svg {
+    display: block;
+  }
+}
+@media (max-height: 440px) {
+  html.touch-ui #status {
+    display: none;
+  }
+  html.touch-ui #selection {
+    padding: 7px 8px;
+  }
+  html.touch-ui #placeInfo {
+    margin-bottom: 1px;
+  }
+  html.touch-ui #searchline {
+    min-height: 43px;
+  }
+  html.touch-ui #pause:not(.map-search) #directory:has(#selection:not([hidden])) #summary {
+    display: none;
+  }
+  html.touch-ui #selection #buildingInfo {
+    font-size: 12px;
+  }
+  html.touch-ui #placeInfo {
+    padding-right: 21px;
+  }
+  html.touch-ui #mapbody #directory {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+html.touch-ui #pause.map-keyboard {
+  top: var(--search-top);
+  height: var(--search-height);
+  bottom: auto;
+  padding-bottom: 0;
+}
+html.touch-ui .map-keyboard #sheet {
+  grid-template-rows: minmax(0, 1fr);
+}
+html.touch-ui .map-keyboard #topbar,
+html.touch-ui .map-keyboard #summary,
+html.touch-ui .map-keyboard #atlas {
+  display: none;
+}
+html.touch-ui .map-keyboard #mapbody {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: var(--map-rows);
+}
+html.touch-ui .map-keyboard #directory {
+  display: contents;
+}

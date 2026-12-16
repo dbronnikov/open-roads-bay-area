@@ -1,0 +1,558 @@
+#touchTools,
+#steering,
+#pedals,
+#nav span {
+  display: none;
+}
+#nav {
+  background: none;
+  border: 0;
+  padding: 0;
+  touch-action: manipulation;
+}
+#credit {
+  font-size: 12px;
+}
+#credit a {
+  color: inherit;
+  text-decoration: none;
+}
+#credit a:hover {
+  text-decoration: underline;
+}
+#scene {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#loading {
+  background: radial-gradient(ellipse at 50% 112%, #ab5167 0%, #422c52 30%, #181730 65%, #11132a 96%);
+  align-content: center;
+  justify-items: center;
+  font-size: clamp(40px, 9vw, 66px);
+}
+#loading img {
+  width: clamp(72px, 19vw, 112px);
+  margin-bottom: 22px;
+}
+#loading em {
+  display: block;
+  font-size: 0.47em;
+  margin-top: 5px;
+}
+#loadProgress {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  width: clamp(175px, 48vw, 245px);
+  height: 4px;
+  margin: 28px 0 14px;
+  color: var(--mint);
+  background: #ffffff21;
+}
+#loadProgress::-webkit-progress-bar {
+  background: transparent;
+}
+#loadProgress::-webkit-progress-value {
+  background: var(--mint);
+}
+#loadProgress::-moz-progress-bar {
+  background: var(--mint);
+}
+#loadStatus {
+  font: 600 12px/1.4 'IBM Plex Mono';
+  color: #e2e0f5;
+  letter-spacing: 0.05em;
+}
+.touch-ui {
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --side: clamp(14px, 3.7vmin, 26px);
+  --left: calc(var(--side) + env(safe-area-inset-left, 0px));
+  --right: calc(var(--side) + env(safe-area-inset-right, 0px));
+  --ceiling: calc(var(--top) + clamp(10px, 2.1vmin, 18px));
+  --floor: calc(var(--bottom) + clamp(36px, 6.4vh, 68px));
+  --pad: clamp(56px, 17.5vmin, 88px);
+  --gap: clamp(7px, 2.3vmin, 14px);
+  --map: clamp(84px, 25vmin, 136px);
+  --utility: clamp(44px, 10.8vmin, 54px);
+  --button-face: linear-gradient(165deg, #33324ad9, #13162dda);
+  --rim: 1px solid #ffffff71;
+  --depth: 0 5px 18px #090c2540, inset 0 1px #ffffff15, inset 0 -3px #0d0f2a3d;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.touch-ui body {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-ui #hud {
+  background: linear-gradient(180deg, #161431a3, transparent 27%, transparent 63%, #0a092890 97%);
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.touch-ui #hud button {
+  appearance: none;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.touch-ui #hud button > * {
+  pointer-events: none;
+}
+.touch-ui #hud button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.touch-ui #guide {
+  display: none;
+}
+.touch-ui header {
+  top: var(--ceiling);
+  left: var(--left);
+  height: var(--utility);
+  gap: 9px;
+}
+.touch-ui header img {
+  width: clamp(32px, 9vmin, 46px);
+}
+.touch-ui header div {
+  font-size: clamp(22px, 6.2vmin, 30px);
+}
+.touch-ui header span {
+  font-size: 0.44em;
+}
+.touch-ui aside {
+  top: calc(var(--ceiling) + var(--utility) + 22px);
+  right: var(--right);
+  max-width: calc(100% - var(--map) - var(--left) - var(--right) - 8px);
+  text-align: right;
+  gap: 7px;
+}
+.touch-ui aside > div:last-child {
+  min-width: 0;
+}
+.touch-ui aside b {
+  display: block;
+  font-size: clamp(17px, 4.8vmin, 23px);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.touch-ui #meta {
+  font-size: clamp(10px, 2.68vmin, 13px);
+  letter-spacing: 0.065em;
+  margin-top: 3px;
+}
+.touch-ui .pin {
+  background: none;
+  border: 0;
+  width: 19px;
+  height: 22px;
+  align-self: start;
+}
+.touch-ui .pin svg {
+  width: 19px;
+}
+.touch-ui #nav {
+  left: var(--left);
+  top: calc(var(--ceiling) + var(--utility) + 16px);
+  bottom: auto;
+  width: var(--map);
+  height: var(--map);
+  border-radius: 50%;
+  filter: drop-shadow(0 3px 7px #15132966);
+}
+.touch-ui #nav span {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  display: block;
+  padding: 4px 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: #1a1933f7;
+  color: var(--mint);
+  font: 700 11px/1.05 Barlow;
+  border-radius: 12px;
+  border: 1px solid #affff36b;
+}
+.touch-ui #nav.down {
+  transform: scale(0.96);
+}
+.touch-ui #radar {
+  display: block;
+}
+.touch-ui #credit {
+  bottom: calc(var(--bottom) + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  line-height: 14px;
+  white-space: nowrap;
+  color: #f9f6ffce;
+  letter-spacing: -0.02em;
+}
+.touch-ui #touchTools,
+.touch-ui #steering,
+.touch-ui #pedals {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap);
+}
+.touch-ui #hud :is(#touchTools, #steering, #pedals) button {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--rim);
+  background: var(--button-face);
+  box-shadow: var(--depth);
+  color: white;
+  transition: transform 60ms ease-out;
+  font: italic 800 clamp(16px, 4.1vmin, 20px)/1 'Barlow Condensed';
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.touch-ui #hud :is(#touchTools, #steering, #pedals) button.down {
+  transform: translateY(3px) scale(0.96);
+  border-color: #fff;
+  background: #effffc;
+  color: #1b1e34;
+  box-shadow:
+    0 0 16px #a8ffec66,
+    inset 0 2px 6px #1b17392e;
+}
+.touch-ui #touchTools {
+  right: var(--right);
+  top: var(--ceiling);
+  gap: clamp(4px, 1.45vmin, 10px);
+}
+.touch-ui #touchTools button {
+  width: var(--utility);
+  height: var(--utility);
+  border-radius: 50%;
+}
+.touch-ui #hud #touchTools button {
+  border: 1px solid #ffffff47;
+  background: #17172ea8;
+  box-shadow: 0 2px 8px #100f2b38;
+}
+.touch-ui #hud #touchTools button[aria-pressed='true'] {
+  color: var(--mint);
+  border-color: #60ffe391;
+}
+.touch-ui #soundPad[aria-pressed='false'] .off,
+.touch-ui #soundPad[aria-pressed='true'] .on {
+  display: none;
+}
+.touch-ui #touchTools svg,
+.touch-ui #pedals svg,
+.touch-ui #steering svg {
+  width: 52%;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  stroke-width: 2;
+}
+.touch-ui #steering {
+  left: var(--left);
+  bottom: var(--floor);
+}
+.touch-ui #steering button {
+  width: var(--pad);
+  height: calc(var(--pad) * 1.12);
+  border-radius: calc(var(--pad) * 0.34);
+}
+.touch-ui #steering svg {
+  stroke-width: 4;
+  width: 48%;
+}
+.touch-ui #pedals {
+  bottom: var(--floor);
+  right: var(--right);
+}
+.touch-ui #pedals button {
+  width: var(--pad);
+  height: calc(var(--pad) * 1.12);
+  border-radius: calc(var(--pad) * 0.32);
+  flex-direction: column;
+  gap: 6px;
+}
+.touch-ui #hud #pedals #goPad {
+  height: calc(var(--pad) * 1.43);
+  background: linear-gradient(150deg, #8fffea, #38e6c9);
+  color: #102e3d;
+  border-color: #cafff4;
+  box-shadow:
+    0 5px 22px #1de9d72b,
+    inset 0 -4px #176a8145;
+}
+.touch-ui #hud #pedals #brakePad {
+  background: linear-gradient(160deg, #ffab91, #ff8195);
+  color: #3e1a32;
+  border-color: #ffdcce;
+  box-shadow:
+    0 5px 15px #280f283b,
+    inset 0 -4px #91345047;
+}
+.touch-ui #hud #pedals button:is(#goPad, #brakePad).down {
+  background: #f6fffa;
+  box-shadow:
+    0 0 27px #bafff99e,
+    inset 0 3px 8px #23214033;
+}
+.touch-ui #goPad svg {
+  width: 42%;
+}
+.touch-ui #brakePad svg {
+  width: 56%;
+}
+.touch-ui #pedals #driftPad {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--pad) * 1.43 + 12px);
+  width: calc(var(--pad) * 1.56);
+  height: clamp(44px, 11vmin, 52px);
+  border-radius: 24px;
+  flex-direction: row;
+  gap: 7px;
+}
+.touch-ui #driftPad svg {
+  width: 26%;
+  stroke-width: 1.9;
+}
+.touch-ui #dash {
+  bottom: calc(var(--floor) + var(--pad) * 0.94);
+  left: 50%;
+  transform: translateX(-50%);
+  right: auto;
+  width: clamp(99px, 28vmin, 130px);
+  filter: drop-shadow(0 3px 6px #10122e99);
+}
+.touch-ui #speed {
+  font-size: clamp(30px, 8.4vmin, 40px);
+  top: 55%;
+}
+.touch-ui #gear {
+  font-size: clamp(13px, 3.6vmin, 16px);
+  top: 28%;
+}
+.touch-ui #unit {
+  font-size: clamp(10px, 2.5vmin, 12px);
+  top: 79%;
+  letter-spacing: 0.11em;
+}
+.touch-ui #toast:not(:empty) {
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-align: center;
+  top: calc(var(--ceiling) + var(--utility) + var(--map) + 35px);
+  padding: 6px 13px;
+  border-radius: 14px;
+  background: #15142dc7;
+}
+.touch-ui #cue:not([hidden]) {
+  bottom: auto;
+  left: auto;
+  right: var(--right);
+  top: calc(var(--ceiling) + var(--utility) + 84px);
+  max-width: calc(100% - var(--left) - var(--right) - var(--map) - 8px);
+  padding: 0.44em 0.66em;
+  gap: 8px;
+}
+.touch-ui #cue span {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.touch-ui #cue svg {
+  flex: none;
+  width: 21px;
+}
+.touch-ui .viewing #hud > :not(header) {
+  display: none;
+}
+.touch-ui #preview .location {
+  right: var(--right);
+  top: var(--ceiling);
+  max-width: 60%;
+}
+.touch-ui #viewName {
+  font-size: clamp(21px, 5vmin, 32px);
+  margin-bottom: 5px;
+}
+.touch-ui #viewInfo {
+  font-size: clamp(10px, 2.5vmin, 13px);
+  letter-spacing: 0.05em;
+}
+.touch-ui #viewTools {
+  left: var(--left);
+  right: var(--right);
+  justify-content: center;
+  bottom: calc(var(--bottom) + 34px);
+  gap: 7px;
+}
+.touch-ui #viewTools button {
+  padding: 0 clamp(10px, 2.7vw, 21px);
+  height: 46px;
+  touch-action: manipulation;
+}
+.touch-ui #viewMap kbd {
+  display: none;
+}
+@media (orientation: portrait) {
+  .touch-ui aside {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto);
+    gap: 0 6px;
+  }
+  .touch-ui aside > div:last-child {
+    display: contents;
+  }
+  .touch-ui #meta {
+    grid-column: 1/-1;
+  }
+  .touch-ui .pin {
+    justify-self: end;
+  }
+  .touch-ui .viewing #hud header {
+    display: none;
+  }
+  .touch-ui #preview .location {
+    text-align: center;
+    left: var(--left);
+    max-width: none;
+    top: calc(var(--ceiling) + 14px);
+  }
+  .touch-ui #viewName {
+    font-size: 30px;
+  }
+}
+@media (orientation: landscape) {
+  .touch-ui {
+    --floor: calc(var(--bottom) + clamp(21px, 6.5vh, 40px));
+    --map: clamp(78px, 22vmin, 120px);
+    --pad: clamp(58px, 17.6vmin, 88px);
+  }
+  .touch-ui #nav {
+    top: var(--ceiling);
+  }
+  .touch-ui header {
+    left: calc(var(--left) + var(--map) + 10px);
+    height: 32px;
+  }
+  .touch-ui header div {
+    font-size: 20px;
+  }
+  .touch-ui header img {
+    width: 30px;
+  }
+  .touch-ui aside {
+    top: calc(var(--ceiling) + 42px);
+    left: calc(var(--left) + var(--map) + 10px);
+    max-width: 31vw;
+    right: auto;
+    text-align: left;
+    gap: 4px;
+  }
+  .touch-ui .pin {
+    display: none;
+  }
+  .touch-ui aside b {
+    font-size: 16px;
+  }
+  .touch-ui #meta {
+    font-size: 10px;
+  }
+  .touch-ui #toast:not(:empty) {
+    top: var(--ceiling);
+    font-size: 14px;
+  }
+  .touch-ui #cue:not([hidden]) {
+    top: calc(var(--ceiling) + var(--utility) + 10px);
+    max-width: 32vw;
+  }
+  .touch-ui .viewing header {
+    left: var(--left);
+  }
+}
+@media (max-width: 360px) {
+  .touch-ui header {
+    gap: 6px;
+  }
+  .touch-ui header img {
+    width: 27px;
+  }
+  .touch-ui header div {
+    font-size: 20px;
+  }
+  .touch-ui #viewTools {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .touch-ui #viewTools button {
+    padding: 0 8px;
+  }
+}
+
+@media (orientation: portrait) and (min-width: 525px) {
+  .touch-ui #dash {
+    bottom: var(--floor);
+  }
+}
+/* Keep the bumper and road visible on low screens. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .touch-ui #hud #dash {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    bottom: calc(var(--bottom) + 22px);
+    padding: 0 12px;
+    min-width: 98px;
+    aspect-ratio: auto;
+    width: auto;
+    height: clamp(32px, 9vmin, 42px);
+    background: #13152edb;
+    border: 1px solid #ffffff63;
+    border-radius: 24px;
+  }
+  .touch-ui #dial {
+    display: none;
+  }
+  .touch-ui #dash div {
+    position: static;
+    transform: none;
+  }
+  .touch-ui #speed {
+    font-size: clamp(25px, 6.8vmin, 33px);
+    margin-top: -2px;
+  }
+  .touch-ui #gear {
+    order: -1;
+    font-size: 16px;
+    border-right: 1px solid #fff4;
+    padding-right: 8px;
+  }
+  .touch-ui #unit {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    padding-left: 0;
+  }
+  .touch-ui .viewing #hud #dash {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (min-height: 601px) {
+  .touch-ui #dash {
+    bottom: calc(var(--bottom) + 20px);
+  }
+}

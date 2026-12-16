@@ -1,0 +1,195 @@
+{
+  "browser": "158.0.8127.108",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "starts": [
+    {
+      "name": "I-680 South",
+      "street": "Sinclair Freeway",
+      "way": 863756087,
+      "x": -854.0220839144602,
+      "z": -1899.8986718750168,
+      "yaw": 2.574181448574677,
+      "routeAvailable": true
+    },
+    {
+      "name": "I-680 North",
+      "street": "Sinclair Freeway",
+      "way": 552389448,
+      "x": -485.8689512000348,
+      "z": -615.5601655008147,
+      "yaw": -0.15650961088685791,
+      "routeAvailable": true
+    },
+    {
+      "name": "I-880 North",
+      "street": "Nimitz Freeway",
+      "way": 550284583,
+      "x": -2661.6050821390277,
+      "z": 1723.09863662586,
+      "yaw": -0.27043739813888273,
+      "routeAvailable": true,
+      "screenshot": "freeway-880.png"
+    },
+    {
+      "name": "I-880 South",
+      "street": "Nimitz Freeway",
+      "way": 158710528,
+      "x": -3103.1526604955056,
+      "z": 46.02009409795317,
+      "yaw": 3.024279561131341,
+      "routeAvailable": true
+    },
+    {
+      "name": "CA-237 East",
+      "street": "Southbay Freeway",
+      "way": 125343990,
+      "x": -3867.181068280105,
+      "z": 1455.9520552653344,
+      "yaw": 1.4768070491077552,
+      "routeAvailable": true,
+      "screenshot": "freeway-237.png"
+    },
+    {
+      "name": "CA-237 West",
+      "street": "Southbay Freeway",
+      "way": 124952143,
+      "x": -3612.537607749739,
+      "z": 1390.0575746506936,
+      "yaw": -1.840808631133515,
+      "routeAvailable": false
+    }
+  ],
+  "ramps": [
+    {
+      "name": "I-880 Flyover",
+      "way": 28379600,
+      "deck": true,
+      "meters": 6.112143298474346,
+      "bumps": 0,
+      "resets": 0
+    },
+    {
+      "name": "Calaveras Loop Ramp",
+      "way": 28379528,
+      "deck": false,
+      "meters": 6.770654858396055,
+      "bumps": 0,
+      "resets": 0
+    }
+  ],
+  "drives": [
+    {
+      "from": "I-680 South",
+      "to": "Ayer Street",
+      "firstCue": "181 m\nExit 9 · Jacklin Rd",
+      "points": 57,
+      "meters": 2443.1859525713926,
+      "seconds": 145.76666666666668,
+      "ticks": 17492,
+      "bumps": 0,
+      "resets": 0,
+      "distanceToGoal": 0.7960065360190174,
+      "complete": true,
+      "streetSamples": [
+        "Sinclair Freeway",
+        "Jacklin Road",
+        "North Park Victoria Drive",
+        "Ayer Street"
+      ]
+    },
+    {
+      "from": "I-680 North",
+      "to": "Ayer Street",
+      "firstCue": "184 m\nExit 9 · Jacklin Rd",
+      "points": 50,
+      "meters": 2294.719483568975,
+      "seconds": 136.175,
+      "ticks": 16341,
+      "bumps": 0,
+      "resets": 0,
+      "distanceToGoal": 0.7965044072186935,
+      "complete": true,
+      "streetSamples": [
+        "Sinclair Freeway",
+        "Jacklin Road",
+        "North Park Victoria Drive",
+        "Ayer Street"
+      ]
+    },
+    {
+      "from": "I-880 North",
+      "to": "Ayer Street",
+      "firstCue": "186 m\nExit 8B · CA-237",
+      "points": 131,
+      "meters": 3961.9330963606467,
+      "seconds": 225.63333333333333,
+      "ticks": 27076,
+      "bumps": 0,
+      "resets": 0,
+      "distanceToGoal": 0.7952133446885141,
+      "complete": true,
+      "streetSamples": [
+        "Nimitz Freeway",
+        "Milpitas",
+        "Mountain View",
+        "West Calaveras Boulevard",
+        "Connector",
+        "76 · W Calaveras",
+        "East Calaveras Boulevard",
+        "South Park Victoria Drive",
+        "North Park Victoria Drive",
+        "Ayer Street"
+      ]
+    },
+    {
+      "from": "I-880 South",
+      "to": "Ayer Street",
+      "firstCue": "185 m\nStay on I-880 South",
+      "points": 150,
+      "meters": 4670.520883686079,
+      "seconds": 261.075,
+      "ticks": 31329,
+      "bumps": 0,
+      "resets": 0,
+      "distanceToGoal": 0.7979953013465737,
+      "complete": true,
+      "streetSamples": [
+        "Nimitz Freeway",
+        "Calaveras Boulevard",
+        "West Calaveras Boulevard",
+        "East Calaveras Boulevard",
+        "North Park Victoria Drive",
+        "Ayer Street"
+      ]
+    },
+    {
+      "from": "CA-237 East",
+      "to": "Ayer Street",
+      "firstCue": "181 m\nCA-237 East",
+      "points": 146,
+      "meters": 4526.423509266425,
+      "seconds": 251.775,
+      "ticks": 30213,
+      "bumps": 0,
+      "resets": 0,
+      "distanceToGoal": 0.7963217904302416,
+      "complete": true,
+      "streetSamples": [
+        "Southbay Freeway",
+        "Milpitas",
+        "West Calaveras Boulevard",
+        "76 · W Calaveras",
+        "East Calaveras Boulevard",
+        "South Park Victoria Drive",
+        "North Park Victoria Drive",
+        "Ayer Street"
+      ]
+    }
+  ],
+  "errors": [],
+  "outside": [],
+  "failed": []
+}

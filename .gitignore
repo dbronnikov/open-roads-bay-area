@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+dist/
+*.log
+data/*.osm
+data/*.osm.part
+*.zip
+*.tar.gz
+
+data/*.pbf
+data/*.pbf.part
+__pycache__/

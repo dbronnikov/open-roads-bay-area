@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Data &amp; credits · Milpitas After Hours</title>
+  <link rel="icon" href="./sunset.svg">
+  <style>
+    :root{color-scheme:dark;background:#13152c;color:#e9ecfb;font:1rem/1.62 system-ui,sans-serif}
+    body{margin:auto;max-width:46rem;padding:clamp(1.2rem,5vw,4rem)}
+    header{display:flex;gap:.85rem;align-items:center;font-weight:800;text-transform:uppercase;font-style:italic}
+    header img{width:3.4rem}
+    h1{margin:2.2rem 0 .6rem;line-height:1.1;font-size:clamp(2rem,6vw,3.5rem);letter-spacing:-.04em}
+    h2{color:#ff9c99;font-size:1.28rem;margin:1.8rem 0 .35rem}
+    a{color:#77ffe2;text-underline-offset:.2em}
+    a:focus-visible{outline:2px solid white;outline-offset:3px}
+    nav{display:flex;gap:.7rem 1.4rem;flex-wrap:wrap;margin:1.25rem 0}
+    p{margin:.65rem 0}
+  </style>
+</head>
+<body>
+  <header><img alt="" src="./sunset.svg">Milpitas After Hours</header>
+  <main>
+    <h1>Data &amp; credits</h1>
+    <p>The game models Milpitas at dusk. Its buildings and streets combine surveys from different years. Facades, trees, signs, road widths and the turnaround at the map edge are approximate. Freeway bridge heights are estimated from approach elevations. Traffic is simulated.</p>
+    <h2>Download the game map</h2>
+    <p>Street, rail, parking and building data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, via <a href="https://download.geofabrik.de/north-america/us/california/norcal.html">Geofabrik</a>. The complete adapted map database is available here at no charge under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License 1.0</a>.</p>
+    <nav aria-label="Map downloads">
+      <a href="./data/streets.json" download>Streets · JSON</a>
+      <a href="./data/rail.json" download>Tracks and platforms · JSON</a>
+      <a href="./data/parking.json" download>Parking lots &amp; aisles · JSON</a>
+      <a href="./data/lots.json" download>Buildings &amp; trees · JSON</a>
+      <a href="./data/roofs.bin" download>Roofs · BIN</a>
+      <a href="./data/surface.bin" download>Terrain · BIN</a>
+    </nav>
+    <p>The <a href="./data/manifest.json">map manifest</a> describes the projection, binary formats, processing and survey dates.</p>
+    <h2>Stop signs and traffic lights</h2>
+    <p>The <a href="./data/controls.manifest.json">traffic control inventory</a> combines OpenStreetMap tags with the <a href="https://cities-index.com/milpitas/2026-06-16-city-council/agenda-packet-part-8.html">Milpitas City Council signal project list</a> from June 2026, Exhibit A, Table 1. Some driveway matches are approximate. Road layout and pavement markings in 2022 USDA NAIP imagery inform estimates where records are missing.</p>
+    <p>Inside Milpitas the game models 1,235 stop signs, including 819 estimated from road layout, and 106 signalized intersections and crossings. Pole locations, the number of signal heads and light timing are simulated. The map may omit real signs or add signs where none exist.</p>
+    <h2>Milpitas Station and railways</h2>
+    <p>Track and platform outlines come from OpenStreetMap. Reconstructed elevations follow the local terrain and <a href="https://www.vta.org/projects/bart-sv/phase-i/building-benefits">VTA grade separations</a>. The <a href="https://www.bart.gov/stations/mlpt">station</a>, vehicle models, timetables and lighting are interpretations for this game.</p>
+    <p>Platform columns and glazing draw on <a href="https://www.vta.org/public-art-bart-silicon-valley-phase-i-stations">VTA’s public art program</a>, including Amy Trachtenberg’s <em>Ecstatic Voyaging</em> and BJ Katz and Chris Klein’s <em>Ethos of Imagination</em>.</p>
+    <h2>Milpitas City Hall</h2>
+    <p>The exterior model combines Santa Clara County lidar with visual study of the <a href="https://studios.imgix.net/img/hero-images/assets/uploads/Milpitas_Hero_Desktop_Facade.jpg?q=80&amp;w=1400">facade</a>, <a href="https://studios.imgix.net/img/gallery-images/assets/uploads/Milpitas_Half_Width_main_pedestrian_way.jpg?q=85">pedestrian approach</a> and <a href="https://studios.imgix.net/img/gallery-images/assets/uploads/Milpitas_Half_Width_Water_feature.jpg?q=85">fountain</a> photographed for STUDIOS. Materials, rear windows, lobby and landscaping are approximate. The statue and flags are simplified.</p>
+    <h2>Terrain and buildings</h2>
+    <p>Parking boundaries combine mapped lots with estimates from aisle positions and 2022 USDA NAIP imagery. Stall layouts, signs, parked cars and storefront details are illustrative. The Great Mall garage has a playable ground floor.</p>
+    <p>The <a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a> provided the terrain. We fitted roof planes and estimated tree crowns from <a href="https://www.fisheries.noaa.gov/inport/item/64802">2020 Santa Clara County lidar</a> from Sanborn Map Company, Inc., USGS and NOAA Digital Coast.</p>
+    <p>Roof colors are estimates sampled and filtered from <a href="https://data.ca.gov/@california-department-of-fish-and-wildlife/naip-2022-60cm-california">USDA NAIP 2022 aerial imagery</a> provided by the California Department of Fish and Wildlife. The California catalog lists Creative Commons Attribution.</p>
+    <h2>Stores and gas stations</h2>
+    <p>The <a href="./data/directory.json">local directory</a> combines OpenStreetMap venues and shopping areas with selected updates from <a href="https://data.sccgov.org/Environment/SCC_DEH_Food_Data_BUSINESS/vuw7-jmjk">Santa Clara County food facilities</a>, <a href="https://www.simon.com/brands/center/great-mall">Great Mall</a>, <a href="https://gomilpitas.com/business-shopping/shops/shopping-centers-in-milpitas/">GoMilpitas</a> and individual business listings. Map data © OpenStreetMap contributors, available under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.</p>
+    <p>Tenants can change. Suite placement, signs, entrance suggestions and pump layouts are approximate. Fuel prices are fictional. The driving map is for play.</p>
+    <h2>Graphics and type</h2>
+    <nav aria-label="Software and type licenses">
+      <a href="./licenses/three.txt">Three.js</a>
+      <a href="./licenses/barlow.txt">Barlow</a>
+      <a href="./licenses/barlow-condensed.txt">Barlow Condensed</a>
+      <a href="./licenses/ibm-plex-mono.txt">IBM Plex Mono</a>
+    </nav>
+    <a href="./">Play Milpitas After Hours</a>
+  </main>
+</body>
+</html>

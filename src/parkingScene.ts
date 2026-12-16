@@ -1,0 +1,249 @@
+import type { Batches } from './batch'
+import type { Flat } from './ground'
+import type { Road, Terrain } from './map'
+import type { Row } from './parking'
+import { garageCenter, garageYaw, roofDistance } from './mallGarage'
+import { cartCorral, parkedCar, parkingLamp } from './parkingProps'
+
+const asphalt = '#535365'
+const paint = '#d3cfc3'
+function seed(row: Row, i: number) {
+  const k = Math.imul(Math.round(row[0] * 100), 73856093) ^ Math.imul(Math.round(row[1] * 100), 19349663)
+  const n = Math.imul(k ^ Math.imul(i + 91, 83492791), 0x45d9f3b)
+  return Math.imul(n ^ (n >>> 16), 0x45d9f3b) >>> 0
+}
+function accessible(row: Row) {
+  return row[3] >= 8 && seed(row, -1) % 4 === 0
+}
+
+// No global RNG. Streaming order cannot change which stalls are occupied.
+export function populate(
+  row: Row,
+  map: Terrain,
+  batch: Batches,
+  decor: Flat,
+  block: (x: number, z: number, w: number, d: number, yaw?: number) => void,
+  blocked: (x: number, z: number, r: number) => boolean,
+) {
+  const [u, v, yaw, n] = row,
+    c = Math.cos(yaw),
+    s = Math.sin(yaw)
+  const pitch = map.parking!.pitch
+  const density = 0.18 + (seed(row, -2) % 27) / 100
+  for (let i = 0; i < n; i++) {
+    if (accessible(row) && i < 2) continue
+    const key = seed(row, i)
+    const x = u + i * pitch * c,
+      z = v + i * pitch * s
+    if (map.parking!.stationAt(x,z) || blocked(x, z, 2.65)) continue
+    const indoor = roofDistance(x, z) < 3
+    if (!indoor && i === Math.floor(n / 2) && n > 7 && key % 3 === 0) {
+      parkingLamp(batch, map, decor, x, z, yaw)
+      block(x, z, 0.78, 0.78, -yaw)
+    } else if (!indoor && n > 9 && i === 3 && key % 8 === 0) {
+      cartCorral(batch, map, decor, x, z, yaw + Math.PI)
+      block(x, z, 1.84, 3.85, -yaw)
+    } else if (key / 4294967296 < density) {
+      const angle = yaw + (key % 5 === 0 ? Math.PI : 0) + ((key % 31) - 15) * 0.0018
+      parkedCar(batch, map, decor, x, z, angle, key)
+      block(x, z, 1.88, 4.6, -angle)
+    } else if (!indoor && n >= 8 && i === n - 1 && key % 4 === 0) {
+      // A low curb and planting bed terminate occasional rows.
+      const add = batch.frame(x, map.height(x, z), z, -yaw)
+      add('box', 0, -0.1, 0, 2.36, 0.48, 4.76, '#aca095')
+      add('box', 0, 0.105, 0, 2.01, 0.15, 4.4, '#595449')
+      for (const d of [-1.34, 1.34])
+        batch.shape('shrub0', x + s * d, map.height(x, z) + 0.1, z - c * d, 1.3, 0.63, 1.5, '#d2c9b3')
+      const palm = key % 12 === 0
+      const h = Math.hypot(x + 1480, z - 264) < 17 ? 3.4 : palm ? 13 : 6
+      batch.shape(palm ? 'palm1' : 'oak1', x, map.height(x, z), z, h, h, h, '#e5dbce', key % 6)
+      decor.shadows.push([x - 0.65, z, 2.65])
+      block(x, z, 2.22, 4.53, -yaw)
+    }
+  }
+}
+
+function accessBay(ctx: CanvasRenderingContext2D, pitch: number) {
+  ctx.save()
+  ctx.fillStyle = '#315a9e'
+  ctx.fillRect(-pitch / 2, -2.6, pitch, 5.2)
+  ctx.fillStyle = '#6790ce'
+  for (let i = 0; i < 6; i++) {
+    ctx.save()
+    ctx.translate(pitch, -2.1 + i * 0.83)
+    ctx.rotate(-0.34)
+    ctx.fillRect(-1.32, -0.065, 2.64, 0.13)
+    ctx.restore()
+  }
+  ctx.strokeStyle = ctx.fillStyle = '#e0e1d9'
+  ctx.lineWidth = 0.15
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(-0.15, 0.31, 0.57, -0.68, 4.21)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(-0.27, -0.52)
+  ctx.lineTo(-0.13, 0.12)
+  ctx.lineTo(0.4, 0.12)
+  ctx.lineTo(0.69, 0.62)
+  ctx.lineTo(0.84, 0.54)
+  ctx.moveTo(-0.18, -0.19)
+  ctx.lineTo(0.36, -0.19)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(-0.31, -0.79, 0.17, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+export function paintParking(
+  ctx: CanvasRenderingContext2D,
+  map: Terrain,
+  profiles: Road[],
+  x: number,
+  z: number,
+  size: number,
+  res: number,
+) {
+  const parking = map.parking
+  if (!parking) return
+  const cx = x + size / 2,
+    cz = z + size / 2
+  const { points } = map.data
+  ctx.save()
+  ctx.lineJoin = ctx.lineCap = 'round'
+  const aisles = new Path2D(),
+    drives = new Path2D()
+  const local = profiles.filter((r) => r.parking)
+  for (const road of local) {
+    const a = points[road.chain[0]],
+      b = points[road.chain[1]]
+    const path = road.parking === 'aisle' ? aisles : drives
+    path.moveTo(a[0], a[1])
+    path.lineTo(b[0], b[1])
+  }
+  // Outline only the *outside* curb. Flood the lot over the inner edges.
+  for (const [extra, color] of [
+    [0.77, '#998c90'],
+    [0, asphalt],
+  ] as const) {
+    ctx.lineWidth = 7.1 + extra
+    ctx.strokeStyle = color
+    ctx.stroke(drives)
+    ctx.lineWidth = 6.4 + extra
+    ctx.stroke(aisles)
+  }
+  for (const poly of parking.surfaces.near(cx, cz, size / 2 + 1)) {
+    ctx.beginPath()
+    for (const ring of poly) {
+      ctx.moveTo(...ring[0])
+      for (let i = 1; i < ring.length; i++) ctx.lineTo(...ring[i])
+      ctx.closePath()
+    }
+    ctx.fillStyle = asphalt
+    ctx.fill('evenodd')
+  }
+  ctx.strokeStyle = '#494a5d'
+  ctx.lineWidth = 6.55
+  ctx.stroke(drives)
+  ctx.strokeStyle = '#4e4e60'
+  ctx.lineWidth = 5.75
+  ctx.stroke(aisles)
+  if (res >= 384) {
+    ctx.lineCap = 'butt'
+    for (const row of parking.rows.near(cx, cz, size / 2 + 1)) {
+      const [u, v, yaw, n] = row,
+        p = parking.pitch
+      ctx.save()
+      ctx.translate(u, v)
+      ctx.rotate(yaw)
+      // Sealed repairs and faded oil marks in high-use stalls.
+      for (let i = 0; i < n; i++) {
+        const pattern = seed(row, i + 512)
+        if (pattern % 5 !== 0) continue
+        ctx.fillStyle = 'rgba(28,27,44,.106)'
+        const center = i * p + ((pattern % 7) - 3) * 0.08,
+          end = pattern % 2 ? 1.35 : -1.35
+        ctx.beginPath()
+        ctx.ellipse(center, end, 0.53, 0.17 + (pattern % 11) / 40, pattern % 7, 0, Math.PI * 2)
+        ctx.ellipse(center - 0.17, end + 0.1, 0.21, 0.31, 0.23, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      if (accessible(row)) accessBay(ctx, p)
+      ctx.beginPath()
+      ctx.moveTo(-p / 2, -2.53)
+      ctx.lineTo((n - 0.5) * p, -2.53)
+      for (let i = 0; i <= n; i++) {
+        ctx.moveTo((i - 0.5) * p, -2.53)
+        ctx.lineTo((i - 0.5) * p, 2.57)
+      }
+      ctx.strokeStyle = seed(row, -3) % 5 === 0 ? '#b4b1ae' : '#ccc7bb'
+      ctx.lineWidth = 0.117
+      ctx.stroke()
+      ctx.restore()
+    }
+    // Arrows on one-way runs and a stop bar at the exit of long rows.
+    for (const road of local) {
+      const a = points[road.chain[0]],
+        b = points[road.chain[1]]
+      const dx = b[0] - a[0],
+        dz = b[1] - a[1],
+        length = Math.hypot(dx, dz)
+      if (length < 18) continue
+      ctx.save()
+      ctx.translate(a[0], a[1])
+      ctx.rotate(Math.atan2(dx, -dz))
+      ctx.fillStyle = paint
+      if (road.dir) {
+        for (let v = length > 40 ? 9 : length / 2; v < length - 5; v += 26) {
+          ctx.fillRect(-0.16, -v, 0.32, 1.58)
+          ctx.beginPath()
+          ctx.moveTo(0, -v - 1.46)
+          ctx.lineTo(0.86, -v + 0.14)
+          ctx.lineTo(-0.86, -v + 0.14)
+          ctx.closePath()
+          ctx.fill()
+        }
+      }
+      if (road.parking === 'aisle' && length > 25) {
+        if (road.dir) ctx.fillRect(-2.3, 5.2 - length, 4.6, 0.3)
+        else {
+          ctx.fillRect(0.12, 5.45 - length, 2.56, 0.3)
+          ctx.fillRect(-2.68, -5.75, 2.56, 0.3)
+        }
+      }
+      ctx.restore()
+    }
+    // Pedestrian crossings on the circulation lane in front of the entries.
+    for (const [u, v, yaw] of [
+      [74, 28, 0.27],
+      [-1177, 75, -0.54],
+      [-1482, 264, 0.42],
+      [-1052, 2105, 0.416],
+      [-1353, 2101, 0.416],
+      [-927, 2347, 0.416],
+      [-124, -40, -1.84],
+    ]) {
+      if (Math.max(Math.abs(cx - u), Math.abs(cz - v)) > size / 2 + 8) continue
+      ctx.save()
+      ctx.translate(u, v)
+      ctx.rotate(-yaw)
+      ctx.fillStyle = '#e0c68b'
+      for (let i = -5; i <= 5; i++) ctx.fillRect(i * 0.85 - 0.21, -1.85, 0.42, 3.7)
+      ctx.fillRect(-4.9, -2.21, 9.8, 0.14)
+      ctx.fillRect(-4.9, 2.07, 9.8, 0.14)
+      ctx.restore()
+    }
+  }
+  // Slightly cooler, indirect light across the covered bays. Fade to daylight
+  // at the open edges, then add the pools of light from the overhead tubes.
+  if (roofDistance(cx, cz) < size) {
+    ctx.save()
+    ctx.translate(...garageCenter)
+    ctx.rotate(-garageYaw)
+    ctx.fillStyle = 'rgba(12,14,42,.075)'
+    for (let i = 0; i < 7; i++) ctx.fillRect(-50 + i, -47 + i, 100 - 2 * i, 94 - 2 * i)
+    ctx.restore()
+  }
+  ctx.restore()
+}

@@ -1,0 +1,1051 @@
+{
+  "topology": {
+    "osmNodes": 12861,
+    "osmEdges": 13668,
+    "connectedFromSpawn": 12855,
+    "weakComponents": 4,
+    "detached": [
+      {
+        "seed": 11208386565,
+        "nodeCount": 2,
+        "streets": [
+          "Sobeck Lane"
+        ]
+      },
+      {
+        "seed": 11208386567,
+        "nodeCount": 2,
+        "streets": [
+          "Warner Lane"
+        ]
+      },
+      {
+        "seed": 11208386569,
+        "nodeCount": 2,
+        "streets": [
+          "Boetcher Lane"
+        ]
+      }
+    ],
+    "directedCircuit": true,
+    "hillReturn": true,
+    "endResets": 523,
+    "unsharedCrossings": 96,
+    "gradeSeparatedEdges": 119,
+    "gradeSeparatedWays": 39,
+    "crossings": [
+      {
+        "above": "McCarthy Boulevard",
+        "below": "Mountain View",
+        "ways": [
+          234448472,
+          362158898
+        ],
+        "separationM": 8.28
+      },
+      {
+        "above": "McCarthy Boulevard",
+        "below": "CA 237 West",
+        "ways": [
+          28379594,
+          234448472
+        ],
+        "separationM": 8.02
+      },
+      {
+        "above": "McCarthy Boulevard",
+        "below": "Freeway ramp",
+        "ways": [
+          234448472,
+          1452577346
+        ],
+        "separationM": 7.83
+      },
+      {
+        "above": "Dixon Landing Road",
+        "below": "Nimitz Freeway",
+        "ways": [
+          156651791,
+          394222117
+        ],
+        "separationM": 7.78
+      },
+      {
+        "above": "Dixon Landing Road",
+        "below": "Nimitz Freeway",
+        "ways": [
+          156651780,
+          394222117
+        ],
+        "separationM": 7.69
+      },
+      {
+        "above": "Dixon Landing Road",
+        "below": "Freeway ramp",
+        "ways": [
+          156651791,
+          338396989
+        ],
+        "separationM": 8.31
+      },
+      {
+        "above": "Dixon Landing Road",
+        "below": "Freeway ramp",
+        "ways": [
+          156651780,
+          338396989
+        ],
+        "separationM": 8.2
+      },
+      {
+        "above": "McCarthy Boulevard",
+        "below": "Oakland",
+        "ways": [
+          156651882,
+          234448472
+        ],
+        "separationM": 7.97
+      },
+      {
+        "above": "McCarthy Boulevard",
+        "below": "Milpitas",
+        "ways": [
+          185252021,
+          234448472
+        ],
+        "separationM": 7.8
+      },
+      {
+        "above": "McCarthy Boulevard",
+        "below": "Mountain View",
+        "ways": [
+          234449188,
+          362158898
+        ],
+        "separationM": 8.42
+      },
+      {
+        "above": "McCarthy Boulevard",
+        "below": "CA 237 West",
+        "ways": [
+          28379594,
+          234449188
+        ],
+        "separationM": 8.16
+      },
+      {
+        "above": "McCarthy Boulevard",
+        "below": "Freeway ramp",
+        "ways": [
+          234449188,
+          1452577346
+        ],
+        "separationM": 7.99
+      },
+      {
+        "above": "McCarthy Boulevard",
+        "below": "Oakland",
+        "ways": [
+          156651882,
+          234449188
+        ],
+        "separationM": 8.14
+      },
+      {
+        "above": "McCarthy Boulevard",
+        "below": "Milpitas",
+        "ways": [
+          185252021,
+          234449188
+        ],
+        "separationM": 8.24
+      },
+      {
+        "above": "Dixon Landing Road",
+        "below": "Nimitz Freeway",
+        "ways": [
+          29059984,
+          156651791
+        ],
+        "separationM": 7.54
+      },
+      {
+        "above": "Dixon Landing Road",
+        "below": "Nimitz Freeway",
+        "ways": [
+          29059984,
+          156651780
+        ],
+        "separationM": 7.46
+      },
+      {
+        "above": "Dixon Landing Road",
+        "below": "Freeway ramp",
+        "ways": [
+          156651791,
+          510363492
+        ],
+        "separationM": 7.57
+      },
+      {
+        "above": "Dixon Landing Road",
+        "below": "Freeway ramp",
+        "ways": [
+          156651780,
+          510363492
+        ],
+        "separationM": 7.47
+      },
+      {
+        "above": "CA 237 West",
+        "below": "West Calaveras Boulevard",
+        "ways": [
+          28379595,
+          183343395
+        ],
+        "separationM": 7.66
+      },
+      {
+        "above": "San Jose",
+        "below": "West Calaveras Boulevard",
+        "ways": [
+          28379634,
+          416157730
+        ],
+        "separationM": 7.66
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "West Calaveras Boulevard",
+        "ways": [
+          28379600,
+          156651844
+        ],
+        "separationM": 9.14
+      },
+      {
+        "above": "Oakland",
+        "below": "West Calaveras Boulevard",
+        "ways": [
+          91991058,
+          156651844
+        ],
+        "separationM": 8.72
+      },
+      {
+        "above": "Oakland",
+        "below": "West Calaveras Boulevard",
+        "ways": [
+          28379606,
+          156651844
+        ],
+        "separationM": 8.6
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "Calaveras Boulevard",
+        "ways": [
+          28379600,
+          966218541
+        ],
+        "separationM": 8.46
+      },
+      {
+        "above": "Oakland",
+        "below": "Calaveras Boulevard",
+        "ways": [
+          91991058,
+          966218541
+        ],
+        "separationM": 7.85
+      },
+      {
+        "above": "Oakland",
+        "below": "Calaveras Boulevard",
+        "ways": [
+          28379606,
+          966218541
+        ],
+        "separationM": 8.27
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "San Jose",
+        "ways": [
+          28379528,
+          28379600
+        ],
+        "separationM": 9.48
+      },
+      {
+        "above": "Oakland",
+        "below": "San Jose",
+        "ways": [
+          28379528,
+          91991058
+        ],
+        "separationM": 8.35
+      },
+      {
+        "above": "Oakland",
+        "below": "San Jose",
+        "ways": [
+          28379528,
+          28379606
+        ],
+        "separationM": 8.12
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "San Jose",
+        "ways": [
+          28379528,
+          28379600
+        ],
+        "separationM": 11.47
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "Nimitz Freeway",
+        "ways": [
+          28379600,
+          124952161
+        ],
+        "separationM": 10.5
+      },
+      {
+        "above": "Oakland",
+        "below": "Nimitz Freeway",
+        "ways": [
+          91991058,
+          124952161
+        ],
+        "separationM": 10.07
+      },
+      {
+        "above": "Oakland",
+        "below": "San Jose",
+        "ways": [
+          28379528,
+          91991058
+        ],
+        "separationM": 11.17
+      },
+      {
+        "above": "Oakland",
+        "below": "Nimitz Freeway",
+        "ways": [
+          28379606,
+          124952161
+        ],
+        "separationM": 12.23
+      },
+      {
+        "above": "Oakland",
+        "below": "San Jose",
+        "ways": [
+          28379528,
+          28379606
+        ],
+        "separationM": 12.87
+      },
+      {
+        "above": "Oakland",
+        "below": "Nimitz Freeway",
+        "ways": [
+          28379606,
+          157782136
+        ],
+        "separationM": 10.56
+      },
+      {
+        "above": "Oakland",
+        "below": "Oakland",
+        "ways": [
+          28379606,
+          996548536
+        ],
+        "separationM": 10.15
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "San Jose",
+        "ways": [
+          23798206,
+          28379528
+        ],
+        "separationM": 7.52
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Nimitz Freeway",
+        "ways": [
+          23798206,
+          157782136
+        ],
+        "separationM": 6.93
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Nimitz Freeway",
+        "ways": [
+          23798206,
+          124952161
+        ],
+        "separationM": 7.11
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Oakland",
+        "ways": [
+          23798206,
+          28102966
+        ],
+        "separationM": 6.96
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "San Jose",
+        "ways": [
+          28379528,
+          28379641
+        ],
+        "separationM": 7.35
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Nimitz Freeway",
+        "ways": [
+          28379641,
+          157782136
+        ],
+        "separationM": 6.9
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Nimitz Freeway",
+        "ways": [
+          28379641,
+          124952161
+        ],
+        "separationM": 7.03
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Oakland",
+        "ways": [
+          28102966,
+          28379641
+        ],
+        "separationM": 7.03
+      },
+      {
+        "above": "San Jose",
+        "below": "Great Mall Parkway",
+        "ways": [
+          156651857,
+          156651878
+        ],
+        "separationM": 7.71
+      },
+      {
+        "above": "East Tasman Drive",
+        "below": "Barber Lane",
+        "ways": [
+          157781960,
+          416165151
+        ],
+        "separationM": 7.02
+      },
+      {
+        "above": "East Tasman Drive",
+        "below": "Barber Lane",
+        "ways": [
+          157781963,
+          416165151
+        ],
+        "separationM": 6.64
+      },
+      {
+        "above": "Great Mall Parkway",
+        "below": "Nimitz Freeway",
+        "ways": [
+          8951033,
+          123867446
+        ],
+        "separationM": 8.21
+      },
+      {
+        "above": "Great Mall Parkway",
+        "below": "Nimitz Freeway",
+        "ways": [
+          28395661,
+          123867446
+        ],
+        "separationM": 7.56
+      },
+      {
+        "above": "Great Mall Parkway",
+        "below": "Nimitz Freeway",
+        "ways": [
+          8951033,
+          550284581
+        ],
+        "separationM": 8.06
+      },
+      {
+        "above": "Great Mall Parkway",
+        "below": "Oakland",
+        "ways": [
+          8951033,
+          395403629
+        ],
+        "separationM": 8.24
+      },
+      {
+        "above": "Great Mall Parkway",
+        "below": "Nimitz Freeway",
+        "ways": [
+          28395661,
+          550284581
+        ],
+        "separationM": 7.43
+      },
+      {
+        "above": "Great Mall Parkway",
+        "below": "Oakland",
+        "ways": [
+          28395661,
+          395403629
+        ],
+        "separationM": 7.68
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Nimitz Freeway",
+        "ways": [
+          157782115,
+          301865762
+        ],
+        "separationM": 7.76
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Nimitz Freeway",
+        "ways": [
+          157782105,
+          301865762
+        ],
+        "separationM": 7.7
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Freeway ramp",
+        "ways": [
+          157782115,
+          978144596
+        ],
+        "separationM": 7.7
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Nimitz Freeway",
+        "ways": [
+          157782115,
+          711834658
+        ],
+        "separationM": 7.83
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Freeway ramp",
+        "ways": [
+          157782115,
+          1152357824
+        ],
+        "separationM": 7.96
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Freeway ramp",
+        "ways": [
+          157782105,
+          978144596
+        ],
+        "separationM": 7.62
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Nimitz Freeway",
+        "ways": [
+          157782105,
+          711834658
+        ],
+        "separationM": 7.72
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Freeway ramp",
+        "ways": [
+          157782105,
+          1152357824
+        ],
+        "separationM": 7.71
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "North Main Street",
+        "ways": [
+          157811615,
+          426451567
+        ],
+        "separationM": 6.57
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "North Main Street",
+        "ways": [
+          8961503,
+          157811614
+        ],
+        "separationM": 6.47
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Winsor Street",
+        "ways": [
+          8956914,
+          157811615
+        ],
+        "separationM": 8.84
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Winsor Street",
+        "ways": [
+          8956914,
+          157811614
+        ],
+        "separationM": 8.82
+      },
+      {
+        "above": "I 680",
+        "below": "Scott Creek Road",
+        "ways": [
+          31993817,
+          890917881
+        ],
+        "separationM": 7.44
+      },
+      {
+        "above": "I 680",
+        "below": "Scott Creek Road",
+        "ways": [
+          183198733,
+          890917881
+        ],
+        "separationM": 7.63
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "Scott Creek Road",
+        "ways": [
+          114770661,
+          890917881
+        ],
+        "separationM": 7.06
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Railroad Avenue",
+        "ways": [
+          8968904,
+          157811614
+        ],
+        "separationM": 9.11
+      },
+      {
+        "above": "West Calaveras Boulevard",
+        "below": "Railroad Avenue",
+        "ways": [
+          8968904,
+          157811615
+        ],
+        "separationM": 9.22
+      },
+      {
+        "above": "I 680",
+        "below": "Scott Creek Road",
+        "ways": [
+          31993817,
+          890917875
+        ],
+        "separationM": 7.33
+      },
+      {
+        "above": "I 680",
+        "below": "Scott Creek Road",
+        "ways": [
+          183198733,
+          890917877
+        ],
+        "separationM": 7.54
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "Scott Creek Road",
+        "ways": [
+          114770661,
+          890917877
+        ],
+        "separationM": 7.03
+      },
+      {
+        "above": "Sinclair Freeway",
+        "below": "Jacklin Road",
+        "ways": [
+          156651840,
+          416207356
+        ],
+        "separationM": 6.61
+      },
+      {
+        "above": "Sinclair Freeway",
+        "below": "Jacklin Road",
+        "ways": [
+          156651841,
+          416207356
+        ],
+        "separationM": 6.52
+      },
+      {
+        "above": "Sinclair Freeway",
+        "below": "Jacklin Road",
+        "ways": [
+          119685874,
+          156651840
+        ],
+        "separationM": 6.55
+      },
+      {
+        "above": "Sinclair Freeway",
+        "below": "Jacklin Road",
+        "ways": [
+          119685874,
+          156651841
+        ],
+        "separationM": 6.45
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "East Calaveras Boulevard",
+        "ways": [
+          93631330,
+          157811555
+        ],
+        "separationM": 7.82
+      },
+      {
+        "above": "Sinclair Freeway",
+        "below": "East Calaveras Boulevard",
+        "ways": [
+          51383539,
+          157811555
+        ],
+        "separationM": 7.52
+      },
+      {
+        "above": "Sinclair Freeway",
+        "below": "East Calaveras Boulevard",
+        "ways": [
+          51383538,
+          157811555
+        ],
+        "separationM": 6.92
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "East Calaveras Boulevard",
+        "ways": [
+          93631297,
+          157811555
+        ],
+        "separationM": 6.53
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "East Calaveras Boulevard",
+        "ways": [
+          93631330,
+          366811609
+        ],
+        "separationM": 7.9
+      },
+      {
+        "above": "Sinclair Freeway",
+        "below": "East Calaveras Boulevard",
+        "ways": [
+          51383539,
+          366811609
+        ],
+        "separationM": 7.55
+      },
+      {
+        "above": "Sinclair Freeway",
+        "below": "East Calaveras Boulevard",
+        "ways": [
+          51383538,
+          366811609
+        ],
+        "separationM": 6.96
+      },
+      {
+        "above": "Freeway ramp",
+        "below": "East Calaveras Boulevard",
+        "ways": [
+          93631297,
+          366811609
+        ],
+        "separationM": 6.57
+      },
+      {
+        "above": "Yosemite Drive",
+        "below": "Sinclair Freeway",
+        "ways": [
+          416991885,
+          552389451
+        ],
+        "separationM": 7.13
+      },
+      {
+        "above": "Yosemite Drive",
+        "below": "Sinclair Freeway",
+        "ways": [
+          28396119,
+          416991885
+        ],
+        "separationM": 7.05
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Sinclair Freeway",
+        "ways": [
+          23955194,
+          28535242
+        ],
+        "separationM": 7.25
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Sinclair Freeway",
+        "ways": [
+          23955194,
+          28534449
+        ],
+        "separationM": 7.09
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Sinclair Freeway",
+        "ways": [
+          28535242,
+          848809833
+        ],
+        "separationM": 7.41
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Sinclair Freeway",
+        "ways": [
+          28534449,
+          848809833
+        ],
+        "separationM": 7.25
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Landess Avenue",
+        "ways": [
+          28535242,
+          360971738
+        ],
+        "separationM": 7.39
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Montague Expressway",
+        "ways": [
+          28535242,
+          617284174
+        ],
+        "separationM": 7.69
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Landess Avenue",
+        "ways": [
+          28534449,
+          360971738
+        ],
+        "separationM": 7.2
+      },
+      {
+        "above": "Montague Expressway",
+        "below": "Montague Expressway",
+        "ways": [
+          28534449,
+          617284174
+        ],
+        "separationM": 7.51
+      }
+    ],
+    "abutments": 78,
+    "maxCenterlineSeamM": 0.001092,
+    "maxOuterLaneSeamM": 0.051242
+  },
+  "distancesM": {
+    "start": 130.5,
+    "loop": 3426.75,
+    "hill": 3293.6
+  },
+  "triangleCentroidChecks": 164748,
+  "turnaround": {
+    "radiusM": 17,
+    "maxHeightChangeFromCenterM": 0.35
+  },
+  "maxAbsCenterlineGradePercent": {
+    "other": {
+      "profile": 16.49,
+      "mesh": 22.09
+    },
+    "loop": {
+      "profile": 6.47,
+      "mesh": 8.01
+    },
+    "hill": {
+      "profile": 11.83,
+      "mesh": 14.09
+    },
+    "deck": {
+      "profile": 4.88,
+      "mesh": 4.88
+    },
+    "start": {
+      "profile": 1.9,
+      "mesh": 2.91
+    }
+  },
+  "junctions": {
+    "count": 1717,
+    "maxDeltaAtOneCentimeterM": 0.001258
+  },
+  "projectedFootprints": 16432,
+  "elevation": "Metres NAVD88. Bilinear 3DEP samples at OSM coordinates versus the runtime road surface. Bridge heights are reconstructed above bare earth. Climb calculated before rounding.",
+  "demSamples": 2658348,
+  "maxAbsProfileToRoadSurfaceM": 0.0533,
+  "absoluteDeltaM": {
+    "ground": {
+      "count": 12574,
+      "median": 0.017,
+      "p95": 0.099,
+      "max": 1.315
+    },
+    "bridgesVsBareEarth": {
+      "count": 287,
+      "median": 2.249,
+      "p95": 10.666,
+      "max": 13.451
+    }
+  },
+  "maxAbsDeltaAllOsmNodesM": 13.451,
+  "samples": [
+    {
+      "osmNode": 5372825612,
+      "landmark": "Ayer Street",
+      "sourceM": 15.42,
+      "gameM": 15.45
+    },
+    {
+      "osmNode": 5368257873,
+      "landmark": "North Park Victoria Drive × East Calaveras Boulevard",
+      "sourceM": 17.47,
+      "gameM": 17.44
+    },
+    {
+      "osmNode": 1343838915,
+      "landmark": "North Park Victoria Drive × Kennedy Drive",
+      "sourceM": 14.23,
+      "gameM": 14.21
+    },
+    {
+      "osmNode": 65447198,
+      "landmark": "Kennedy Drive × Evans Road",
+      "sourceM": 37.7,
+      "gameM": 37.62
+    },
+    {
+      "osmNode": 65447190,
+      "landmark": "Evans Road × East Calaveras Boulevard",
+      "sourceM": 39.41,
+      "gameM": 39.37
+    },
+    {
+      "osmNode": 65548770,
+      "landmark": "Calaveras Road × Downing Road",
+      "sourceM": 123.58,
+      "gameM": 123.68
+    },
+    {
+      "osmNode": 65548827,
+      "landmark": "Calaveras Road (fictional turnaround)",
+      "sourceM": 228.85,
+      "gameM": 228.52
+    }
+  ],
+  "citySamples": [
+    {
+      "osmNode": 1688870663,
+      "landmark": "Dixon Landing Road × North Milpitas Boulevard",
+      "sourceM": 10.32,
+      "gameM": 10.3
+    },
+    {
+      "osmNode": 1700446291,
+      "landmark": "East Tasman Drive × McCarthy Boulevard",
+      "sourceM": 8.38,
+      "gameM": 8.39
+    },
+    {
+      "osmNode": 5334821587,
+      "landmark": "Great Mall Drive × Great Mall Parkway",
+      "sourceM": 11.34,
+      "gameM": 11.31
+    },
+    {
+      "osmNode": 14468401279,
+      "landmark": "East Calaveras Boulevard × North Milpitas Boulevard",
+      "sourceM": 6.69,
+      "gameM": 6.66
+    }
+  ],
+  "netClimb": {
+    "spawnToPad": {
+      "from": 5372825612,
+      "to": 65548827,
+      "sourceM": 213.43,
+      "gameM": 213.07
+    },
+    "anchorToPad": {
+      "from": 5368257873,
+      "to": 65548827,
+      "sourceM": 211.37,
+      "gameM": 211.08
+    },
+    "branchToPad": {
+      "from": 65447190,
+      "to": 65548827,
+      "sourceM": 189.44,
+      "gameM": 189.15
+    }
+  }
+}

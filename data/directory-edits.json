@@ -1,0 +1,451 @@
+{
+  "updates": {
+    "n8255628019": {
+      "permit": "PR0300292",
+      "name": "Spicy Way",
+      "previous": "Yuan Bistro",
+      "kind": "restaurant"
+    },
+    "n6683034298": {
+      "permit": "PR0301127",
+      "name": "Eat More Pho",
+      "previous": "New King Eggroll",
+      "kind": "restaurant"
+    },
+    "n6683063656": {
+      "permit": "PR0301528",
+      "name": "Kakuna Sushi",
+      "previous": "El Alazan Grill",
+      "kind": "restaurant"
+    },
+    "n8191133796": {
+      "permit": "PR0302153",
+      "name": "Lucky Strike Milpitas",
+      "previous": "Bowlero Milipitas",
+      "kind": "bowling_alley"
+    },
+    "n6700931352": {
+      "permit": "PR0302348",
+      "name": "Tandoori Pizza",
+      "previous": "Round Table Pizza",
+      "kind": "restaurant"
+    },
+    "n5080242693": {
+      "permit": "PR0302567",
+      "name": "Wooga Korean BBQ",
+      "previous": "Jang Su Jang Korean BBQ",
+      "kind": "restaurant"
+    },
+    "n10635123312": {
+      "permit": "PR0303136",
+      "name": "Com Tam Long Xuyen",
+      "previous": "De Lat Restaurant Noodle",
+      "kind": "restaurant"
+    },
+    "w39041875": {
+      "permit": "PR0303467",
+      "name": "Barcelona",
+      "previous": "Straw Hat Pizza",
+      "kind": "restaurant"
+    },
+    "n6682053508": {
+      "permit": "PR0303485",
+      "name": "Hand Pulled Noodle",
+      "previous": "Bao House",
+      "kind": "restaurant"
+    },
+    "n10711214844": {
+      "permit": "PR0303959",
+      "name": "Biryani Junction",
+      "previous": "Swagat Indian Cuisine",
+      "kind": "restaurant"
+    },
+    "w174702119": {
+      "permit": "PR0304030",
+      "name": "Sea Wagyu House",
+      "previous": "Red Lobster",
+      "kind": "restaurant"
+    },
+    "n8332523250": {
+      "permit": "PR0304354",
+      "name": "NoodleNet",
+      "previous": "H&E BBQ",
+      "kind": "restaurant"
+    },
+    "n11126536153": {
+      "permit": "PR0304430",
+      "name": "Dough Burger",
+      "previous": "Subway",
+      "kind": "restaurant"
+    },
+    "n6668914754": {
+      "permit": "PR0304545",
+      "name": "Gurukrupa",
+      "previous": "Annapoorna Indian Restaurant",
+      "kind": "restaurant"
+    },
+    "n10711253323": {
+      "permit": "PR0304678",
+      "name": "Maji Palace",
+      "previous": "Event Venue",
+      "kind": "events_venue"
+    },
+    "n11178056877": {
+      "permit": "PR0305203",
+      "name": "Saivam",
+      "previous": "Bejing Chef",
+      "kind": "restaurant"
+    },
+    "n6221779984": {
+      "permit": "PR0305463",
+      "name": "Lakshmi Villas",
+      "previous": "Sri Lakshmi Cafe",
+      "kind": "restaurant"
+    },
+    "n11123825241": {
+      "permit": "PR0305618",
+      "name": "Henan Braised Noodle",
+      "previous": "Shanghai Family Cuisine",
+      "kind": "restaurant"
+    },
+    "n5334034146": {
+      "permit": "PR0306356",
+      "name": "Honey Express",
+      "previous": "Sancha Bar",
+      "kind": "restaurant"
+    },
+    "n11178056876": {
+      "permit": "PR0307521",
+      "name": "Jiangnan Delicacy",
+      "previous": "Vung Tau Restaurant",
+      "kind": "restaurant"
+    },
+    "n11178030319": {
+      "permit": "PR0307565",
+      "name": "Old Alley",
+      "previous": "Obaitori",
+      "kind": "restaurant"
+    },
+    "n3734766794": {
+      "permit": "PR0307581",
+      "name": "Mei Garden",
+      "previous": "Taiwan Porridge",
+      "kind": "restaurant"
+    },
+    "n10983344874": {
+      "permit": "PR0307623",
+      "name": "Tato Street",
+      "previous": "Chef Chengdu Restaurant",
+      "kind": "restaurant"
+    },
+    "n10647845254": {
+      "permit": "PR0330420",
+      "name": "Jun Bistro",
+      "previous": "Apt.Li Xiang Restaurant",
+      "kind": "restaurant"
+    },
+    "n10650056529": {
+      "permit": "PR0330421",
+      "name": "Mala Town",
+      "previous": "Saravana Bhavan",
+      "kind": "restaurant"
+    },
+    "n3902260638": {
+      "permit": "PR0330551",
+      "name": "Jingege Yao Yao",
+      "previous": "Loving Hut",
+      "kind": "restaurant"
+    },
+    "n10647891528": {
+      "permit": "PR0330565",
+      "name": "Siam Station",
+      "previous": "Ocean Pearl Restaurant",
+      "kind": "restaurant"
+    },
+    "n8526248039": {
+      "permit": "PR0330577",
+      "name": "Taishoken",
+      "previous": "QQ Noodle",
+      "kind": "restaurant"
+    },
+    "n8388670220": {
+      "permit": "PR0330806",
+      "name": "Uncle Cha Fusion Cafe",
+      "previous": "Pepper Lunch",
+      "kind": "cafe"
+    },
+    "n10650343794": {
+      "permit": "PR0330890",
+      "name": "DH Noodles and Grill",
+      "previous": "Nutrition House",
+      "kind": "restaurant"
+    },
+    "n3665472216": {
+      "permit": "PR0340146",
+      "name": "Mian Milpitas",
+      "previous": "Layang Layang",
+      "kind": "restaurant"
+    },
+    "n2123503972": {
+      "permit": "PR0365357",
+      "name": "Mari Mari",
+      "previous": "Family Delight Cafe",
+      "kind": "restaurant"
+    },
+    "n2123503963": {
+      "permit": "PR0365387",
+      "name": "Koi Palace",
+      "previous": "ABC Seafood Restaurant",
+      "kind": "restaurant"
+    },
+    "n10983372240": {
+      "permit": "PR0365404",
+      "name": "Anh Hong Saigon",
+      "previous": "Ann Hong Vietnamese Restaurant",
+      "kind": "restaurant"
+    },
+    "n2123503978": {
+      "permit": "PR0365549",
+      "name": "Cere Tea",
+      "previous": "Shanghai Ding Sheng Restaurant",
+      "kind": "cafe"
+    },
+    "n2123503989": {
+      "permit": "PR0365696",
+      "name": "Danacious Dumpling",
+      "previous": "Top Cafe",
+      "kind": "restaurant"
+    },
+    "n10711273234": {
+      "permit": "PR0367465",
+      "name": "Hashtag India",
+      "previous": "Hub 61 Indian Bistro",
+      "kind": "restaurant"
+    },
+    "n11867390876": {
+      "permit": "PR0371845",
+      "name": "Kovai Cafe",
+      "previous": "Namma Restaurant",
+      "kind": "cafe"
+    },
+    "n9953922900": {
+      "permit": "PR0373350",
+      "name": "Rotti Ennegai Bangalore Tiffins",
+      "previous": "Aha Indian Cuisine",
+      "kind": "restaurant"
+    },
+    "n2123503969": {
+      "permit": "PR0374540",
+      "name": "The Rice House",
+      "previous": "England Rose Garden",
+      "kind": "restaurant"
+    },
+    "n2123503988": {
+      "permit": "PR0379066",
+      "name": "Angry Noodle",
+      "previous": "Thai Cafe",
+      "kind": "restaurant"
+    },
+    "n8388655168": {
+      "permit": "PR0381235",
+      "name": "Hui Lau Shan",
+      "previous": "Sweethoney Dessert",
+      "kind": "restaurant"
+    },
+    "n6221774628": {
+      "permit": "PR0382316",
+      "name": "Pho Ly Kitchen",
+      "previous": "Khun Nine Thai Cuisine",
+      "kind": "restaurant"
+    },
+    "n6683045130": {
+      "permit": "PR0387291",
+      "name": "Bengaluru Thindi Garage",
+      "previous": "Jiuding Flavor Restaurant",
+      "kind": "restaurant"
+    },
+    "n5196883122": {
+      "permit": "PR0388379",
+      "name": "Wah Jee Wah",
+      "previous": "Milan Indian Cuisine",
+      "kind": "restaurant"
+    },
+    "n10650276929": {
+      "permit": "PR0391107",
+      "name": "Vua Kho Bo",
+      "previous": "Unknown Chinese Herbalist",
+      "kind": "restaurant"
+    },
+    "n6701148970": {
+      "permit": "PR0419173",
+      "name": "Toki Bliss",
+      "previous": "85°C",
+      "kind": "restaurant"
+    },
+    "n10650363430": {
+      "permit": "PR0434865",
+      "name": "Sugar Mama Desserts",
+      "previous": "Sugar Mama Ice Cream",
+      "kind": "cafe"
+    },
+    "n12840488374": {
+      "permit": "PR0437009",
+      "name": "M Cafe Tea Sandwiches",
+      "previous": "White Rabbit Cafe & Art Gallery",
+      "kind": "cafe"
+    },
+    "n10575258507": {
+      "permit": "PR0437488",
+      "name": "Masala Dosa",
+      "previous": "Lucky Dumpling",
+      "kind": "restaurant"
+    },
+    "n10647814366": {
+      "permit": "PR0437676",
+      "name": "UG Tea",
+      "previous": "Yi Fang Tea",
+      "kind": "cafe"
+    },
+    "n2123503975": {
+      "permit": "PR0452999",
+      "name": "Graze Craze",
+      "previous": "La Gugu Salon",
+      "kind": "restaurant"
+    },
+    "n2153998271": {
+      "name": "Brew & Banh Mi Cafe",
+      "previous": "Starbucks",
+      "kind": "cafe",
+      "address": "367 Cypress Drive #120",
+      "permit": "PR0369170"
+    },
+    "w878820183": {
+      "name": "McCarthy Road Car Wash",
+      "previous": "McCarthy Road Car Wash",
+      "kind": "car_wash",
+      "address": "367 Cypress Drive"
+    },
+    "w1196172896": {
+      "name": "Power Market",
+      "previous": "Subway",
+      "kind": "convenience",
+      "address": "1551 California Circle",
+      "source": "https://pwrmarket.com/locations/3086/"
+    },
+    "n6681874515": {
+      "name": "Fast Fill Market",
+      "previous": "7-Eleven",
+      "kind": "convenience",
+      "address": "190 West Calaveras Boulevard",
+      "permit": "PR0412947"
+    }
+  },
+  "additions": [
+    {
+      "id": "PR0393177",
+      "name": "Mochiholic",
+      "kind": "bakery",
+      "building": 39041328,
+      "address": "1535 Landess Ave # 147"
+    },
+    {
+      "id": "PR0442068",
+      "name": "Red Ribbon Bakeshop",
+      "kind": "bakery",
+      "building": 39041328,
+      "address": "1535 Landess Ave # 124"
+    },
+    {
+      "id": "PR0300918",
+      "name": "Los Jefe's Taqueria",
+      "kind": "restaurant",
+      "building": 39041322,
+      "address": "1350 S Park Victoria Dr # 43"
+    },
+    {
+      "id": "PR0367314",
+      "name": "O2 Valley",
+      "kind": "restaurant",
+      "building": 314942709,
+      "address": "41 Serra Way # 106"
+    },
+    {
+      "id": "PR0414273",
+      "name": "Good Earth International",
+      "kind": "cafe",
+      "building": 39041884,
+      "address": "200 Serra Way # 12"
+    },
+    {
+      "id": "PR0430494",
+      "name": "Cold Stone Creamery",
+      "kind": "ice_cream",
+      "building": 315255693,
+      "address": "102 Dixon Rd"
+    },
+    {
+      "id": "PR0432114",
+      "name": "Bund Story",
+      "kind": "restaurant",
+      "building": 202376788,
+      "address": "682 Barber Ln"
+    },
+    {
+      "id": "PR0364361",
+      "name": "Surya Darshini Dosa Cafe",
+      "kind": "cafe",
+      "building": 446739401,
+      "address": "691 S Milpitas Blvd # 131"
+    }
+  ],
+  "mall": [
+    "Abercrombie & Fitch",
+    "Ajam Jewels",
+    "BLISS",
+    "Citizen",
+    "Custom Mania",
+    "Daniel's Jewelers",
+    "Dippin' Dots",
+    "Duan's Kitchen",
+    "El Palacio Premium Clothier",
+    "Enzo Collection",
+    "Esthetix",
+    "Eyebrow Station",
+    "Fashion Q",
+    "Fragrance Outlet",
+    "Gregorys Coffee",
+    "Home Eat Authentic Chinese Cuisine",
+    "Kate Spade Outlet",
+    "Kevin Jewelers",
+    "Kipling",
+    "Korean Beauty-KR",
+    "LACOSTE Outlet",
+    "Lulu's Shoetique",
+    "Luxor California",
+    "Magic Claw World",
+    "Men's District",
+    "Monastery",
+    "Onigilly",
+    "Original Penguin",
+    "Planet VR",
+    "Potato Corner",
+    "Pro Image Sports",
+    "Psycho Bunny",
+    "Pure a modern spa",
+    "Rolife",
+    "S & L Gem Co.",
+    "Solemate",
+    "Splash Fruits",
+    "Sports Treasures",
+    "Sukurai Kiosk",
+    "Taste of Shaxian",
+    "TH Sugarcane & Juice",
+    "The Cosmetics Company Store",
+    "The Diamond Ring Company",
+    "The North Face",
+    "The Pink Nails",
+    "Tokyo Beauty",
+    "Valliani Jewelers",
+    "Vision Insight Optometry"
+  ]
+}

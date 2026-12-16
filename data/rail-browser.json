@@ -1,0 +1,138 @@
+{
+  "browser": "158.0.8127.108",
+  "trip": {
+    "railView": null,
+    "railSeconds": 0,
+    "x": -558.0642537950749,
+    "z": 2895.8190072760503,
+    "y": 16.560000000000002,
+    "deck": false,
+    "way": 593355342,
+    "yaw": 3.9374762845365745,
+    "speed": 0,
+    "vehicle": "s2000",
+    "garage": false,
+    "drift": 0,
+    "margin": -6.754365052166451,
+    "parking": false,
+    "street": "South Milpitas Boulevard",
+    "paused": false,
+    "wide": false,
+    "frames": 2,
+    "seconds": 253,
+    "resets": 0,
+    "bumps": 0,
+    "meters": 4002.106481497993,
+    "render": {
+      "frame": 2,
+      "calls": 378,
+      "triangles": 900052,
+      "points": 0,
+      "lines": 0
+    },
+    "muted": false,
+    "controls": {
+      "gas": false,
+      "brake": false,
+      "steer": 0,
+      "hand": false
+    },
+    "leg": "cross-town",
+    "index": 163,
+    "complete": true,
+    "maxMargin": -0.07000666405106504,
+    "ticks": 30360,
+    "distanceToGoal": 0.7969084017722445
+  },
+  "views": [
+    {
+      "key": "station",
+      "seconds": 0,
+      "screenshot": "rail-station.png",
+      "calls": 379
+    },
+    {
+      "key": "hall",
+      "seconds": 0,
+      "screenshot": "rail-hall.png",
+      "calls": 407
+    },
+    {
+      "key": "platform",
+      "seconds": 3,
+      "screenshot": "rail-platform.png",
+      "calls": 415
+    },
+    {
+      "key": "front",
+      "seconds": 208,
+      "screenshot": "rail-arrival.png",
+      "calls": 407
+    },
+    {
+      "key": "follow",
+      "seconds": 69,
+      "screenshot": "rail-follow.png",
+      "calls": 221
+    },
+    {
+      "key": "follow",
+      "seconds": 232,
+      "screenshot": "rail-stop.png",
+      "calls": 475
+    },
+    {
+      "key": "vta",
+      "seconds": 0,
+      "screenshot": "rail-vta.png",
+      "calls": 363
+    },
+    {
+      "key": "yard",
+      "seconds": 0,
+      "screenshot": "rail-yard.png",
+      "calls": 200
+    }
+  ],
+  "departure": {
+    "railView": null,
+    "railSeconds": 0,
+    "x": -566.6153520310249,
+    "z": 2904.3498685927107,
+    "y": 16.496501314072894,
+    "deck": false,
+    "way": 593355342,
+    "yaw": -2.3587873970867514,
+    "speed": 11.483548454631235,
+    "vehicle": "s2000",
+    "garage": false,
+    "drift": 0,
+    "margin": -6.799996651671868,
+    "parking": false,
+    "street": "South Milpitas Boulevard",
+    "paused": false,
+    "wide": false,
+    "frames": 40,
+    "seconds": 254.9999999999324,
+    "resets": 0,
+    "bumps": 0,
+    "meters": 4013.3895721816525,
+    "render": {
+      "frame": 40,
+      "calls": 291,
+      "triangles": 755374,
+      "points": 0,
+      "lines": 0
+    },
+    "muted": false,
+    "controls": {
+      "gas": true,
+      "brake": false,
+      "steer": 0,
+      "hand": false
+    }
+  },
+  "errors": [],
+  "failed": [],
+  "outside": []
+}

@@ -1,0 +1,2054 @@
+{
+  "scope": "Frozen, filtered OSM public street layer. The municipal inventory includes street segments intersecting the city boundary. The full map adds a 300 m buffer.",
+  "method": "Search and graph routing via the game RoadIndex. An independent traversal of source OSM node pairs checks one-way travel and every returned path. These are graph tests only.",
+  "sourceSnapshot": "2026-12-11",
+  "city": {
+    "ways": 2573,
+    "edges": 12144,
+    "centerlineKm": 369.816,
+    "searchable": 819,
+    "connectedIgnoringOneWays": 816,
+    "reachableOnAnySegment": 816,
+    "reachableAtSearchResult": 816,
+    "disconnected": [
+      "Boetcher Lane",
+      "Sobeck Lane",
+      "Warner Lane"
+    ],
+    "connectedButNotReachable": [],
+    "searchResultNotReachableButOtherSegmentIs": [],
+    "reachableButNoReturnAtSearchResult": [
+      "Southbay Freeway"
+    ]
+  },
+  "fullMap": {
+    "nodes": 12861,
+    "edges": 13668,
+    "centerlineKm": 419.28,
+    "directedArcs": 21945,
+    "missingOrExtraSourceEdges": 0,
+    "missingOrExtraNavigationArcs": 0,
+    "connectedNodes": 12855,
+    "directedReachableNodes": 12579,
+    "connectedEdges": 13665,
+    "directedReachableEdges": 13380,
+    "directionsPreventingAccess": [
+      {
+        "street": "Sinclair Freeway",
+        "way": 4958701,
+        "from": 13060858378,
+        "to": 257882228
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 5019868,
+        "from": 33466463,
+        "to": 225227657
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 5019868,
+        "from": 225227657,
+        "to": 1068593137
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 5019868,
+        "from": 1068593137,
+        "to": 1068593138
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 5019868,
+        "from": 1068593138,
+        "to": 1068593140
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 5019868,
+        "from": 1068593140,
+        "to": 33466464
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8924822,
+        "from": 313445252,
+        "to": 313445251
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8924822,
+        "from": 313445251,
+        "to": 313445250
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8924822,
+        "from": 313445250,
+        "to": 313445249
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8924822,
+        "from": 313445249,
+        "to": 313445241
+      },
+      {
+        "street": "Dixon Landing Road",
+        "way": 8926705,
+        "from": 1080419965,
+        "to": 1405613569
+      },
+      {
+        "street": "Dixon Landing Road",
+        "way": 8926705,
+        "from": 1405613569,
+        "to": 1405613492
+      },
+      {
+        "street": "Dixon Landing Road",
+        "way": 8926705,
+        "from": 1405613492,
+        "to": 1080419814
+      },
+      {
+        "street": "Dixon Landing Road",
+        "way": 8926705,
+        "from": 1080419814,
+        "to": 1080419815
+      },
+      {
+        "street": "Dixon Landing Road",
+        "way": 8926705,
+        "from": 1080419815,
+        "to": 1405613480
+      },
+      {
+        "street": "Dixon Landing Road",
+        "way": 8926705,
+        "from": 1405613480,
+        "to": 1080419816
+      },
+      {
+        "street": "Dixon Landing Road",
+        "way": 8926705,
+        "from": 1080419816,
+        "to": 1405613544
+      },
+      {
+        "street": "Dixon Landing Road",
+        "way": 8926705,
+        "from": 1405613544,
+        "to": 258130536
+      },
+      {
+        "street": "Dixon Landing Road",
+        "way": 8926705,
+        "from": 258130536,
+        "to": 1405613525
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 313445241,
+        "to": 1086437733
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1086437733,
+        "to": 313445242
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 313445242,
+        "to": 1299261069
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1299261069,
+        "to": 1086444339
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1086444339,
+        "to": 1299261032
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1299261032,
+        "to": 1299260966
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1299260966,
+        "to": 313445243
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 313445243,
+        "to": 65413120
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 65413120,
+        "to": 1299261064
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1299261064,
+        "to": 1299260890
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1299260890,
+        "to": 1086444347
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1086444347,
+        "to": 1086444352
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1086444352,
+        "to": 1299260894
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 1299260894,
+        "to": 65413122
+      },
+      {
+        "street": "Landess Avenue",
+        "way": 8927113,
+        "from": 65413122,
+        "to": 3968685756
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 26297397,
+        "from": 225232671,
+        "to": 12430485479
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 26297399,
+        "from": 33466464,
+        "to": 288074823
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 26297400,
+        "from": 4094922589,
+        "to": 248091303
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 26297400,
+        "from": 248091303,
+        "to": 2426999624
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 26297400,
+        "from": 2426999624,
+        "to": 1068593300
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 26297400,
+        "from": 1068593300,
+        "to": 2427005246
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 26297400,
+        "from": 2427005246,
+        "to": 2426999634
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 311735190,
+        "to": 225232713
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 225232713,
+        "to": 1068652040
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 1068652040,
+        "to": 1068652041
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 1068652041,
+        "to": 248102902
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 248102902,
+        "to": 1068653025
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 1068653025,
+        "to": 248102903
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 248102903,
+        "to": 311734078
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 311734078,
+        "to": 1068653028
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 1068653028,
+        "to": 248102904
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 248102904,
+        "to": 1068653032
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 1068653032,
+        "to": 248102905
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 248102905,
+        "to": 1068653035
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 1068653035,
+        "to": 248102906
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 248102906,
+        "to": 1068653037
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 1068653037,
+        "to": 248102907
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 248102907,
+        "to": 1068653038
+      },
+      {
+        "street": "Oakland",
+        "way": 28379606,
+        "from": 1068653038,
+        "to": 248102908
+      },
+      {
+        "street": "Oakland",
+        "way": 28379613,
+        "from": 248102908,
+        "to": 248102909
+      },
+      {
+        "street": "Oakland",
+        "way": 28379613,
+        "from": 248102909,
+        "to": 1080432802
+      },
+      {
+        "street": "Oakland",
+        "way": 28379613,
+        "from": 1080432802,
+        "to": 8785466929
+      },
+      {
+        "street": "San Jose",
+        "way": 28379634,
+        "from": 251911840,
+        "to": 311734211
+      },
+      {
+        "street": "San Jose",
+        "way": 28379634,
+        "from": 311734211,
+        "to": 1068642820
+      },
+      {
+        "street": "San Jose",
+        "way": 28379634,
+        "from": 1068642820,
+        "to": 251911841
+      },
+      {
+        "street": "San Jose",
+        "way": 28379634,
+        "from": 251911841,
+        "to": 308712677
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 308712677,
+        "to": 251911842
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 251911842,
+        "to": 1068643335
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 1068643335,
+        "to": 308712678
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 308712678,
+        "to": 251911853
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 251911853,
+        "to": 1068643336
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 1068643336,
+        "to": 251911854
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 251911854,
+        "to": 251915175
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 251915175,
+        "to": 1068643337
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 1068643337,
+        "to": 251915177
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 251915177,
+        "to": 1068643338
+      },
+      {
+        "street": "San Jose",
+        "way": 28379635,
+        "from": 1068643338,
+        "to": 311733927
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 28464123,
+        "from": 5335025026,
+        "to": 252005213
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 28464123,
+        "from": 252005213,
+        "to": 1080573699
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 28502353,
+        "from": 248093270,
+        "to": 4962341200
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 28502353,
+        "from": 4962341200,
+        "to": 4550769254
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 28502353,
+        "from": 4550769254,
+        "to": 35854810
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 28502354,
+        "from": 313113555,
+        "to": 248093270
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 29059987,
+        "from": 319633340,
+        "to": 319633341
+      },
+      {
+        "street": "I 680",
+        "way": 31993817,
+        "from": 32817058,
+        "to": 1935652887
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 35802602,
+        "from": 1299239366,
+        "to": 412298815
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 35802602,
+        "from": 412298815,
+        "to": 1299239428
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 35802602,
+        "from": 1299239428,
+        "to": 1299239477
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 35802602,
+        "from": 1299239477,
+        "to": 1299239376
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 35802602,
+        "from": 1299239376,
+        "to": 1299239470
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 35802602,
+        "from": 1299239470,
+        "to": 1299239426
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 35802602,
+        "from": 1299239426,
+        "to": 1299239387
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 35802602,
+        "from": 1299239387,
+        "to": 258125927
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 35802602,
+        "from": 258125927,
+        "to": 1299239344
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653866,
+        "to": 1068653867
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653867,
+        "to": 1068653870
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653870,
+        "to": 1068653873
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653873,
+        "to": 1068653877
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653877,
+        "to": 1068653880
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653880,
+        "to": 1068653885
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653885,
+        "to": 1068653887
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653887,
+        "to": 1068653889
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653889,
+        "to": 1068653891
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653891,
+        "to": 1068653893
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653893,
+        "to": 1068653896
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653896,
+        "to": 1068653899
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653899,
+        "to": 1068653904
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653904,
+        "to": 1068653916
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653916,
+        "to": 1068653921
+      },
+      {
+        "street": "Oakland",
+        "way": 91991058,
+        "from": 1068653921,
+        "to": 1068653924
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068653924,
+        "to": 1068655016
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068655016,
+        "to": 1068655012
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068655012,
+        "to": 1068655008
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068655008,
+        "to": 1068655003
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068655003,
+        "to": 1068655002
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068655002,
+        "to": 1068655001
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068655001,
+        "to": 1068654986
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068654986,
+        "to": 1068654984
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068654984,
+        "to": 1068654983
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068654983,
+        "to": 1068654981
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068654981,
+        "to": 1068655668
+      },
+      {
+        "street": "Oakland",
+        "way": 91991207,
+        "from": 1068655668,
+        "to": 1068655670
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 93218780,
+        "from": 258474896,
+        "to": 3982841266
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 93218780,
+        "from": 3982841266,
+        "to": 1937129071
+      },
+      {
+        "street": "Connector",
+        "way": 93288340,
+        "from": 1081488448,
+        "to": 1081488502
+      },
+      {
+        "street": "Connector",
+        "way": 93288340,
+        "from": 1081488502,
+        "to": 5241934197
+      },
+      {
+        "street": "Connector",
+        "way": 93288340,
+        "from": 5241934197,
+        "to": 6737534579
+      },
+      {
+        "street": "Connector",
+        "way": 93288340,
+        "from": 6737534579,
+        "to": 1081488737
+      },
+      {
+        "street": "Connector",
+        "way": 93288409,
+        "from": 1081488745,
+        "to": 1081488511
+      },
+      {
+        "street": "Connector",
+        "way": 93288409,
+        "from": 1081488511,
+        "to": 1081488456
+      },
+      {
+        "street": "Connector",
+        "way": 93288409,
+        "from": 1081488456,
+        "to": 5933176896
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 114770659,
+        "from": 1299239417,
+        "to": 1299239373
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 114770659,
+        "from": 1299239373,
+        "to": 1299239357
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 114770659,
+        "from": 1299239357,
+        "to": 1299239391
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 114770659,
+        "from": 1299239391,
+        "to": 1299239345
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 114770659,
+        "from": 1299239345,
+        "to": 1299239398
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 114770659,
+        "from": 1299239398,
+        "to": 1299239383
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 114770659,
+        "from": 1299239383,
+        "to": 1299239347
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 114770659,
+        "from": 1299239347,
+        "to": 8280393841
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 123592889,
+        "from": 5315072683,
+        "to": 728171861
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 123592889,
+        "from": 728171861,
+        "to": 1068604393
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 123592889,
+        "from": 1068604393,
+        "to": 13363210452
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 123592889,
+        "from": 13363210452,
+        "to": 13363210451
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 123592889,
+        "from": 13363210451,
+        "to": 33466463
+      },
+      {
+        "street": "Oakland",
+        "way": 124952178,
+        "from": 1389052694,
+        "to": 5331336483
+      },
+      {
+        "street": "Oakland",
+        "way": 124952178,
+        "from": 5331336483,
+        "to": 1068646631
+      },
+      {
+        "street": "Oakland",
+        "way": 124952178,
+        "from": 1068646631,
+        "to": 311735190
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 125343990,
+        "from": 33466463,
+        "to": 13363210450
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 125343990,
+        "from": 13363210450,
+        "to": 225232661
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 125343990,
+        "from": 225232661,
+        "to": 13363210449
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 125343990,
+        "from": 13363210449,
+        "to": 13363210448
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 125343990,
+        "from": 13363210448,
+        "to": 5345073243
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 125343990,
+        "from": 5345073243,
+        "to": 13363210447
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 125343990,
+        "from": 13363210447,
+        "to": 225232671
+      },
+      {
+        "street": "San Jose",
+        "way": 156651868,
+        "from": 225232704,
+        "to": 1688870510
+      },
+      {
+        "street": "San Jose",
+        "way": 156651868,
+        "from": 1688870510,
+        "to": 251911840
+      },
+      {
+        "street": "Oakland",
+        "way": 156651882,
+        "from": 1688870505,
+        "to": 1068647377
+      },
+      {
+        "street": "Oakland",
+        "way": 156651882,
+        "from": 1068647377,
+        "to": 1068647378
+      },
+      {
+        "street": "Oakland",
+        "way": 156651882,
+        "from": 1068647378,
+        "to": 13363210446
+      },
+      {
+        "street": "Oakland",
+        "way": 156651882,
+        "from": 13363210446,
+        "to": 1068647379
+      },
+      {
+        "street": "Oakland",
+        "way": 156651882,
+        "from": 1068647379,
+        "to": 1068646628
+      },
+      {
+        "street": "Oakland",
+        "way": 156651882,
+        "from": 1068646628,
+        "to": 225232704
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 258474896,
+        "to": 1700445994
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 1700445994,
+        "to": 1700446004
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 1700446004,
+        "to": 1700446016
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 1700446016,
+        "to": 1700446020
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 1700446020,
+        "to": 1700446023
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 1700446023,
+        "to": 1700446026
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 1700446026,
+        "to": 3982841267
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 3982841267,
+        "to": 3982841272
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 3982841272,
+        "to": 1700446091
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 1700446091,
+        "to": 6451325914
+      },
+      {
+        "street": "Milpitas Transit Center",
+        "way": 157782422,
+        "from": 6451325914,
+        "to": 1700446103
+      },
+      {
+        "street": "I 680",
+        "way": 183198737,
+        "from": 1935652880,
+        "to": 32817057
+      },
+      {
+        "street": "I 680",
+        "way": 183198739,
+        "from": 1935652887,
+        "to": 1935652880
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 1688870505,
+        "to": 1068647173
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 1068647173,
+        "to": 1068647175
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 1068647175,
+        "to": 225232692
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 225232692,
+        "to": 251915161
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 251915161,
+        "to": 251915164
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 251915164,
+        "to": 251915166
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 251915166,
+        "to": 311734286
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 311734286,
+        "to": 2439791720
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 2439791720,
+        "to": 1068641592
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 1068641592,
+        "to": 251915169
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 251915169,
+        "to": 251915171
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 251915171,
+        "to": 2439791723
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 2439791723,
+        "to": 1068641598
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 1068641598,
+        "to": 1068641600
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 1068641600,
+        "to": 1068642210
+      },
+      {
+        "street": "Milpitas",
+        "way": 185252021,
+        "from": 1068642210,
+        "to": 251911870
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 185252022,
+        "from": 225232684,
+        "to": 1688870505
+      },
+      {
+        "street": "Oakland",
+        "way": 248390175,
+        "from": 225232704,
+        "to": 1389052694
+      },
+      {
+        "street": "Connector",
+        "way": 324503152,
+        "from": 3312123280,
+        "to": 3707705341
+      },
+      {
+        "street": "Connector",
+        "way": 324503152,
+        "from": 3707705341,
+        "to": 3312123432
+      },
+      {
+        "street": "Connector",
+        "way": 324503152,
+        "from": 3312123432,
+        "to": 3312123446
+      },
+      {
+        "street": "Connector",
+        "way": 324503152,
+        "from": 3312123446,
+        "to": 3707705346
+      },
+      {
+        "street": "Connector",
+        "way": 324503152,
+        "from": 3707705346,
+        "to": 3707705347
+      },
+      {
+        "street": "Connector",
+        "way": 324503152,
+        "from": 3707705347,
+        "to": 3312123051
+      },
+      {
+        "street": "Connector",
+        "way": 324503158,
+        "from": 3312123431,
+        "to": 3312122999
+      },
+      {
+        "street": "Connector",
+        "way": 324503158,
+        "from": 3312122999,
+        "to": 3312123422
+      },
+      {
+        "street": "Connector",
+        "way": 324503158,
+        "from": 3312123422,
+        "to": 3707705343
+      },
+      {
+        "street": "Connector",
+        "way": 324503158,
+        "from": 3707705343,
+        "to": 9118393726
+      },
+      {
+        "street": "Connector",
+        "way": 324503158,
+        "from": 9118393726,
+        "to": 3312123429
+      },
+      {
+        "street": "Connector",
+        "way": 324503158,
+        "from": 3312123429,
+        "to": 3312123280
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 360971739,
+        "from": 313445241,
+        "to": 1086437425
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 360971739,
+        "from": 1086437425,
+        "to": 1299261106
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 360971739,
+        "from": 1299261106,
+        "to": 1299261060
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 360971739,
+        "from": 1299261060,
+        "to": 65390830
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 366792150,
+        "from": 3707705338,
+        "to": 3312123431
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 366792150,
+        "from": 3312123431,
+        "to": 3312123051
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 366792150,
+        "from": 3312123051,
+        "to": 6865961642
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 366792150,
+        "from": 6865961642,
+        "to": 35854813
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 366792150,
+        "from": 35854813,
+        "to": 315682217
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 366792150,
+        "from": 315682217,
+        "to": 313113555
+      },
+      {
+        "street": "Kruse Drive",
+        "way": 389334079,
+        "from": 3312123280,
+        "to": 6353721564
+      },
+      {
+        "street": "Kruse Drive",
+        "way": 389334079,
+        "from": 6353721564,
+        "to": 5911157345
+      },
+      {
+        "street": "Kruse Drive",
+        "way": 389334079,
+        "from": 5911157345,
+        "to": 7226773600
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 393495076,
+        "from": 288074823,
+        "to": 8943467194
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 3968685756,
+        "to": 1299260821
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 1299260821,
+        "to": 65413124
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 65413124,
+        "to": 1086444361
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 1086444361,
+        "to": 65413126
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 65413126,
+        "to": 1086444367
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 1086444367,
+        "to": 1299261118
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 1299261118,
+        "to": 1299260856
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 1299260856,
+        "to": 65413137
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 65413137,
+        "to": 1086444376
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 1086444376,
+        "to": 8712903269
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 8712903269,
+        "to": 7051120210
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 393659493,
+        "from": 7051120210,
+        "to": 1299261042
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 394214258,
+        "from": 35854810,
+        "to": 9119934647
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 394222117,
+        "from": 1080420351,
+        "to": 1080420352
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 394222117,
+        "from": 1080420352,
+        "to": 32791318
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 394222117,
+        "from": 32791318,
+        "to": 1080417064
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 394222117,
+        "from": 1080417064,
+        "to": 319633340
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 394371581,
+        "from": 3989537916,
+        "to": 1080458750
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 394371581,
+        "from": 1080458750,
+        "to": 1688870587
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 396135333,
+        "from": 1405613525,
+        "to": 1405613594
+      },
+      {
+        "street": "Freeway ramp",
+        "way": 396135333,
+        "from": 1405613594,
+        "to": 3989537916
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 407444060,
+        "from": 1068593299,
+        "to": 4094922589
+      },
+      {
+        "street": "East Tasman Drive",
+        "way": 408537740,
+        "from": 4104402175,
+        "to": 6697860077
+      },
+      {
+        "street": "East Tasman Drive",
+        "way": 408537740,
+        "from": 6697860077,
+        "to": 2425781197
+      },
+      {
+        "street": "East Tasman Drive",
+        "way": 408537740,
+        "from": 2425781197,
+        "to": 264179586
+      },
+      {
+        "street": "Lundy Avenue",
+        "way": 416170550,
+        "from": 9380581109,
+        "to": 1081488819
+      },
+      {
+        "street": "North Capitol Avenue",
+        "way": 416170599,
+        "from": 7244942175,
+        "to": 9120977204
+      },
+      {
+        "street": "North Capitol Avenue",
+        "way": 416170599,
+        "from": 9120977204,
+        "to": 65434274
+      },
+      {
+        "street": "Trade Zone Boulevard",
+        "way": 416170620,
+        "from": 4170029210,
+        "to": 4558360085
+      },
+      {
+        "street": "Trade Zone Boulevard",
+        "way": 416170624,
+        "from": 4558371092,
+        "to": 1081488448
+      },
+      {
+        "street": "Trade Zone Boulevard",
+        "way": 416170624,
+        "from": 1081488448,
+        "to": 5241934195
+      },
+      {
+        "street": "Trade Zone Boulevard",
+        "way": 416170624,
+        "from": 5241934195,
+        "to": 1081488468
+      },
+      {
+        "street": "Warm Springs Boulevard",
+        "way": 417729092,
+        "from": 1695636896,
+        "to": 6955122006
+      },
+      {
+        "street": "Warm Springs Boulevard",
+        "way": 417729092,
+        "from": 6955122006,
+        "to": 14468936136
+      },
+      {
+        "street": "Warm Springs Boulevard",
+        "way": 417729092,
+        "from": 14468936136,
+        "to": 1853196375
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 552152111,
+        "from": 319633341,
+        "to": 330144959
+      },
+      {
+        "street": "Trade Zone Boulevard",
+        "way": 593355286,
+        "from": 7298769675,
+        "to": 4170029210
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 711834658,
+        "from": 258474804,
+        "to": 260001743
+      },
+      {
+        "street": "Nimitz Freeway",
+        "way": 711834658,
+        "from": 260001743,
+        "to": 5335025026
+      },
+      {
+        "street": "Sinclair Freeway",
+        "way": 848809833,
+        "from": 313445252,
+        "to": 257881555
+      },
+      {
+        "street": "Sinclair Freeway",
+        "way": 848809833,
+        "from": 257881555,
+        "to": 1084077876
+      },
+      {
+        "street": "Sinclair Freeway",
+        "way": 848809833,
+        "from": 1084077876,
+        "to": 313455374
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 890917899,
+        "from": 8280393841,
+        "to": 8280393839
+      },
+      {
+        "street": "Scott Creek Road",
+        "way": 890917899,
+        "from": 8280393839,
+        "to": 1299239433
+      },
+      {
+        "street": "Oakland",
+        "way": 949050152,
+        "from": 8785466929,
+        "to": 1080432803
+      },
+      {
+        "street": "Oakland",
+        "way": 949050152,
+        "from": 1080432803,
+        "to": 1080432804
+      },
+      {
+        "street": "Oakland",
+        "way": 949050152,
+        "from": 1080432804,
+        "to": 1080433028
+      },
+      {
+        "street": "Oakland",
+        "way": 949050152,
+        "from": 1080433028,
+        "to": 1080433031
+      },
+      {
+        "street": "Oakland",
+        "way": 949050152,
+        "from": 1080433031,
+        "to": 248102910
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 966674447,
+        "from": 8943467194,
+        "to": 1068593298
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 966674447,
+        "from": 1068593298,
+        "to": 1068592989
+      },
+      {
+        "street": "McCarthy Boulevard",
+        "way": 966674447,
+        "from": 1068592989,
+        "to": 1068593299
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 986638417,
+        "from": 9119934647,
+        "to": 6841735759
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 986638417,
+        "from": 6841735759,
+        "to": 5931632662
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 986638417,
+        "from": 5931632662,
+        "to": 8712891062
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 986638417,
+        "from": 8712891062,
+        "to": 10684524001
+      },
+      {
+        "street": "Montague Expressway",
+        "way": 986638417,
+        "from": 10684524001,
+        "to": 288056877
+      },
+      {
+        "street": "Trade Zone Boulevard",
+        "way": 1022434807,
+        "from": 4558360085,
+        "to": 9429751117
+      },
+      {
+        "street": "Fremont Boulevard",
+        "way": 1054634753,
+        "from": 9691485871,
+        "to": 4030305729
+      },
+      {
+        "street": "Fremont Boulevard",
+        "way": 1054634753,
+        "from": 4030305729,
+        "to": 6280075288
+      },
+      {
+        "street": "Fremont Boulevard",
+        "way": 1054634753,
+        "from": 6280075288,
+        "to": 2700677430
+      },
+      {
+        "street": "Trade Zone Boulevard",
+        "way": 1116031217,
+        "from": 9429751117,
+        "to": 4558371092
+      },
+      {
+        "street": "Southbay Freeway",
+        "way": 1343445768,
+        "from": 12430485479,
+        "to": 225232684
+      },
+      {
+        "street": "I 680",
+        "way": 1421250414,
+        "from": 32817057,
+        "to": 13060858378
+      },
+      {
+        "street": "Oakland",
+        "way": 1452564113,
+        "from": 1389052694,
+        "to": 5331336484
+      },
+      {
+        "street": "Oakland",
+        "way": 1452564113,
+        "from": 5331336484,
+        "to": 1068654294
+      },
+      {
+        "street": "Oakland",
+        "way": 1452564113,
+        "from": 1068654294,
+        "to": 1068653866
+      }
+    ],
+    "searchable": 914,
+    "connectedIgnoringOneWays": 911,
+    "reachableOnAnySegment": 910,
+    "reachableAtSearchResult": 910,
+    "disconnected": [
+      "Boetcher Lane",
+      "Sobeck Lane",
+      "Warner Lane"
+    ],
+    "connectedButNotReachable": [
+      "Kruse Drive"
+    ],
+    "searchResultNotReachableButOtherSegmentIs": [],
+    "reachableButNoReturnAtSearchResult": [
+      "Fremont Boulevard",
+      "Seely Avenue",
+      "Southbay Freeway"
+    ]
+  },
+  "detached": [
+    {
+      "names": [
+        "Sobeck Lane"
+      ],
+      "nodeIds": [
+        11208386565,
+        11208386566
+      ],
+      "wayIds": [
+        1209828998
+      ]
+    },
+    {
+      "names": [
+        "Warner Lane"
+      ],
+      "nodeIds": [
+        11208386567,
+        11208386568
+      ],
+      "wayIds": [
+        1209828999
+      ]
+    },
+    {
+      "names": [
+        "Boetcher Lane"
+      ],
+      "nodeIds": [
+        11208386569,
+        11208386570
+      ],
+      "wayIds": [
+        1209829000
+      ]
+    }
+  ],
+  "outboundSearchRouteAttempts": 914,
+  "returnSearchRouteAttempts": 914,
+  "searchPoses": {
+    "checked": 914,
+    "wrongStreetOrSegment": 0,
+    "minimumCenterToEdgeM": 1.85,
+    "tightestStreet": "Spirit Walk"
+  },
+  "sampleJourneys": [
+    {
+      "from": "Ayer Street spawn",
+      "to": "Great Mall Drive",
+      "metres": 4796,
+      "segments": 211,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "South Park Victoria Drive",
+        "Park Victoria Road",
+        "Yosemite Drive",
+        "Sinclair Frontage Road",
+        "Montague Court",
+        "Montague Expressway",
+        "Falcon Drive",
+        "Great Mall Drive"
+      ]
+    },
+    {
+      "from": "Ayer Street spawn",
+      "to": "Great Mall Parkway",
+      "metres": 4428.29,
+      "segments": 130,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "East Calaveras Boulevard",
+        "West Calaveras Boulevard",
+        "North Abel Street",
+        "South Abel Street",
+        "Great Mall Parkway"
+      ]
+    },
+    {
+      "from": "Ayer Street spawn",
+      "to": "South Milpitas Boulevard",
+      "metres": 2826.47,
+      "segments": 99,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "South Park Victoria Drive",
+        "Park Victoria Road",
+        "Yosemite Drive",
+        "Sinclair Frontage Road",
+        "Ames Avenue",
+        "South Milpitas Boulevard"
+      ]
+    },
+    {
+      "from": "Ayer Street spawn",
+      "to": "North Milpitas Boulevard",
+      "metres": 3542.09,
+      "segments": 123,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "East Calaveras Boulevard",
+        "North Hillview Drive",
+        "Paseo Refugio",
+        "Santa Rita Drive",
+        "Angus Drive",
+        "Hamilton Avenue",
+        "Tramway Drive",
+        "North Milpitas Boulevard"
+      ]
+    },
+    {
+      "from": "Ayer Street spawn",
+      "to": "Dixon Landing Road",
+      "metres": 5778.06,
+      "segments": 144,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "Jacklin Road",
+        "Arizona Avenue",
+        "Dixon Road",
+        "Dixon Landing Road",
+        "California Circle",
+        "Dixon Landing Road"
+      ]
+    },
+    {
+      "from": "Ayer Street spawn",
+      "to": "Montague Expressway",
+      "metres": 5108.09,
+      "segments": 186,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "South Park Victoria Drive",
+        "Park Victoria Road",
+        "Yosemite Drive",
+        "Sinclair Frontage Road",
+        "Montague Court",
+        "Montague Expressway"
+      ]
+    },
+    {
+      "from": "Ayer Street spawn",
+      "to": "McCarthy Boulevard",
+      "metres": 5092.44,
+      "segments": 158,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "East Calaveras Boulevard",
+        "West Calaveras Boulevard",
+        "McCarthy Boulevard"
+      ]
+    },
+    {
+      "from": "Ayer Street spawn",
+      "to": "North McCarthy Boulevard",
+      "metres": 7030.15,
+      "segments": 230,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "East Calaveras Boulevard",
+        "West Calaveras Boulevard",
+        "McCarthy Boulevard",
+        "North McCarthy Boulevard",
+        "Connector",
+        "North McCarthy Boulevard"
+      ]
+    },
+    {
+      "from": "Ayer Street spawn",
+      "to": "Calaveras Road",
+      "metres": 3069.77,
+      "segments": 86,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "East Calaveras Boulevard",
+        "Calaveras Road"
+      ]
+    },
+    {
+      "from": "Ayer Street spawn",
+      "to": "Downing Road",
+      "metres": 3999.29,
+      "segments": 107,
+      "streets": [
+        "Ayer Street",
+        "North Park Victoria Drive",
+        "East Calaveras Boulevard",
+        "Calaveras Road",
+        "Downing Road"
+      ]
+    },
+    {
+      "from": "Great Mall Drive",
+      "to": "Dixon Landing Road",
+      "metres": 6182.33,
+      "segments": 212,
+      "streets": [
+        "Great Mall Drive",
+        "South Main Street",
+        "Corning Avenue",
+        "South Abel Street",
+        "Serra Way",
+        "West Calaveras Boulevard",
+        "Oakland",
+        "Nimitz Freeway",
+        "Dixon Landing Road",
+        "Dixon Landing Road East",
+        "Freeway ramp",
+        "California Circle",
+        "Dixon Landing Road"
+      ]
+    },
+    {
+      "from": "McCarthy Boulevard",
+      "to": "Downing Road",
+      "metres": 8905.59,
+      "segments": 275,
+      "streets": [
+        "McCarthy Boulevard",
+        "Murphy Ranch Road",
+        "McCarthy Boulevard",
+        "West Calaveras Boulevard",
+        "East Calaveras Boulevard",
+        "Calaveras Road",
+        "Downing Road"
+      ]
+    },
+    {
+      "from": "Montague Expressway",
+      "to": "North Milpitas Boulevard",
+      "metres": 5471.69,
+      "segments": 225,
+      "streets": [
+        "Montague Expressway",
+        "Connector",
+        "South Main Street",
+        "South Abel Street",
+        "North Abel Street",
+        "North Milpitas Boulevard"
+      ]
+    },
+    {
+      "from": "North McCarthy Boulevard",
+      "to": "Calaveras Road",
+      "metres": 9278.13,
+      "segments": 315,
+      "streets": [
+        "North McCarthy Boulevard",
+        "McCarthy Boulevard",
+        "West Calaveras Boulevard",
+        "East Calaveras Boulevard",
+        "Calaveras Road"
+      ]
+    },
+    {
+      "from": "East Tasman Drive",
+      "to": "Barber Lane",
+      "metres": 1204.46,
+      "segments": 49,
+      "streets": [
+        "East Tasman Drive",
+        "McCarthy Boulevard",
+        "East Tasman Drive",
+        "Alder Drive",
+        "Barber Lane"
+      ]
+    },
+    {
+      "from": "West Calaveras Boulevard",
+      "to": "North Main Street",
+      "metres": 1086.09,
+      "segments": 69,
+      "streets": [
+        "West Calaveras Boulevard",
+        "Connector",
+        "North Main Street"
+      ]
+    }
+  ]
+}

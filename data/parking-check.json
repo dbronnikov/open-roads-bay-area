@@ -1,0 +1,120 @@
+{
+  "mappedLots": 187,
+  "driveEdges": 11097,
+  "entrances": 1198,
+  "centerlineKm": 286.28,
+  "pavementHa": 258.5,
+  "rows": 4730,
+  "bays": 67383,
+  "oneWay": 1327,
+  "nodes": 10400,
+  "stallsOutsideLane": 67383,
+  "samples": 100943,
+  "gradeP99Pct": 7.63,
+  "maxGradePct": 35.58,
+  "widestVehicleM": 2.08,
+  "destinations": [
+    {
+      "name": "Great Mall",
+      "way": 124163358,
+      "fromAyerM": 4818,
+      "toAyerM": 5110
+    },
+    {
+      "name": "The Home Depot",
+      "way": 124163396,
+      "fromAyerM": 4658,
+      "toAyerM": 4656
+    },
+    {
+      "name": "Ocean Supermarket",
+      "way": 500268015,
+      "fromAyerM": 373,
+      "toAyerM": 427
+    },
+    {
+      "name": "Marina Grocery",
+      "way": 174702221,
+      "fromAyerM": 2135,
+      "toAyerM": 1874
+    },
+    {
+      "name": "Safeway",
+      "way": 252248559,
+      "fromAyerM": 1575,
+      "toAyerM": 1559
+    },
+    {
+      "name": "Victorian Square",
+      "way": 500268037,
+      "fromAyerM": 230,
+      "toAyerM": 230
+    },
+    {
+      "name": "Great Mall Garage",
+      "way": 1533751576,
+      "fromAyerM": 4896,
+      "toAyerM": 5073
+    },
+    {
+      "name": "Great Mall South",
+      "way": 117915830,
+      "fromAyerM": 4540,
+      "toAyerM": 4832
+    },
+    {
+      "name": "99 Ranch Market",
+      "way": 273226847,
+      "fromAyerM": 4918,
+      "toAyerM": 4829
+    },
+    {
+      "name": "India Metro Hypermarket",
+      "way": 366801394,
+      "fromAyerM": 1474,
+      "toAyerM": 1376
+    },
+    {
+      "name": "Target",
+      "way": 500262056,
+      "fromAyerM": 2884,
+      "toAyerM": 2912
+    },
+    {
+      "name": "Seafood City",
+      "way": 500262023,
+      "fromAyerM": 2784,
+      "toAyerM": 3044
+    },
+    {
+      "name": "Walmart Supercenter",
+      "way": 239733649,
+      "fromAyerM": 5179,
+      "toAyerM": 5456
+    },
+    {
+      "name": "Best Buy",
+      "way": 239733617,
+      "fromAyerM": 4763,
+      "toAyerM": 4976
+    },
+    {
+      "name": "Grocery Outlet",
+      "way": 362197271,
+      "fromAyerM": 2862,
+      "toAyerM": 3110
+    },
+    {
+      "name": "Smart & Final",
+      "way": 174700673,
+      "fromAyerM": 2813,
+      "toAyerM": 2953
+    },
+    {
+      "name": "Lion Supermarket",
+      "way": 315255698,
+      "fromAyerM": 4511,
+      "toAyerM": 4574
+    }
+  ]
+}

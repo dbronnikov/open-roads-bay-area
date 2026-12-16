@@ -1,0 +1,346 @@
+{
+  "browser": "158.0.8127.108",
+  "channel": "chrome",
+  "emulation": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "deviceScaleFactor": 2,
+    "isMobile": true,
+    "hasTouch": true
+  },
+  "landscape": {
+    "width": 844,
+    "height": 390
+  },
+  "liveMph": 10,
+  "controls": {
+    "moving": {
+      "railView": null,
+      "railSeconds": 0,
+      "x": -134.45794769837548,
+      "z": -93.5494128163213,
+      "y": 15.750914651179457,
+      "deck": false,
+      "way": 8957691,
+      "yaw": 1.3279676200436923,
+      "speed": 13.57639042595286,
+      "vehicle": "s2000",
+      "garage": false,
+      "drift": 0,
+      "margin": -2.79800962826512,
+      "parking": false,
+      "street": "Ayer Street",
+      "paused": false,
+      "wide": false,
+      "frames": 2,
+      "seconds": 2.4333333333333274,
+      "resets": 0,
+      "bumps": 0,
+      "meters": 16.19829427665061,
+      "render": {
+        "frame": 2,
+        "calls": 138,
+        "triangles": 335317,
+        "points": 0,
+        "lines": 0
+      },
+      "muted": false,
+      "controls": {
+        "gas": true,
+        "brake": false,
+        "steer": 0,
+        "hand": false
+      }
+    },
+    "slide": {
+      "railView": null,
+      "railSeconds": 0,
+      "x": -128.8782710908366,
+      "z": -94.692146702691,
+      "y": 15.858138756118553,
+      "deck": false,
+      "way": 8957691,
+      "yaw": 1.8992917204685114,
+      "speed": 9.901722929497335,
+      "vehicle": "s2000",
+      "garage": false,
+      "drift": 0.7465002710150239,
+      "margin": -2.570175827542761,
+      "parking": false,
+      "street": "Ayer Street",
+      "paused": false,
+      "wide": false,
+      "frames": 4,
+      "seconds": 2.916666666666659,
+      "resets": 0,
+      "bumps": 0,
+      "meters": 21.89889869934543,
+      "render": {
+        "frame": 4,
+        "calls": 377,
+        "triangles": 552411,
+        "points": 0,
+        "lines": 0
+      },
+      "muted": false,
+      "controls": {
+        "gas": true,
+        "brake": false,
+        "steer": 1,
+        "hand": true
+      }
+    },
+    "canceled": true,
+    "reset": {
+      "railView": null,
+      "railSeconds": 0,
+      "x": -128.9578229667113,
+      "z": -95.01223338436007,
+      "y": 15.860544104176487,
+      "deck": false,
+      "way": 8957691,
+      "yaw": 1.32719951446973,
+      "speed": 0,
+      "vehicle": "s2000",
+      "garage": false,
+      "drift": 0,
+      "margin": -2.899999999999994,
+      "parking": false,
+      "street": "Ayer Street",
+      "paused": false,
+      "wide": false,
+      "frames": 5,
+      "seconds": 2.9249999999999923,
+      "resets": 1,
+      "bumps": 0,
+      "meters": 21.89889869934543,
+      "render": {
+        "frame": 5,
+        "calls": 315,
+        "triangles": 510600,
+        "points": 0,
+        "lines": 0
+      },
+      "muted": false,
+      "controls": {
+        "gas": false,
+        "brake": false,
+        "steer": 0,
+        "hand": false
+      }
+    },
+    "left": {
+      "railView": null,
+      "railSeconds": 0,
+      "x": -126.88178445626214,
+      "z": -95.85584418799061,
+      "y": 15.90092275275467,
+      "deck": false,
+      "way": 8957691,
+      "yaw": 0.9343812479332839,
+      "speed": 4.90530348785802,
+      "vehicle": "s2000",
+      "garage": false,
+      "drift": 0,
+      "margin": -3.2179749503457726,
+      "parking": false,
+      "street": "Ayer Street",
+      "paused": false,
+      "wide": false,
+      "frames": 6,
+      "seconds": 3.8416666666666557,
+      "resets": 1,
+      "bumps": 0,
+      "meters": 24.15131473038406,
+      "render": {
+        "frame": 6,
+        "calls": 252,
+        "triangles": 495909,
+        "points": 0,
+        "lines": 0
+      },
+      "muted": false,
+      "controls": {
+        "gas": true,
+        "brake": false,
+        "steer": -1,
+        "hand": false
+      }
+    },
+    "brake": {
+      "railView": null,
+      "railSeconds": 0,
+      "x": -126.23603894997619,
+      "z": -96.34068889152076,
+      "y": 15.915279221000475,
+      "deck": false,
+      "way": 8957691,
+      "yaw": 0.8662581456221636,
+      "speed": 2.122788294464728,
+      "vehicle": "s2000",
+      "garage": false,
+      "drift": 0,
+      "margin": -3.532754989484782,
+      "parking": false,
+      "street": "Ayer Street",
+      "paused": false,
+      "wide": false,
+      "frames": 7,
+      "seconds": 4.074999999999992,
+      "resets": 1,
+      "bumps": 0,
+      "meters": 24.959409199551338,
+      "render": {
+        "frame": 7,
+        "calls": 236,
+        "triangles": 466988,
+        "points": 0,
+        "lines": 0
+      },
+      "muted": false,
+      "controls": {
+        "gas": false,
+        "brake": true,
+        "steer": 1,
+        "hand": false
+      }
+    },
+    "reverse": {
+      "railView": null,
+      "railSeconds": 0,
+      "x": -127.19729094816084,
+      "z": -95.41878556382989,
+      "y": 15.890242036675083,
+      "deck": false,
+      "way": 8957691,
+      "yaw": 0.6366295837313813,
+      "speed": -3.834301468723833,
+      "vehicle": "s2000",
+      "garage": false,
+      "drift": 0,
+      "margin": -2.8699182552709024,
+      "parking": false,
+      "street": "Ayer Street",
+      "paused": false,
+      "wide": false,
+      "frames": 8,
+      "seconds": 5.258333333333384,
+      "resets": 1,
+      "bumps": 0,
+      "meters": 26.65587976859725,
+      "render": {
+        "frame": 8,
+        "calls": 249,
+        "triangles": 511571,
+        "points": 0,
+        "lines": 0
+      },
+      "muted": false,
+      "controls": {
+        "gas": false,
+        "brake": true,
+        "steer": 1,
+        "hand": false
+      }
+    },
+    "home": {
+      "railView": null,
+      "railSeconds": 0,
+      "x": -150.1810115354852,
+      "z": -89.65454426306462,
+      "y": 15.45637976929029,
+      "deck": false,
+      "way": 8957691,
+      "yaw": 1.3279676200436923,
+      "speed": 0,
+      "vehicle": "s2000",
+      "garage": false,
+      "drift": 0,
+      "margin": -5.140863857027503,
+      "parking": false,
+      "street": "Ayer Street",
+      "paused": false,
+      "wide": false,
+      "frames": 18,
+      "seconds": 8.400000000000164,
+      "resets": 3,
+      "bumps": 0,
+      "meters": 36.54078870126514,
+      "render": {
+        "frame": 18,
+        "calls": 142,
+        "triangles": 367745,
+        "points": 0,
+        "lines": 0
+      },
+      "muted": false,
+      "controls": {
+        "gas": false,
+        "brake": false,
+        "steer": 0,
+        "hand": false
+      }
+    },
+    "wide": true,
+    "muted": true
+  },
+  "map": {
+    "pausedSeconds": 5.425000000000059,
+    "noStuckInputs": true,
+    "pinchAndPan": true,
+    "buildingPreview": "Lacey Drive",
+    "travels": [
+      {
+        "name": "Great Mall Drive",
+        "way": 522582744,
+        "meters": 4.942646606906887,
+        "viewport": {
+          "width": 844,
+          "height": 390
+        }
+      },
+      {
+        "name": "Dixon Landing Road",
+        "way": 1002533016,
+        "meters": 4.942262325761007,
+        "viewport": {
+          "width": 390,
+          "height": 844
+        }
+      }
+    ]
+  },
+  "desktop": {
+    "touchControlsHidden": true,
+    "keyboardSpeed": 6.039084839971622
+  },
+  "screenshots": [
+    "mobile-portrait.png",
+    "mobile-landscape.png"
+  ],
+  "errors": [],
+  "outside": [],
+  "failed": [],
+  "localRequests": [
+    "/",
+    "/assets/index-DWgfGl71.js",
+    "/assets/three-core-CGdCYnbw.js",
+    "/assets/three-renderer-gw_VaS6F.js",
+    "/assets/index-BCH1p0NB.css",
+    "/sunset.svg",
+    "/assets/barlow-condensed-latin-800-italic-Cnej2eWp.woff2",
+    "/assets/ibm-plex-mono-latin-600-normal-BIgdCK9e.woff2",
+    "/assets/barlow-latin-700-normal-A9pxMQ4z.woff2",
+    "/assets/barlow-condensed-latin-700-italic-DjyOzRJ7.woff2",
+    "/assets/barlow-latin-600-normal-DILqtrty.woff2",
+    "/data/streets.json",
+    "/data/lots.json",
+    "/data/surface.bin",
+    "/data/roofs.bin",
+    "/data/parking.json",
+    "/data/directory.json",
+    "/data/rail.json"
+  ]
+}

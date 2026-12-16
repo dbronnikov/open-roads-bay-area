@@ -1,0 +1,119 @@
+#railViews,
+#railTime,
+.rail-view #viewTools #viewNow {
+  display: none;
+}
+.rail-view #scene {
+  touch-action: none;
+  cursor: grab;
+}
+.rail-view #scene:active {
+  cursor: grabbing;
+}
+.rail-view:has(#preview[hidden]) #hud {
+  display: none;
+}
+.rail-view #railViews {
+  display: flex;
+  gap: 3px;
+  pointer-events: auto;
+  position: absolute;
+  left: max(3.1vw, env(safe-area-inset-left));
+  bottom: 7.5%;
+  padding: 6px;
+  border: 1px solid #ffffff43;
+  background: #16142bec;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px #16113555;
+}
+.rail-view #railViews button {
+  min-height: 39px;
+  border: 0;
+  background: transparent;
+  color: #f6f4ff;
+  border-radius: 9px;
+  cursor: pointer;
+  font:
+    700 clamp(13px, 1.05vw, 20px) Barlow,
+    sans-serif;
+  padding: 0 1em;
+  white-space: nowrap;
+}
+.rail-view #railViews button:hover {
+  background: #443f5e;
+}
+.rail-view #railViews [aria-pressed='true']:not(#stopTrain) {
+  background: #63ffdf;
+  color: #151633;
+}
+.rail-view #railViews #stopTrain {
+  color: #ffc1ae;
+}
+.rail-view #viewTools {
+  left: auto;
+  right: max(3.1vw, env(safe-area-inset-right));
+  bottom: 7.5%;
+  height: 53px;
+}
+.rail-view #railTime:not([hidden]) {
+  pointer-events: auto;
+  cursor: ew-resize;
+  position: absolute;
+  display: block;
+  left: 0;
+  bottom: calc(100% + 12px);
+  width: 100%;
+  margin: 0;
+  accent-color: #65ffdf;
+  filter: drop-shadow(0 2px 6px #17133085);
+}
+@media (max-width: 980px), (max-height: 540px) {
+  .rail-view #railViews {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: max(33px, calc(12px + env(safe-area-inset-bottom)));
+    max-width: 94vw;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+  }
+  .rail-view #railViews button {
+    font-size: 13px;
+    padding: 0 0.75em;
+    min-height: 36px;
+  }
+  .touch-ui .rail-view #viewTools,
+  .rail-view #viewTools {
+    left: max(14px, env(safe-area-inset-left));
+    right: auto;
+    top: max(14px, env(safe-area-inset-top));
+    bottom: auto;
+    height: 42px;
+    justify-content: start;
+  }
+  .rail-view #hud header {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .touch-ui .rail-view #preview .location,
+  .rail-view #preview .location {
+    top: calc(70px + env(safe-area-inset-top));
+    text-align: center;
+    max-width: 100%;
+    right: 4%;
+    left: 4%;
+  }
+  .touch-ui .rail-view #viewTools,
+  .rail-view #viewTools {
+    left: 0;
+    right: 0;
+    justify-content: center;
+  }
+  .rail-view #railViews {
+    width: 340px;
+  }
+  .rail-view #railViews button {
+    padding: 0 0.64em;
+  }
+}

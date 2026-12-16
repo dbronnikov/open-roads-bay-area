@@ -1,0 +1,62 @@
+{
+  "insideMilpitas": {
+    "stopSigns": 1235,
+    "stopsBySource": {
+      "osm": 233,
+      "city": 2,
+      "crossing": 0,
+      "aerial": 181,
+      "estimated": 819
+    },
+    "allWayPlates": 116,
+    "signalSites": 106,
+    "signalApproaches": 359,
+    "signalHeads": 1104,
+    "rampMeterSites": 5,
+    "rampMeterHeads": 12,
+    "approachesIncludingMetersBySource": {
+      "osm": 264,
+      "city": 51,
+      "crossing": 41,
+      "aerial": 9,
+      "estimated": 0
+    },
+    "serviceDriveSigns": 13
+  },
+  "withBuffer": {
+    "stopSigns": 1347,
+    "stopsBySource": {
+      "osm": 245,
+      "city": 2,
+      "crossing": 0,
+      "aerial": 192,
+      "estimated": 908
+    },
+    "allWayPlates": 121,
+    "signalSites": 116,
+    "signalApproaches": 407,
+    "signalHeads": 1257,
+    "rampMeterSites": 7,
+    "rampMeterHeads": 16,
+    "approachesIncludingMetersBySource": {
+      "osm": 307,
+      "city": 51,
+      "crossing": 43,
+      "aerial": 14,
+      "estimated": 0
+    },
+    "serviceDriveSigns": 14
+  },
+  "basis": "A site counts once where at least one incoming stop bar falls within the city. Service driveway signs use the pole position.",
+  "cityListMatches": 72,
+  "sourceMarkers": 427,
+  "conflicts": [
+    {
+      "node": 5274707739,
+      "approach": "2481829831/13388067661",
+      "resolution": "signal"
+    }
+  ],
+  "minPoleClearanceMetres": 0.42,
+  "cycleSampleSeconds": 0.25
+}
