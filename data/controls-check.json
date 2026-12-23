@@ -47,7 +47,7 @@
     },
     "serviceDriveSigns": 14
   },
-  "basis": "A site counts once where at least one incoming stop bar falls within the city. Service driveway signs use the pole position.",
+  "basis": "Legacy gameplay rules and original planner counts only. For rendered hardware use scripts/signs-check.mjs.",
   "cityListMatches": 72,
   "sourceMarkers": 427,
   "conflicts": [

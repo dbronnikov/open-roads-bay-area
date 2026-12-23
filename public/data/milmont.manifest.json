@@ -1,0 +1,168 @@
+{
+  "name": "Lower Penitencia Creek at Milmont Drive / California Circle, Milpitas",
+  "dateChecked": "2026-12-12",
+  "releaseBase": "6387f9b2cc4e355a7207aec765951ec00b6edd8b",
+  "boundary": {
+    "type": "Feature",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            -121.9166649,
+            37.4481924
+          ],
+          [
+            -121.9151134,
+            37.4459114
+          ],
+          [
+            -121.9142195,
+            37.4462981
+          ],
+          [
+            -121.915771,
+            37.448579
+          ],
+          [
+            -121.9166649,
+            37.4481924
+          ]
+        ]
+      ]
+    },
+    "properties": {
+      "name": "Milmont visual envelope",
+      "localXZ": [
+        [
+          -2859.475,
+          -1404.182
+        ],
+        [
+          -2722.16,
+          -1151.025
+        ],
+        [
+          -2643.048,
+          -1193.936
+        ],
+        [
+          -2780.364,
+          -1447.093
+        ],
+        [
+          -2859.475,
+          -1404.182
+        ]
+      ],
+      "localUV": [
+        [
+          -45,
+          -145
+        ],
+        [
+          -45,
+          143
+        ],
+        [
+          45,
+          143
+        ],
+        [
+          45,
+          -145
+        ],
+        [
+          -45,
+          -145
+        ]
+      ]
+    }
+  },
+  "geometry": {
+    "credit": "© OpenStreetMap contributors, ODbL 1.0. Reconstructed game alignment uses existing public/data/streets.json. No new routes.",
+    "copyright": "https://www.openstreetmap.org/copyright",
+    "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "snapshot": "2026-12-11",
+    "roads": [
+      6403720,
+      157811592
+    ],
+    "creek": 50256782,
+    "centerXZ": [
+      -2750.785,
+      -1298.18
+    ],
+    "centerLonLat": [
+      -121.9154368,
+      37.4472373
+    ],
+    "angleRad": 0.497,
+    "frame": "Local metres. u along NE road. v upstream SE. dx = u cos(angle) + v sin(angle). dz = -u sin(angle) + v cos(angle).",
+    "gameDeckWidthM": 17.1,
+    "structureLengthM": 29.4,
+    "renderedV": [
+      -144,
+      142
+    ]
+  },
+  "records": [
+    {
+      "source": "City of Milpitas Street Centerlines, public segment 133584",
+      "url": "https://services8.arcgis.com/OPmRdssd8jj0bT5H/ArcGIS/rest/services/Street%20Centerlines%20Milpitas/FeatureServer/0",
+      "observed": "Nearest City street at both OSM intersections is public California Circle. Offsets 2.4 and 4.9 m. No City geometry used."
+    },
+    {
+      "source": "Milpitas Trail, Pedestrian and Bicycle Master Plan, table 44",
+      "url": "https://www.milpitas.gov/DocumentCenter/View/4954/Trail-Pedestrian-and-Bicycle-Master-Plan---Adopted-May-2022-PDF#page=161",
+      "observed": "Milmont Drive / California Circle crossing. Proposed facilities excluded."
+    },
+    {
+      "source": "Caltrans Local Bridges 37C0379",
+      "url": "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/Local_Bridges/FeatureServer/0/query?where=BRIDGE%3D%2737C0379%27&outFields=*&f=pjson",
+      "observed": "California Circle over Penitencia Creek, 1983 single prestressed concrete multibeam structure. Length 29.4 m, deck width 20.7 m."
+    },
+    {
+      "source": "FHWA National Bridge Inventory 37C0379 via BTS",
+      "url": "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Bridge_Inventory/FeatureServer/0/query?where=STRUCTURE_NUMBER_008%3D%2737C0379%27&outFields=*&f=pjson",
+      "observed": "28.4 m main span, two lanes and 1.8 m walks. Raw fields 016/017 agree with Caltrans. Decimal geometry conflicts and was excluded."
+    },
+    {
+      "source": "Valley Water, Lower Penitencia Creek Planning Study, pp. 19–22",
+      "url": "https://assets.valleywater.org/files/valleywater.org.us-west-1/LPen%20PSR%20Final%20051816.pdf#page=33",
+      "observed": "2015 photos 2-9 to 2-11 show the clear span, single top rail above a solid parapet, blunt end blocks, fencing, asymmetric reeds and transmission corridor. Upstream trapezoid about 60 ft across its floor."
+    },
+    {
+      "source": "Valley Water C0655 construction scope",
+      "url": "https://www.valleywater.org/sites/default/files/C0655%20-%20Notice%20To%20Bidders%20-%20Signed.pdf#page=3",
+      "observed": "Specifies black chain link and gates. Layout reconstructed."
+    },
+    {
+      "source": "Valley Water completed project sheet, pp. 1–3",
+      "url": "https://assets.valleywater.org/files/2024-02-21_Lower%20Penitencia%20shell_MW_V4%20FINAL.pdf",
+      "observed": "June 2023 completion. Downstream view and cross sections guide ochre ribbed walls, island and reeds. Both Reach 3 walls 5.5 ft. Reach 4 west wall 6 ft, raised east levee with paved crest."
+    },
+    {
+      "source": "Sanborn Map Company, Inc., U.S. Geological Survey and NOAA Office for Coastal Management, 2020 Santa Clara County lidar, public domain",
+      "url": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/9329/20200414_CA_SantaClaraCounty_A20_15009875.copc.laz",
+      "metadata": "https://www.fisheries.noaa.gov/inport/item/64802",
+      "sha256": "82149075d8023e07c915129b5238cb73fd2bde52504d2b566b321b2e5b156763",
+      "observed": "24284 deck returns. Midspan rail about 1.05 m above road. End tops about 0.2 m higher. Slopes, crown groups and two utility tower silhouettes based on measured returns before project completion."
+    },
+    {
+      "source": "USDA NAIP 2022, California Department of Fish and Wildlife, Creative Commons Attribution",
+      "url": "https://data.ca.gov/@california-department-of-fish-and-wildlife/naip-2022-60cm-california",
+      "observed": "60 cm aerial viewed for deck contrast, tan median, canopy massing and east marsh shelf. No pixels or textures included."
+    }
+  ],
+  "reconstructed": "Game widths fit v15 lanes. Original meshes for panel runs, wing profiles, underside, fence setbacks, walls and trees. Conductor sag, surface colors and wetness are illustrative. Fixed water tapers to existing terrain. Existing off-road collision method is used at visible solids. No access route to trails or maintenance paths.",
+  "unknown": "Present-day fence details, exact post spacing, vegetation survival and species, construction changes and live flow. No engineering, safety or flood prediction use.",
+  "inputSHA256": {
+    "streets.json": "089dc269ffd8a06976ade642489b3e420744315ee31d055f230d631e5d081e7a",
+    "parking.json": "1bd57da6e1f9a906e565f519f43f5ecb938689023ee29e0feecefde4f6cd57e4",
+    "surface.bin": "89c4d5b7fbf868bbfb20a2cce2196e40df4568c9582332fafaebc20a4a7e70b1",
+    "rail.json": "91508646811f95889e59fe2e0cb2414f062fc2132d579d80ba68e708b58b7e29",
+    "lots.json": "5994d3b32a026d04b79cf140ed9fa7ab223b5f0a7ed7aa84f9c12f93bccbc62a",
+    "directory.json": "91a3d65ea83995246f03a3ebf13efa626cae31a75e62135abf16c9e0a383efca"
+  }
+}

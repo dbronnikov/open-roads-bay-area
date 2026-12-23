@@ -43,13 +43,17 @@
     [
       "Milpitas High School",
       213
+    ],
+    [
+      "Joseph Weller Elementary School",
+      123
     ]
   ],
   "gas": [
     {
       "station": "Marathon · N Park Victoria",
-      "road": "Parking lot",
-      "toPumps": 18
+      "road": "North Park Victoria Drive",
+      "toPumps": 8
     },
     {
       "station": "76 · S Park Victoria",

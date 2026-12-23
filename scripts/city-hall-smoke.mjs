@@ -50,6 +50,53 @@ try {
     assert(r.render.triangles > 10000)
     await page.screenshot({ path: 'city-hall' + suffix + '.png' })
   }
+  // Load without any test flags. Check the normal renderer, map, library
+  // and the return to real-time driving before stepping the road passes.
+  await page.goto(url)
+  await page.waitForSelector('#loading', { state: 'detached', timeout: 60000 })
+  await page.keyboard.press('m')
+  await page.fill('#search', 'Milpitas Library')
+  await page.locator('#matches').getByRole('button', { name: 'Milpitas Public Library', exact: true }).click()
+  await page.click('#viewBuilding')
+  assert.equal(await page.textContent('#viewName'), 'Milpitas Public Library')
+  assert.equal(await next(), 'Portico')
+  await openFromMap('Milpitas City Hall')
+  await page.screenshot({ path: 'city-hall-live.png' })
+  await page.click('#driveNow')
+  await page.keyboard.down('w')
+  await page.waitForFunction(() => Number(document.getElementById('speed').textContent) > 8)
+  await page.keyboard.up('w')
+  console.log('Normal entry, Library to City Hall via map and live throttle passed.')
+  // The street camera stays behind the car. Use the existing replay harness
+  // for repeatable, unsteered drives along two mapped boulevard approaches.
+  await go('&place=Milpitas+City+Hall')
+  assert.equal((await read()).street, 'East Calaveras Boulevard')
+  async function pass(label, steps) {
+    const start = await read()
+    await page.keyboard.down('w')
+    for (const [i, n] of steps.entries()) {
+      const r = await page.evaluate((ticks) => gameTest.advance(ticks), n)
+      console.log(
+        label,
+        i,
+        r.street,
+        r.x.toFixed(1),
+        r.z.toFixed(1),
+        (r.meters - start.meters).toFixed(1),
+        'm',
+        r.bumps,
+        r.resets,
+        'edge',
+        r.margin.toFixed(2),
+      )
+      assert(!r.bumps && !r.resets && r.margin < 0)
+      await capture('-' + label + '-' + i)
+    }
+    await page.keyboard.up('w')
+  }
+  await pass('calaveras', [310, 140, 100, 110])
+  await page.evaluate(() => gameTest.inspection(-1318.9, 434.9, -0.258))
+  await pass('milpitas', [370, 165, 125, 95])
   await go('')
   await openFromMap('City Hall')
   await capture('')
@@ -104,6 +151,24 @@ try {
   }
   await page.keyboard.press('Escape')
   assert(await page.isHidden('#preview'))
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  })
+  phone.on('pageerror', (e) => errors.push(e.message))
+  await phone.goto(url + '?building=157811593')
+  await phone.waitForSelector('#loading', { state: 'detached', timeout: 60000 })
+  for (const label of ['Fountain', 'See the block', 'Water garden', 'Street level']) {
+    assert.equal(await phone.textContent('#viewNow'), label)
+    await phone.tap('#viewNow')
+  }
+  await phone.tap('#driveNow')
+  await phone.waitForSelector('#goPad:visible')
+  await phone.tap('#cameraPad')
+  await phone.screenshot({ path: 'city-hall-touch.png', scale: 'css' })
+  console.log('Normal phone link, touch view buttons, return to touch driving and camera passed.')
   assert.deepEqual({ errors, failed, outside }, { errors: [], failed: [], outside: [] })
   console.log('City Hall name, address, building link, four views, camera controls and phone layout passed.')
 } finally {

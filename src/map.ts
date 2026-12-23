@@ -1,7 +1,22 @@
+import { Driveways } from './driveways.ts'
+import { sierraAisle } from './sierraParking.ts'
 import type { TrafficControl } from './controls.ts'
+import {
+  bridgeHeight,
+  bridgeUV,
+  calaverasDeck,
+  cloverMeters,
+  crossing,
+  gradeApproaches,
+  halfSpan,
+  surveySection,
+  type Section,
+} from './calaveras.ts'
 import { Parking, drivewayFlare, type ParkingPlan } from './parking.ts'
 export type Point = [number, number, number, number?] // easting, southing, elevation, original id
 export type Road = {
+  region?: string
+  rural?: boolean
   way: number
   name: string
   lanes: number
@@ -26,6 +41,7 @@ export type Road = {
   hov?: boolean
 }
 export type Streets = {
+  corridor?: import('./corridor.ts').Corridor
   bounds: { x: number; z: number; nx: number; nz: number; size: number; step: number }
   points: Point[]
   profiles: Road[]
@@ -41,6 +57,7 @@ export type Streets = {
   padHeading: number
 }
 export type Segment = {
+  clover?: [Section, Section]
   a: Point
   b: Point
   road: Road
@@ -95,8 +112,9 @@ export function segDist(s: Segment, x: number, z: number) {
   const t = projection(s, x, z)
   return Math.hypot(x - s.a[0] - s.dx * t, z - s.a[1] - s.dz * t)
 }
+export const STRIDE = 100000
 export function bucket(x: number, z: number, s = 192) {
-  return Math.floor(x / s) + Math.floor(z / s) * 1000
+  return Math.floor(x / s) + Math.floor(z / s) * STRIDE
 }
 export function put<T>(bins: Map<number, T[]>, key: number, value: T) {
   let a = bins.get(key)
@@ -110,18 +128,20 @@ export function local<T>(bins: Map<number, T[]>, x: number, z: number, r: number
   const result: T[] = []
   for (let j = Math.floor((z - r) / 192); j <= Math.floor((z + r) / 192); j++)
     for (let i = Math.floor((x - r) / 192); i <= Math.floor((x + r) / 192); i++) {
-      const a = bins.get(i + 1000 * j)
+      const a = bins.get(i + STRIDE * j)
       if (a) for (const item of a) result.push(item)
     }
   return result
 }
 export class Terrain {
+  readonly driveways = new Driveways()
   rail?: import('./railPlan.ts').RailPlan
   tiles = new Map<number, Road[]>()
   segmentTiles = new Map<number, Segment[]>()
   controlTiles = new Map<number, TrafficControl[]>()
   junctionTiles = new Map<number, Junction[]>()
   decks = new Map<number, Segment[]>()
+  hasCalaveras = false
   deckEnds = new Map<Point, Segment[]>()
   data: Streets
   grid: Uint16Array
@@ -163,7 +183,9 @@ export class Terrain {
         const dx = b[0] - a[0],
           dz = b[1] - a[1],
           l = Math.hypot(dx, dz)
-        const s = { a, b, dx, dz, l, road, at, heading: Math.atan2(dx, -dz) }
+        const s: Segment = { a, b, dx, dz, l, road, at, heading: Math.atan2(dx, -dz) }
+        const begin = road.freeway && surveySection(road, i - 1)
+        if (begin) s.clover = [begin, surveySection(road, i)!]
         this.segments.push(s)
         if (road.deck) put(this.decks, road.way, s)
         if (road.parking) {
@@ -184,7 +206,7 @@ export class Terrain {
             k <= Math.floor((Math.max(a[0], b[0]) + 35) / 48);
             k++
           ) {
-            const key = k + 1000 * j
+            const key = k + STRIDE * j
             if (!this.buckets.has(key)) this.buckets.set(key, [])
             this.buckets.get(key)!.push(s)
           }
@@ -222,7 +244,10 @@ export class Terrain {
       const back = starts.find((e) => e.arm.road.ref === arm.road.ref && distance(p, e.p) < 350)
       if (back) this.returns.set(arm.road, { end: arm, start: back.arm })
     }
-    for (const c of data.controls ?? []) put(this.controlTiles, bucket(c.x, c.z), c)
+    this.hasCalaveras = !!this.decks.get(51383538)?.[0].clover
+    if (this.hasCalaveras) gradeApproaches(this)
+    for (const c of [...(data.controls ?? []), ...cloverMeters(this)])
+      put(this.controlTiles, bucket(c.x, c.z), c)
     for (const j of this.junctions) put(this.junctionTiles, bucket(j.p[0], j.p[1]), j)
   }
   roadsNear(x: number, z: number, r: number) {
@@ -233,6 +258,7 @@ export class Terrain {
     const { x: x0, z: z0, step, nz, size } = this.data.bounds,
       w = this.width,
       grid = this.grid
+    if (this.data.corridor && x > x0 + step * (w - 1)) return this.data.corridor.height(x, z)
     const u = Math.max(0, Math.min(w - 1.00001, (x - x0) / step)),
       v = Math.max(0, Math.min((nz * size) / step - 0.00001, (z - z0) / step))
     const i = Math.floor(u),
@@ -249,7 +275,7 @@ export class Terrain {
     )
   }
   near(x: number, z: number) {
-    return this.buckets.get(Math.floor(x / 48) + 1000 * Math.floor(z / 48)) || []
+    return this.buckets.get(Math.floor(x / 48) + STRIDE * Math.floor(z / 48)) || []
   }
   closest(x: number, z: number, level?: number): Hit {
     let best = Infinity,
@@ -261,8 +287,14 @@ export class Terrain {
     // Street profiles are indexed before the parking layer. An entrance
     // can reach across the lane center, but it must not steal street GPS.
     let onStreet = false
+    let onVista: boolean | undefined
     for (const s of level ? this.decks.get(level)! : this.near(x, z)) {
       if (level === 0 && s.road.deck) continue
+      // Here the mapped service line describes direction, not a fixed-width
+      // strip of pavement. Its round end caps and generic driveway flares
+      // must never extend onto a trail, the median or the valley slope.
+      const vista = s.road.way === sierraAisle
+      if (vista && (onStreet || !(onVista ??= this.parking?.contains(x, z) ?? false))) continue
       const k = projection(s, x, z),
         u = s.a[0] + s.dx * k,
         v = s.a[1] + s.dz * k,
@@ -274,7 +306,7 @@ export class Terrain {
       const inside = d <= s.road.width * 0.5
       const wasInside = best <= seg.road.width * 0.5
       const nearer = onWideRoad && inside !== wasInside ? inside : d < best
-      if (nearer && !(s.road.parking && onStreet)) {
+      if ((nearer || (vista && !seg.road.parking)) && !(s.road.parking && onStreet)) {
         best = d
         seg = s
         t = k
@@ -282,8 +314,13 @@ export class Terrain {
         pz = v
       }
       let edge = d - s.road.width / 2
+      if (s.clover && !s.road.deck) {
+        const [a, b] = s.clover
+        const key = (z - v) * s.dx - (x - u) * s.dz > 0 ? 'right' : 'left'
+        edge = d - (a[key] + (b[key] - a[key]) * k)
+      }
       const mouth = s.road.mouth
-      if (mouth && k > 0 && k < 1) {
+      if (mouth && !vista && k > 0 && k < 1) {
         const from = mouth & 1 ? k : 1,
           to = mouth & 2 ? 1 - k : 1
         edge -= drivewayFlare(Math.min(from, to) * s.l)
@@ -291,7 +328,7 @@ export class Terrain {
       margin = Math.min(margin, edge)
     }
     const { pad, padRadius } = this.data
-    margin = Math.min(margin, Math.hypot(pad[0] - x, pad[1] - z) - padRadius)
+    if (padRadius) margin = Math.min(margin, Math.hypot(pad[0] - x, pad[1] - z) - padRadius)
     return { seg, x: px, z: pz, t, d: best, margin }
   }
   // At a flyover the lower carriageway can be closer to a bridge end
@@ -317,6 +354,8 @@ export class Terrain {
   }
   driveHit(x: number, z: number, road?: Road): Hit {
     if (!road) return this.pavement(this.closest(x, z), x, z)
+    const clover = this.hasCalaveras && crossing(this, x, z, road)
+    if (clover) return clover
     if (road.deck) {
       const hit = this.closest(x, z, road.way)
       const end = this.pastEnd(x, z, hit)
@@ -349,7 +388,7 @@ export class Terrain {
   private pavement(hit: Hit, x: number, z: number) {
     // The entire paved apron drives normally, including unoccupied bays.
     // Navigation and R still project onto a real lane, not the stall.
-    if (hit.margin > -1 && this.parking?.contains(x, z)) {
+    if (hit.margin > -1 && (this.parking?.contains(x, z) || this.driveways.contains(x, z))) {
       hit.margin = -1
       if (!Number.isFinite(hit.d)) {
         // A large open apron can extend beyond the road lookup radius.
@@ -360,7 +399,7 @@ export class Terrain {
           const near = new Set<Segment>()
           for (let i = -2; i <= 2; i++)
             for (let j = -2; j <= 2; j++)
-              for (const s of this.buckets.get(key + i + 1000 * j) ?? []) if (!s.road.deck) near.add(s)
+              for (const s of this.buckets.get(key + i + STRIDE * j) ?? []) if (!s.road.deck) near.add(s)
           options = near.size ? [...near] : this.segments
           this.lotFallbacks.set(key, options)
         }
@@ -378,6 +417,10 @@ export class Terrain {
   }
   roadHeight(x: number, z: number, road: Road) {
     if (!road.deck) return this.height(x, z)
+    if (this.hasCalaveras && calaverasDeck(road.way)) {
+      const { u, s } = bridgeUV(x, z)
+      return Math.abs(s) <= halfSpan ? bridgeHeight(u, s) : this.height(x, z)
+    }
     let hit = this.closest(x, z, road.way)
     const end = this.pastEnd(x, z, hit)
     if (end) {
@@ -424,14 +467,14 @@ export class Terrain {
     }
     let dir = h.seg.heading
     if (!h.seg.road.dir && Math.cos(yaw - dir) < 0) dir += Math.PI
-    if (Math.hypot(this.data.pad[0] - x, this.data.pad[1] - z) < 22) dir = this.data.padHeading + Math.PI
+    if (this.data.padRadius && Math.hypot(this.data.pad[0] - x, this.data.pad[1] - z) < 22) dir = this.data.padHeading + Math.PI
     const shift = h.seg.road.freeway
       ? h.seg.road.lanes % 2
         ? 0
         : 1.8
       : h.seg.road.dir || h.seg.road.parking
         ? 0
-        : 2.1
+        : h.seg.road.rural ? (h.seg.road.lanes === 1 ? 0 : h.seg.road.width / 4) : 2.1
     return { x: h.x + shift * Math.cos(dir), z: h.z + shift * Math.sin(dir), yaw: dir }
   }
   route(name: keyof Streets['routes']): Point[] {

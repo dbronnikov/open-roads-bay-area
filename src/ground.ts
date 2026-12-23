@@ -1,13 +1,49 @@
+import { paintDixon } from './dixonSurface'
+import { paintPiedmont } from './piedmontSurface'
+import { paintPinard } from './pinardSurface'
+import { paintLevin } from './levin'
+import { bayPoint, paintBay } from './playerBay'
+import { yosemiteSurface } from './streetscape/yosemiteSurface'
+import { paintAshland } from './streetscape/ashlandGround'
+import { paintStarlite } from './starliteSite'
+import { paintCardoza } from './cardozaSite'
+import { yardBed, yardMasts } from './yardSurface'
+import { lowerSurface } from './lowerSierraPlan'
+import { paintFields } from './sierraFields'
+import { paintHollow } from './calaverasHollow'
+import { paintSierraLandmarks } from './sierraLandmarks'
+import { habitat, paintVerge } from './sierraData'
+import { vergeShader } from './sierraSurface'
+import { landessCorners } from './landessWalk'
+import { curvePaint, lowerSierraEdge } from './corridorPaint'
+import { paintMilmontWalk } from './milmontWorks'
+import { vista, ridgeShader } from './vista'
+import { milmontCut, milmontTile } from './milmontPlan'
+import { lagunaWalk } from './streetscape/lagunaWalk'
+import { milmontChannel } from './milmontChannel'
+import { creekOpening, intersectsCreek } from './berryessaPlan'
+import { paintPines } from './streetscape/pines'
+import { paintStreetMarkings, parkVictoriaWalks } from './streetMarkings'
+import { paintYosemiteLight } from './streetscape/yosemiteLights'
 import { paintControl } from './controls'
+import { bridgePoint, calaverasDeck, calaverasStreet, halfSpan } from './calaveras'
+import type { BarrierGrid } from './barrier'
+import { sunnyhillsMedian } from './streetscape/sunnyhills'
 import { decks } from './decks'
+import { felterBanks } from './felterMesh'
+import { montagueShoulders } from './montagueCreek'
 import { vehicleLight } from './roadLighting'
 import { freewayPaint } from './pavement'
+import { paintDempsey } from './streetscape/dempseyPlan'
+import { paintJacklin } from './jacklinStreet'
+import { paintShell } from './calaverasShellSite'
 import { paintParking } from './parkingScene'
 import { drivewayFlare } from './parking'
+import { montagueDecks, montagueShade } from './montague880'
 import * as T from 'three'
 import type { Vehicle } from './vehicles'
 import { Terrain, local, type Point, type Road, type Lot } from './map'
-export type Plot = { grass?: boolean; x: number; z: number; yaw: number; w: number; d: number; color: string }
+export type Plot = { driveway?: boolean; grass?: boolean; x: number; z: number; yaw: number; w: number; d: number; color: string }
 export type Flat = { lawns: Lot[]; paving: Plot[]; lights: number[][]; shadows: number[][] }
 const fog = '#bc95b2'
 function tileTexture(
@@ -52,6 +88,9 @@ function tileTexture(
       ctx.stroke()
     }
   }
+  paintCardoza(ctx, x, z, size)
+  paintStarlite(ctx, x, z, size)
+  yardBed(ctx, x, z, size)
   // Ballast extends between the parallel sorting tracks and narrows
   // along the industrial leads. Overpaint with paved street crossings.
   if (map.rail?.nearby(x + size / 2, z + size / 2)) {
@@ -80,6 +119,7 @@ function tileTexture(
   }
   const paving = decor.paving.filter((p) => near(p.x, p.z, 60))
   for (const p of paving.sort((a, b) => Number(!!b.grass) - Number(!!a.grass))) {
+    if (p.driveway) continue
     ctx.save()
     ctx.translate(p.x, p.z)
     ctx.rotate(p.yaw)
@@ -87,7 +127,14 @@ function tileTexture(
     ctx.fillRect(-p.w / 2, -p.d / 2, p.w, p.d)
     ctx.restore()
   }
+  if (map.data.corridor?.id === 'sierra-loop') {
+    paintVerge(ctx,x,z,size,n)
+    paintFields(ctx,x,z,size)
+    paintLevin(ctx, x, z, size)
+    paintSierraLandmarks(ctx,x,z,size)
+  }
   paintParking(ctx, map, profiles, x, z, size, n)
+  paintShell(ctx, x, z, size)
   for (const [u, v, r, yaw, halfWidth] of decor.shadows) {
     if (!near(u, v, r)) continue
     if (halfWidth) {
@@ -125,6 +172,7 @@ function tileTexture(
   ctx.lineCap = 'round'
   function street(r: Road, offset = 0) {
     ctx.beginPath()
+    if (map.data.corridor && (r.rural || r.name === 'Calaveras Road') && curvePaint(ctx, map, r, offset)) return
     const first = points[r.chain[0]],
       last = points[r.chain.at(-1)!]
     const yaw = Math.atan2(last[0] - first[0], first[1] - last[1])
@@ -147,15 +195,46 @@ function tileTexture(
   const strip = (ext: number, col: string) => {
     for (const road of parts) {
       street(road)
-      stroke(road.width + ext * (road.name === 'Calaveras Road' ? 0.36 : 1), col)
+      if (ext>0 && (road.rural || road.name==='Calaveras Road' && points[road.chain[0]][0]>1300)) {
+        if (ext===.12) stroke(road.width+.23,'#514a46')
+        continue
+      }
+      stroke(road.width + ext * (road.rural || road.name === 'Calaveras Road' ? 0.36 : 1), col)
     }
-    if (near(pad[0], pad[1])) dot(pad, padRadius + ext * 0.22, col)
+    if (padRadius && near(pad[0], pad[1])) dot(pad, padRadius + ext * 0.22, col)
   }
   strip(4.25, '#343649')
   strip(4, '#838092')
+  for (const road of parts) {
+    if (!map.hasCalaveras || !calaverasStreet(road.way)) continue
+    // A planted median with a thin curb return rather than a sidewalk
+    // wrapping the entire boulevard. The outside sidewalk stays in place.
+    street(road, -road.width * 0.5 - 1.3)
+    stroke(2.06, '#545952')
+    street(road, -road.width * 0.5 - 0.21)
+    stroke(0.28, '#b7ab9f')
+  }
   strip(0.92, '#585568')
   strip(0.75, '#aaa3a6')
   strip(0.12, '#292b3f')
+  if (near(1321, 1906, 95)) landessCorners(ctx, asphalt)
+  // Break only the curb and walk under an attached residential apron.
+  // Draw the slab here so the sidewalk cannot cover the driveway mouth.
+  for (const p of paving) {
+    if (!p.driveway) continue
+    ctx.save()
+    ctx.translate(p.x, p.z)
+    ctx.rotate(p.yaw)
+    ctx.fillStyle = p.color
+    ctx.fillRect(-p.w / 2, -p.d / 2, p.w, p.d)
+    ctx.fillStyle = '#696374'
+    const seams = Math.ceil(p.d / 3)
+    for (let i = 1; i < seams; i++)
+      ctx.fillRect(-p.w / 2, p.d * (i / seams - 0.5), p.w, 0.055)
+    ctx.restore()
+  }
+  paintAshland(ctx, map, paving, x, z, size)
+  paintPines(ctx, x, z, size)
   // Cut the sidewalk at each real driveway without erasing lane paint.
   for (const r of profiles) {
     if (!r.mouth) continue
@@ -181,9 +260,35 @@ function tileTexture(
       ctx.restore()
     }
   }
+  paintDempsey(ctx, x, z, size)
+  paintJacklin(ctx, x, z, size)
+  if (map.data.corridor?.id === 'sierra-loop') paintHollow(ctx, x, z, size)
+  const hasBridge = map.hasCalaveras && near(-369, 92, 60) && map.decks.has(51383539)
+  // The four OSM centrelines meet the skewed slab at slightly different
+  // stations. Pave straight to both full-width joints, including the median.
+  if (hasBridge) {
+    ctx.fillStyle = '#46495d'
+    for (const side of [-1, 1]) {
+      ctx.beginPath()
+      for (const [u, k] of [
+        [-36.75, -4],
+        [36.75, -4],
+        [36.75, 3],
+        [-36.75, 3],
+      ]) {
+        const a = bridgePoint(u, side * (halfSpan + k))
+        ctx.lineTo(a.x, a.z)
+      }
+      ctx.fill()
+    }
+  }
+  if (near(-2357, -2176, 130)) sunnyhillsMedian(ctx, asphalt)
   freewayPaint(ctx, map, groundRoads, s)
+  montagueShoulders(ctx, x, z, size)
   strip(0, asphalt)
+  paintMilmontWalk(ctx, x, z, size)
   for (const j of junctions) dot(j.p, j.radius + 1, asphalt)
+  paintVerge(ctx,x,z,size,n,true)
   // Road paint follows the digitized centreline. Stop bars are set back at junctions.
   ctx.lineCap = 'butt'
   for (const r of parts) {
@@ -191,12 +296,13 @@ function tileTexture(
     for (const k of [-1, 1]) {
       street(r, k * (h - 0.24))
       stroke(0.19, '#69697d')
-      const rural = r.name === 'Calaveras Road'
+      const rural = r.rural || r.name === 'Calaveras Road'
       if (h > 5.3 || rural) {
-        street(r, k * (h - (rural ? 0.64 : 1.55)))
+        const offset = k * (h - (rural ? 0.64 : 1.55))
+        if (r.way !== 776123737 || !lowerSierraEdge(ctx, map, parts, r, offset)) street(r, offset)
         stroke(0.14, white)
       }
-      if (!r.dir && (rural || h > 5.3 || r.name === 'Ayer Street')) {
+      if (!r.dir && r.lanes > 1 && (rural || h > 5.3 || r.name === 'Ayer Street')) {
         street(r, k * 0.15)
         stroke(0.115, yellow)
       }
@@ -219,7 +325,8 @@ function tileTexture(
     if (j.names.length === 1 && j.arms.length < 4) continue
     dot(j.p, j.radius + 1, asphalt)
   }
-  if (near(pad[0], pad[1])) {
+  paintPinard(ctx, x, z, size)
+  if (padRadius && near(pad[0], pad[1])) {
     dot(pad, padRadius - 0.25, asphalt)
     ctx.beginPath()
     ctx.arc(pad[0], pad[1], padRadius - 1, map.data.padHeading - 3.92, map.data.padHeading + 0.78)
@@ -227,6 +334,8 @@ function tileTexture(
     stroke(0.35, yellow)
     ctx.setLineDash([])
   }
+  if (map.data.corridor?.id === 'sierra-loop') paintPiedmont(ctx, x, z, size)
+  if (map.data.corridor?.id === 'sierra-loop') lowerSurface(ctx, x, z, size)
   // Treat the four actual nodes at the divided boulevard as one paved
   // junction for paint purposes. Keep the four distinct graph vertices.
   if (near(5, -8, 41)) {
@@ -239,16 +348,36 @@ function tileTexture(
     ctx.fillRect(-18, -12.8, 36, 25.6)
     ctx.restore()
   }
+  if (near(-2403, -2383, 72)) paintDixon(ctx, asphalt)
+  const walks = near(0, 0, 64) ? parkVictoriaWalks(map) : []
+  if (walks.length) paintStreetMarkings(ctx, walks, asphalt)
   // Paint from the same placement as the hardware. Include poles in
   // neighbouring cells when their stop lines lie across the tile boundary.
   // The pole can be 74 m from its stop bar. A divided crosswalk can
   // extend another 40 m into the adjacent tile.
   for (const c of local(map.controlTiles, x + size / 2, z + size / 2, size / 2 + 115)) {
+    if (c.kind === 'signal' && c.group === 3707882184 && walks.some((w) => w.leg.from === c.from)) continue
     if (c.bar && near(c.bar[0], c.bar[1], 40)) paintControl(ctx, c)
   }
-  // Candlelight under the street lamps
-  for (const [u, v, r] of decor.lights) {
+  yosemiteSurface(ctx, x, z, size)
+  if (x < -1170 && x + size > -1790 && z < 1210 && z + size > 480 && !location.search.includes('daylight')) {
+    for (const [u, v] of yardMasts(map)) {
+      if (!near(u, v, 24)) continue
+      const pool = ctx.createRadialGradient(u, v, 1, u, v, 23)
+      pool.addColorStop(0,'rgba(254,202,133,.36)')
+      pool.addColorStop(1,'rgba(239,177,114,0)')
+      ctx.fillStyle = pool
+      ctx.fillRect(u - 24, v - 24, 48, 48)
+    }
+  }
+  if (near(...bayPoint(0, 0), 21)) paintBay(ctx)
+  // The optional fourth field carries the yaw of a directional LED.
+  for (const [u, v, r, yaw] of decor.lights) {
     if (!near(u, v)) continue
+    if (yaw !== undefined) {
+      paintYosemiteLight(ctx, u, v, r, yaw)
+      continue
+    }
     const grad = ctx.createRadialGradient(u, v, 0, u, v, r)
     grad.addColorStop(0, 'rgba(255,172,94,.29)')
     grad.addColorStop(0.45, 'rgba(248,144,86,.15)')
@@ -258,8 +387,11 @@ function tileTexture(
   }
   // Cast continuous, feathered shadows from the structural deck onto the
   // lower surface in texture space. No overlapping transparent mesh seams.
-  const spans = profiles.filter((r) => r.deck)
-  if (spans.length) {
+  if (near(-2178, 3775, 90) && map.decks.has(157782105)) montagueShade(ctx)
+  const spans = profiles.filter(
+    (r) => r.deck && !montagueDecks.has(r.way) && !(map.hasCalaveras && calaverasDeck(r.way)),
+  )
+  if (spans.length || hasBridge) {
     ctx.save()
     ctx.lineCap = 'butt'
     for (const [spread, alpha] of [
@@ -268,6 +400,21 @@ function tileTexture(
       [-1, 0.25],
     ]) {
       ctx.translate(-0.65, 0.18)
+      if (hasBridge) {
+        ctx.beginPath()
+        for (const [u, k] of [
+          [-37, -22],
+          [37, -22],
+          [37, 22],
+          [-37, 22],
+        ]) {
+          const a = bridgePoint(u + Math.sign(u) * spread * 0.5, k)
+          ctx.lineTo(a.x, a.z)
+        }
+        ctx.closePath()
+        ctx.fillStyle = 'rgba(17,16,36,' + alpha + ')'
+        ctx.fill()
+      }
       for (const r of spans) {
         street(r)
         stroke(r.width + spread, 'rgba(17,16,36,' + alpha + ')')
@@ -344,7 +491,7 @@ function noise() {
   tex.needsUpdate = true
   return tex
 }
-export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: number, size: number) => Flat) {
+export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: number, size: number) => Flat, rails: BarrierGrid) {
   const {
     bounds: { x: x0, z: z0, nx, nz, step, size },
   } = map.data
@@ -361,13 +508,18 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
     brake = { value: 0 },
     grain = noise()
   const roadLights = { vehicle: { value: car }, footprint, brake, carY: { value: 0 } }
-  decks(scene, map, roadLights)
+  decks(scene, map, roadLights, rails)
   // A second, car-centered marking texture keeps paint edges sharp in the
   // foreground without retaining large textures for every visible tile.
   const detail = { value: null as T.CanvasTexture | null },
     origin = { value: new T.Vector2(-1e6, -1e6) }
   const tiles = new Map<number, { mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; res: number }>()
-  const fogColor = new T.Color(fog)
+  const fogColor = scene.fog?.color.clone() ?? new T.Color(fog)
+  const night = new URLSearchParams(location.search).has('night') && !location.search.includes('daylight')
+  const updateLaguna = lagunaWalk(scene, map, flats, roadLights, grain, night)
+  const updateMilmont = milmontChannel(scene, map, grain, roadLights, night, location.search.includes('daylight'), mobile)
+  const updateFelter = map.data.corridor ? felterBanks(scene, map, grain, roadLights, night) : undefined
+  const hills = map.data.corridor ? vista(scene, map, fogColor) : undefined
   const release = (t: T.CanvasTexture) => {
     t.dispose()
     // Safari may retain a detached canvas backing store until a later GC.
@@ -385,13 +537,21 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
     const geometry = (res === 128 ? far : geo).clone(),
       p = geometry.attributes.position
     const opening = new Float32Array(p.count * 3)
+    const penTile = milmontTile(x, z, size)
+    const creekTile = intersectsCreek(x, z, size)
+    const distant = new Float32Array(p.count * 3)
     for (let i = 0; i < p.count; i++) {
       const u = x + size / 2 + p.getX(i),
         v = z + size / 2 + p.getZ(i),
         h = map.height(u, v)
+      if (hills && x + size > 1300) hills.horizon(u, v, distant, 3 * i)
+      else distant[3 * i] = h
       p.setY(i, map.rail?.terrain(u, v, h, opening, 3 * i) ?? h)
       if (!map.rail) opening[3 * i + 2] = 1
+      if (penTile) milmontCut(u, v, p.getY(i), opening, 3 * i)
+      if (creekTile) creekOpening(u, v, p.getY(i), opening, 3 * i)
     }
+    geometry.setAttribute('distant', new T.BufferAttribute(distant, 3))
     geometry.setAttribute('opening', new T.BufferAttribute(opening, 3))
     geometry.computeVertexNormals()
     return geometry
@@ -405,15 +565,22 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
         surface: { value: surface(x, z, res) },
         grain: { value: grain },
         ...roadLights,
+        ...habitat.uniforms,
         fogCol: { value: fogColor },
+        strength: hills?.strength ?? { value: 0 },
       },
       vertexShader: `
-    attribute vec3 opening;
+    attribute vec3 opening, distant;
+    varying vec3 ridge;
+    uniform float strength;
     varying vec3 railCut;
     varying vec3 wp,N;
     varying vec2 page;
     void main(){
       wp=(modelMatrix*vec4(position,1.)).xyz;
+      float t=smoothstep(330.,480.,distance(wp.xz,cameraPosition.xz))*smoothstep(0.,.04,strength);
+      wp.y=mix(wp.y,distant.x,t);
+      ridge=vec3(distant.y,0.,distant.z);
       railCut=opening;
       N=normal; page=uv;
       gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -426,20 +593,40 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
     uniform vec2 origin;
     ${vehicleLight}
     uniform vec3 fogCol;
+    uniform float strength;
+    varying vec3 ridge;
+    ${ridgeShader}
+    ${vergeShader}
     void main(){
       float d=distance(cameraPosition,wp);
       if(railCut.x<0. && wp.y<railCut.y) discard;
       vec3 col=texture2D(surface,page).rgb;
       vec2 nearUV=(wp.xz-origin)/40.+.5;
       col=mix(texture2D(detail,nearUV).rgb,col,smoothstep(9.,13.,distance(vehicle.xy,wp.xz)));
+      vec3 baseColor=col;
       float rough=texture2D(grain,wp.xz*.135).r-.5;
       float variation=texture2D(grain,wp.xz*.0025).r-.5;
       col*=1.+rough*.31+variation*.16+N.x*.42+N.z*.14;
+      // Break up the warm foothill ground only. Preserve paint and asphalt.
+      if (wp.x>3100. && col.r>col.b*1.25 && col.r<.29 && col.g<col.r) {
+        float dry=texture2D(grain,wp.xz*.00021).r;
+        float clump=texture2D(grain,wp.xz*.0011).r;
+        float slope=1.-clamp(N.y,0.,1.);
+        col*=mix(vec3(.63,.78,.76),vec3(1.42,1.17,.85),smoothstep(.18,.8,dry*.64+clump*.36+slope));
+      }
+      if(wp.x>1130. && d<480.) col=sierraMaterial(col,baseColor,wp,N,d,rough,variation);
+      ${night ? 'col*=vec3(.31,.39,.53) + vec3(.51,.33,.05)*smoothstep(.025,.16,col.r-col.b);' : ''}
       col=vehicleLight(col*railCut.z,wp);
       vec3 look=normalize(wp-cameraPosition);
-      col+=vec3(.079,.033,.018)*pow(max(0.,dot(look,normalize(vec3(.95,-.12,-.25)))),28.)*(.5+rough);
+      col+=${night ? '0.' : '1.'}*vec3(.079,.033,.018)*pow(max(0.,dot(look,normalize(vec3(.95,-.12,-.25)))),28.)*(.5+rough);
       float f=1.-exp(-d*d*.000007);
-      gl_FragColor=vec4(mix(col,fogCol,f),1.);
+      vec3 localColor=mix(col,fogCol,f);
+      if(strength>0.) {
+        vec3 farColor=hillside(wp,ridge,d,fogCol);
+        vec3 foothill=mix(col,farColor,smoothstep(60.,460.,d));
+        localColor=mix(localColor,foothill,strength);
+      }
+      gl_FragColor=vec4(localColor,1.);
       #include <colorspace_fragment>
     }`,
     })
@@ -460,6 +647,8 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
     focus?: T.Vector3,
   ) => {
     roadLights.carY.value = y
+    hills?.update(y)
+    updateFelter?.(x, z)
     footprint.value.set(spec.width * 0.54, spec.length * 0.5)
     car.set(x, z, Math.sin(heading), -Math.cos(heading))
     brake.value = +braking
@@ -481,6 +670,8 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
     if (Math.hypot(lastX - x, lastZ - z) < 20) return
     lastX = x
     lastZ = z
+    updateLaguna(x, z)
+    updateMilmont(x, z)
     // Evict first, especially on map jumps where there may be no overlap.
     for (const [key, { mesh }] of tiles) {
       if (Math.hypot(mesh.position.x - x, mesh.position.z - z) <= 860) continue
@@ -493,12 +684,15 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
     const col = Math.floor((x - x0) / size),
       row = Math.floor((z - z0) / size)
     const radius = Math.ceil(790 / size)
+    const region = map.data.corridor
+    const lastCol = region ? (region.east - x0) / size : nx
     for (let j = Math.max(0, row - radius); j <= Math.min(nz - 1, row + radius); j++)
-      for (let i = Math.max(0, col - radius); i <= Math.min(nx - 1, col + radius); i++) {
+      for (let i = Math.max(0, col - radius); i <= Math.min(lastCol - 1, col + radius); i++) {
         const tx = x0 + i * size,
           tz = z0 + j * size,
           d = Math.hypot(tx + size / 2 - x, tz + size / 2 - z)
-        const key = i + j * nx,
+        if (i >= nx && (!region || tz < region.top || tz >= region.bottom)) continue
+        const key = i + j * lastCol,
           old = tiles.get(key)
         if (d >= 790) continue
         // Hysteresis stops a turn at a grid boundary repeatedly reallocating

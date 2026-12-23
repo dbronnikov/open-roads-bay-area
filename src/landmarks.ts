@@ -6,7 +6,9 @@ import { landmarkIds, type Lot, type Terrain } from './map'
 import { halo, sign } from './signs'
 import type { Flat } from './ground'
 import { storefronts, type Block } from './storefronts'
+import { greatMallShell } from './greatMall'
 import { mallGarage } from './mallGarage'
+import { milpitasSquare } from './milpitasSquare'
 
 export { landmarkIds }
 
@@ -15,8 +17,6 @@ export function landmarks(batch: Batches, map: Terrain, buildings: Lot[], decor:
   const amber = '#ffcc8a',
     cream = '#e8ccaf',
     slate = '#51445b'
-  const teal = '#24565e',
-    red = '#a24551'
   const material = new Map<string, T.MeshLambertMaterial>()
 
   // Follow the actual plan, including the mall's deeply recessed perimeter.
@@ -100,11 +100,12 @@ export function landmarks(batch: Batches, map: Terrain, buildings: Lot[], decor:
     halo(batch, x + dx * 2.57, roof - 1.82, z + dz * 2.57, 6, amber, 0.32)
   }
 
+  const square = milpitasSquare(batch, map, decor, block)
   for (const lot of buildings) {
     const id = lot.osmId
     if (!landmarkIds.has(id)) continue
     if (id === 158925764) {
-      const top = shell(lot, 10, '#d9b798', '#816b65')
+      const top = shell(greatMallShell(lot), 10, '#d9b798', '#816b65')
       // Long repeated skylights recall the former assembly plant.
       const roof = batch.frame(-1144, top, 2218, 0.417)
       for (let i = -4; i <= 4; i++) {
@@ -112,14 +113,14 @@ export function landmarks(batch: Batches, map: Terrain, buildings: Lot[], decor:
         roof('gable', 0, 1.13, i * 36, 118, 1.44, 7.35, '#887584')
       }
     } else if (id === 117914878) {
-      mallGarage(batch, map, decor, sign)
+      mallGarage(batch, map, decor)
     } else if (id === 252246859) {
       shell(lot, 9, '#dfb891', '#b78470')
     } else if (id === 174701538) {
       shell(lot, 6.25, '#dbb894', '#856251')
     } else if (id === 158925759) {
       const top = shell(lot, 13, '#856177', '#393958')
-      gallery(-1324, 1893, -2.73, 34, top, '#92325c', 'CENTURY 20', 2)
+      gallery(-1324, 1893, -2.73, 34, top, '#92325c', '', 2)
       gallery(-1359.7, 1950.2, -1.158, 48, top, '#92325c', '', 2)
     } else if (id === cityHallId) {
       cityHall(batch, map, decor, block)
@@ -134,78 +135,11 @@ export function landmarks(batch: Batches, map: Terrain, buildings: Lot[], decor:
         canopy('box', 0, h / 2, i * 12, 38, h, 12, '#89b4ca')
         canopy('box', 0, h, i * 12, 42, 0.41, 12.12, '#dcd2c6')
       }
-    } else {
-      // Milpitas Square has two main retail strips and three small pavilions.
-      const strip = id === 129081203 || id === 129081204
-      const top = shell(lot, strip ? 6.8 : 5.45, '#d4ab8d', '#9c4552')
-      if (id === 129081204) {
-        gallery(-2918.52, 1358.88, -1.1432, 62, top, teal, 'MILPITAS SQUARE')
-        gallery(-2995.5, 1333.8, 0.42, 82, top, red, 'TASTY POT')
-        gallery(-3000.2, 1308, -2.703, 86, top, teal, '')
-      } else if (id === 129081203) {
-        gallery(-2853.1, 1636.6, -2.712, 80, top, red, 'SUMIYA BENTO')
-        gallery(-2887.4, 1664.6, -1.11, 19, top, teal, 'CLASSIC GUILIN')
-      } else {
-        const [x, z, title] =
-          id === 129081223
-            ? ([-2993.3, 1403.7, 'CTBC BANK'] as const)
-            : id === 129081224
-              ? ([-2945.5, 1505.9, 'MALA TOWN'] as const)
-              : ([-2911, 1587, 'ANJAPPAR'] as const)
-        gallery(x, z, -1.14, 16.4, top, red, title)
-        const awning = batch.frame(x, top, z, -1.14)
-        awning('hip', 0, 0.14, -11, 22, 2.16, 31, teal)
-        for (const k of [-6, -3, 3, 6]) {
-          awning('cylinder', k, -2.7, 2.12, 0.64, 0.8, 0.64, '#ff854f', 0, true)
-          awning('cylinder', k, -3.19, 2.12, 0.17, 0.23, 0.17, amber, 0, true)
-        }
-      }
+    } else if (square.owns(id)) {
+      square.build(lot)
     }
   }
+  square.finish()
 
   storefronts(batch, map, decor, block)
-
-  // Standalone monument signs on the approach roads. These are illustrated
-  // additions, not surveyed sign locations or reproductions of business logos.
-  function marker(x: number, z: number, yaw: number, w: number, h: number, text: string, bg: string) {
-    if (map.closest(x, z).margin < w * 0.5 + 1) return
-    const y = height(x, z),
-      add = batch.frame(x, y, z, yaw)
-    block(x, z, w + 0.34, 1.68, yaw)
-    const tall = w > 6,
-      panel = w * 0.34
-    add('box', 0, 0.18, 0, w + 0.34, 1.74, 1.68, slate)
-    for (const s of [-1, 1])
-      add('box', s * w * 0.39, h * 0.43, 0, 0.47, h + 0.1, 0.79, tall ? cream : '#986948')
-    add('box', 0, h, 0, w + 0.22, panel + 0.21, 0.85, slate)
-    add('box', 0, h + panel * 0.5 + 0.22, 0, w + 0.44, 0.19, 1.18, tall ? amber : '#c09168', 0, tall)
-    for (const angle of [yaw, yaw + Math.PI])
-      sign(
-        batch,
-        x + 0.46 * Math.sin(angle),
-        y + h,
-        z + 0.46 * Math.cos(angle),
-        angle,
-        w,
-        panel,
-        text,
-        bg,
-        '#fff0c1',
-      )
-    if (tall) {
-      halo(batch, x, y + h + panel * 0.5, z, 6, amber, 0.33)
-      decor.lights.push([x, z, 8])
-    }
-    decor.shadows.push([x, z, w * 0.51])
-  }
-  marker(-1096, 166, -0.48, 8, 5.8, 'SAFEWAY', '#992a3f')
-  marker(-1408, 237, 1.97, 8, 5.6, 'HASHI|MARKET', '#a12d3a')
-  marker(-914, 2113, 2.47, 9.6, 7.35, 'GREAT MALL', red)
-  marker(-1324, 2494, -1.13, 10, 7.5, 'GREAT MALL', red)
-  marker(-2976, 1490, -0.55, 8.4, 5.5, 'MILPITAS|SQUARE', teal)
-  marker(-1428, -1753, 1.7, 7.5, 3.3, 'MILPITAS|HIGH SCHOOL', '#354578')
-  marker(-3480, -95, -1.69, 7.1, 4.15, 'McCARTHY|CENTER', '#3d4e6c')
-  marker(-2707, -1914, 2.48, 5.8, 2.68, 'DIXON LANDING|PARK', '#305449')
-  marker(-103, -488, -0.91, 5.8, 2.68, 'CARDOZA|PARK', '#305449')
-  marker(2339, -1164, -0.42, 5.94, 2.56, 'ED LEVIN|COUNTY PARK', '#68472e')
 }

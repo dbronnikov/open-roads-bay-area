@@ -87,6 +87,7 @@ export function sign(
   o.position.set(x, y, z)
   o.rotation.y = yaw
   batch.attach(o)
+  return o
 }
 export function streetName(name: string) {
   return name

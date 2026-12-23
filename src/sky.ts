@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { addFoothills } from './foothills'
 
-// Painted backdrop beyond the DEM. The sun is staged just off the Ayer Street
+// Painted atmosphere and non-eastern sectors. The sun is staged just off the Ayer Street
 // sightline, rather than using an astronomical sunset azimuth.
 const sunYaw = 1.365
 const sunAltitude = 0.151
@@ -61,9 +62,10 @@ function makeRidges() {
   return tex
 }
 
-const fragmentShader = /* glsl */ `
+const atmosphere = /* glsl */ `
   varying vec3 viewRay;
   uniform vec3 toSun;
+  uniform bool afterDark;
   uniform sampler2D ridges;
   uniform sampler2D noiseMap;
 
@@ -80,8 +82,14 @@ const fragmentShader = /* glsl */ `
     return .58 * a + .28 * b + .14 * c;
   }
 
-  void main() {
-    vec3 d = normalize(viewRay);
+  // In game coordinates +X is east and -Z is north. Only the two
+  // shoulders blend the surveyed terrain with the old painted sectors.
+  float eastWeight(vec3 d) {
+    float az = degrees(atan(d.x, -d.z));
+    return smoothstep(20.,36.,az) * (1.-smoothstep(135.,150.,az));
+  }
+
+  vec3 skyColor(vec3 d, float painted) {
     float u = .5 + atan(d.x, -d.z) / 6.2831853;
     float h = d.y;
     float distanceToSun = length(d - toSun);
@@ -90,6 +98,21 @@ const fragmentShader = /* glsl */ `
     float px = max(.00015, fwidth(h));
     vec3 fog = vec3(.741, .580, .682);
     vec3 peaks = texture2D(ridges, vec2(u, .5)).rgb * .2;
+
+    if (afterDark) {
+      vec3 air = vec3(.20,.216,.325);
+      vec3 dusk = mix(vec3(.365,.283,.414),vec3(.058,.093,.213),smoothstep(0.,.28,h));
+      dusk = mix(dusk,vec3(.013,.023,.083),smoothstep(.2,.78,h));
+      vec2 tile = vec2(u*288., h*61.);
+      vec2 cell = floor(tile);
+      cell.y += 48.*floor(cell.x/48.);
+      vec2 center = .15 + .7*vec2(noiseAt(cell),noiseAt(cell+13.));
+      vec2 delta = fract(tile)-center;
+      dusk += smoothstep(.87,1.,noiseAt(cell+22.))*exp(-390.*dot(delta,delta))*smoothstep(.08,.22,h);
+      dusk = mix(dusk, vec3(.157,.158,.266), painted*smoothstep(-px,px,peaks.r-h));
+      dusk = mix(dusk, vec3(.108,.123,.209), painted*smoothstep(-px,px,peaks.g-h));
+      return mix(air,dusk,smoothstep(.0,.042,h));
+    }
 
     // Interpolate in display space for crisp color stops, then return to
     // linear RGB for Three's output transform.
@@ -129,20 +152,30 @@ const fragmentShader = /* glsl */ `
     sky = mix(sky, ink, coverage * (.44 + edge * .5) * smoothstep(.025,.125,distanceToSun));
 
     // Overlapping silhouettes fade into the same haze as the terrain.
+    vec3 clearSky = sky;
     vec3 farRidge = mix(vec3(.532,.414,.654), vec3(.786,.398,.549), warm);
     vec3 midRidge = mix(vec3(.409,.355,.615), vec3(.571,.341,.545), warm);
     vec3 nearRidge = mix(vec3(.306,.314,.557), vec3(.364,.302,.505), warm);
     sky = mix(sky, farRidge + glow * vec3(.278,.155,.038), smoothstep(-px,px,peaks.r-h));
     sky = mix(sky, midRidge + glow * vec3(.200,.072,.045), smoothstep(-px,px,peaks.g-h));
     sky = mix(sky, nearRidge + glow * vec3(.109,.029,.007), smoothstep(-px,px,peaks.b-h));
-    sky = mix(fog, sky, smoothstep(-.006,.067,h));
+    sky = mix(fog, mix(clearSky, sky, painted), smoothstep(-.006,.067,h));
+    return sky;
+  }
+`
+
+const fragmentShader = /* glsl */ `
+  ${atmosphere}
+  void main() {
+    vec3 d = normalize(viewRay);
+    vec3 sky = skyColor(d, 1. - eastWeight(d));
     float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
     gl_FragColor = sRGBTransferEOTF(vec4(clamp(sky + (grain - .5) / 255., 0., 1.), 1.));
     #include <colorspace_fragment>
   }
 `
 
-export function makeSky(scene: THREE.Scene): (camera: THREE.Camera) => void {
+export function makeSky(scene: THREE.Scene, hills: THREE.BufferGeometry, daylight: boolean, night = false): (camera: THREE.Camera) => void {
   let seed = 87163
   const noise = Uint8Array.from({ length: 48 * 240 }, () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -157,6 +190,7 @@ export function makeSky(scene: THREE.Scene): (camera: THREE.Camera) => void {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       toSun: { value: sun },
+      afterDark: { value: night },
       ridges: { value: makeRidges() },
       noiseMap: { value: texture },
     },
@@ -177,7 +211,14 @@ export function makeSky(scene: THREE.Scene): (camera: THREE.Camera) => void {
   // Draw after opaque scenery at far depth, saving fragment work below the skyline.
   sky.renderOrder = 999
   scene.add(sky)
+  const east = addFoothills(scene, hills, daylight, material.uniforms, atmosphere)
+  const direction = new THREE.Vector3()
   return (camera) => {
     camera.getWorldPosition(sky.position)
+    // Skip the draw when the entire view cone points west. Include its
+    // corners, even with a wide aspect ratio or steeply tilted camera.
+    const p = camera.projectionMatrix.elements
+    const r2 = 1 / (p[0] * p[0]) + 1 / (p[5] * p[5])
+    east.visible = camera.getWorldDirection(direction).x >= -Math.sqrt(r2 / (1 + r2))
   }
 }

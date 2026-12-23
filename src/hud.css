@@ -1,0 +1,286 @@
+/* Drive readouts only. Keep the existing map, controls and overlay visibility. */
+.drive-hud {
+  --instrument-amber: #ffbc55;
+  --instrument-ink: #151719;
+  --instrument-paper: #fffaf0;
+}
+:where(.drive-hud) #dial {
+  display: block;
+}
+.drive-hud #dash {
+  color: var(--instrument-paper);
+  filter: drop-shadow(0 3px 8px #08090963);
+}
+.drive-hud #dash #speed {
+  top: 50%;
+  line-height: 0.76;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+.drive-hud #gear {
+  display: grid;
+  place-items: center;
+  width: 1.32em;
+  height: 1.06em;
+  top: 24%;
+  color: var(--instrument-ink);
+  background: var(--instrument-amber);
+  border-radius: 0.17em;
+  font: italic 800 1em/1 'Barlow Condensed';
+}
+.drive-hud #unit {
+  top: 73%;
+  color: var(--instrument-paper);
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: 0.14em;
+}
+.drive-hud .sliding #unit {
+  color: #ff9372;
+}
+.drive-hud #hudVehicle {
+  position: absolute;
+  bottom: 1%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: max(13px, 0.055 * var(--gauge));
+  line-height: 1.3;
+  white-space: nowrap;
+  padding: 4px 11px;
+  border-radius: 6px;
+  color: var(--instrument-paper);
+  background: #141618ec;
+}
+html:not(.touch-ui) .drive-hud #dash {
+  --gauge: clamp(178px, 18 * var(--s), 304px);
+  width: var(--gauge);
+  right: max(2vw, env(safe-area-inset-right), 120px - var(--gauge) / 2);
+  bottom: max(3.8vh, env(safe-area-inset-bottom));
+}
+html:not(.touch-ui) .drive-hud #speed {
+  font-size: calc(0.36 * var(--gauge));
+}
+html:not(.touch-ui) .drive-hud #gear {
+  font-size: calc(0.119 * var(--gauge));
+}
+html:not(.touch-ui) .drive-hud #unit {
+  font-size: max(12px, 0.057 * var(--gauge));
+}
+.drive-hud aside,
+.drive-hud #cue:not([hidden]),
+.drive-hud #toast:not(:empty) {
+  color: var(--instrument-paper);
+  background: #141618e8;
+  border: 1px solid #fff4dc29;
+  border-radius: 10px;
+  box-shadow: 0 3px 12px #09090930;
+  filter: none;
+}
+.drive-hud aside {
+  padding: 9px 16px 9px 11px;
+  max-width: 30vw;
+  gap: 10px;
+}
+.drive-hud aside b {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.12;
+}
+.drive-hud #meta {
+  color: #e0ddd6;
+  font-size: clamp(12px, 0.87vw, 16px);
+  letter-spacing: 0.06em;
+  margin-top: 3px;
+  line-height: 1.25;
+}
+.drive-hud .pin {
+  flex: none;
+  width: 29px;
+  height: 29px;
+  background: none;
+  border: none;
+}
+.drive-hud .pin svg,
+.drive-hud #cue svg {
+  stroke: var(--instrument-amber);
+}
+.drive-hud .parked .pin svg {
+  display: none;
+}
+.drive-hud .parked .pin::after {
+  content: 'P';
+  display: grid;
+  place-items: center;
+  background: var(--instrument-amber);
+  color: var(--instrument-ink);
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  font: 700 19px/1 Barlow;
+}
+.drive-hud #cue strong {
+  color: var(--instrument-amber);
+  font-size: 0.88em;
+}
+.drive-hud #toast:not(:empty) {
+  padding: 8px 15px;
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0.015em;
+  font: 600 clamp(16px, 1.2vw, 20px)/1.25 Barlow, sans-serif;
+  border-left: 3px solid var(--instrument-amber);
+  overflow-wrap: anywhere;
+}
+html:not(.touch-ui) .drive-hud #toast:not(:empty) {
+  top: max(4.1vh, env(safe-area-inset-top));
+  max-width: 31vw;
+}
+@media (max-width: 970px) {
+  html:not(.touch-ui) .drive-hud #dash {
+    bottom: calc(3.85vh + 30px);
+  }
+  html:not(.touch-ui) .drive-hud #hudVehicle {
+    font: italic 700 14px/1.2 'Barlow Condensed';
+  }
+  html:not(.touch-ui) .drive-hud #toast:not(:empty) {
+    left: 3.1vw;
+    top: calc(3.9vh + 4.5 * var(--s) + 64px);
+    transform: none;
+    max-width: 38vw;
+  }
+}
+.touch-ui .drive-hud #hudVehicle {
+  display: none;
+}
+.touch-ui .drive-hud #gear {
+  font-size: clamp(15px, 4vmin, 19px);
+  top: 25%;
+}
+.touch-ui .drive-hud #speed {
+  top: 54%;
+  font-size: clamp(33px, 9.2vmin, 44px);
+}
+.touch-ui .drive-hud #unit {
+  top: 80%;
+  font-size: clamp(10px, 2.7vmin, 13px);
+}
+.touch-ui .drive-hud aside {
+  padding: 6px 9px;
+  gap: 0 5px;
+}
+.touch-ui .drive-hud .pin {
+  width: 19px;
+  height: 19px;
+}
+.touch-ui .drive-hud .parked .pin::after {
+  font-size: 14px;
+}
+.touch-ui .drive-hud #meta {
+  font-size: clamp(11px, 2.68vmin, 13px);
+}
+.touch-ui .drive-hud #toast:not(:empty) {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+/* These are the only three in-flow HUD elements. Let long directions and
+   feedback stack naturally in the column beside the map. */
+@media (orientation: portrait) {
+  .touch-ui .drive-hud :is(aside, #cue:not([hidden]), #toast:not(:empty)) {
+    position: relative;
+    inset: calc(var(--ceiling) + var(--utility) + 14px) auto auto;
+    width: fit-content;
+    max-width: calc(var(--available) - var(--map) - 10px);
+    margin: 0 var(--right) 6px auto;
+    transform: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 490px) {
+  .touch-ui .drive-hud :is(aside, #cue:not([hidden]), #toast:not(:empty)) {
+    top: calc(var(--ceiling) + var(--utility) + 5px);
+    margin-bottom: 3px;
+    padding-block: 2px;
+  }
+  .touch-ui .drive-hud:has(#cue:not([hidden])) #meta {
+    display: none;
+  }
+  .touch-ui .drive-hud #cue strong {
+    display: inline;
+    margin-right: 6px;
+  }
+  .touch-ui .drive-hud #toast:not(:empty) {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) {
+  .touch-ui .drive-hud .parked #street {
+    color: var(--instrument-amber);
+  }
+  .touch-ui .drive-hud aside {
+    left: calc(var(--left) + max(86px, var(--map)) + 8px);
+    top: calc(var(--ceiling) + var(--utility) + 8px);
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .touch-ui .drive-hud {
+    --hud-height: clamp(32px, 9vmin, 42px);
+  }
+  .touch-ui #hud.drive-hud #dash {
+    padding: 0 7px;
+    gap: 5px;
+    background: #141618eb;
+    border-color: #fff4dc36;
+    border-radius: 9px;
+  }
+  .touch-ui .drive-hud #gear {
+    padding: 0;
+    border: 0;
+    font-size: 19px;
+  }
+  .touch-ui .drive-hud #speed {
+    font-size: clamp(28px, 7.8vmin, 33px);
+  }
+  .touch-ui .drive-hud #unit {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+}
+@media (orientation: landscape) and (max-width: 800px) {
+  .touch-ui .drive-hud #toast:not(:empty) {
+    top: auto;
+    bottom: calc(var(--bottom) + var(--hud-height, var(--dial-width)) + 28px);
+    max-width: calc(100vw - 2 * (max(var(--left), var(--right)) + 2 * var(--pad) + var(--gap) + 6px));
+  }
+}
+/* The optional Pause launcher shares the route column on shallow screens. */
+@media (orientation: landscape) and (max-height: 359px) {
+  .touch-ui .drive-hud:has(#driveOpen) aside {
+    top: calc(var(--ceiling) + 38px);
+    padding: 3px 5px;
+  }
+  .touch-ui .drive-hud:has(#driveOpen) #meta {
+    font-size: 10px;
+    letter-spacing: 0;
+    margin-top: 1px;
+  }
+  .touch-ui .drive-hud:has(#driveOpen) #cue:not([hidden]) {
+    padding: 3px 5px;
+    gap: 3px;
+  }
+}
+@media (orientation: portrait) and (max-height: 449px) {
+  .touch-ui .drive-hud:has(#driveOpen) :is(aside, #cue:not([hidden])) {
+    max-width: calc(var(--available) - var(--map) - 100px);
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  .touch-ui .drive-hud:has(#driveOpen) #cue span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 600px) and (max-height: 449px) {
+  .touch-ui .drive-hud:has(#driveOpen) aside b {
+    font-size: 14px;
+  }
+  .touch-ui .drive-hud:has(#driveOpen):has(#cue:not([hidden])) #meta {
+    display: none;
+  }
+}

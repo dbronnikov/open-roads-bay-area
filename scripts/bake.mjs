@@ -412,7 +412,7 @@ const elevationMeta = JSON.parse(readFileSync(out + 'elevation.manifest.json', '
 const coords = raw.map((p) => [p.x, p.z])
 const range = (axis) => [Math.min(...coords.map((p) => p[axis])), Math.max(...coords.map((p) => p[axis]))]
 const manifest = {
-  title: 'Milpitas After Hours',
+  title: 'Open Roads: Bay Area',
   attribution:
     '© OpenStreetMap contributors. Elevation from U.S. Geological Survey, The National Map, 3DEP. ' +
     models.credit,
@@ -510,7 +510,7 @@ const manifest = {
     'Horizontal distances use a constant local scale. Bridge deck profiles, road widths, curb paint, intersection markings, traffic control hardware and timing are approximate. Tree locations use sampled lidar crowns with additional procedural plantings. Trunks, widths and species are approximate.',
     'At the map edge a fictional 17 m radius paved turnaround widens the last point of real Calaveras Road. Further travel beyond the buffered city limits is omitted.',
     'Buildings follow mapped outlines. Roof geometry and colors use survey data where possible. Frontage, windows, finishes and public landmark models are interpretations. Models too close to estimated road edges are compressed toward their rear walls or occasionally omitted. The atlas retains all original footprints.',
-    'The east-facing sun and distant layered silhouettes are art direction. Physical terrain uses 3DEP.',
+    'USGS 3DEP supplies the physical terrain and east backdrop (foothills.manifest.json). The sun, non-eastern ridges and lighting are artistic choices.',
     'Bundled game assets only. No external imagery, addresses or remote map requests.',
   ],
 }

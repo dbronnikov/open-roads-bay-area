@@ -74,9 +74,16 @@
   --right: calc(var(--side) + env(safe-area-inset-right, 0px));
   --ceiling: calc(var(--top) + clamp(10px, 2.1vmin, 18px));
   --floor: calc(var(--bottom) + clamp(36px, 6.4vh, 68px));
-  --pad: clamp(56px, 17.5vmin, 88px);
-  --gap: clamp(7px, 2.3vmin, 14px);
+  --preferred-pad: clamp(56px, 17.5vmin, 88px);
+  --gap: clamp(8px, 2.3vmin, 14px);
+  /* Four pads, two gaps, and a strip between the two thumbs. */
+  --available: calc(100vw - var(--left) - var(--right));
+  --pad: min(var(--preferred-pad), (var(--available) - 2 * var(--gap) - 14px) / 4);
+  --key-height: calc(var(--pad) * 1.12);
+  --gas-height: calc(var(--pad) * 1.43);
+  --hand-height: clamp(44px, 11vmin, 52px);
   --map: clamp(84px, 25vmin, 136px);
+  --dial-width: clamp(99px, 28vmin, 130px);
   --utility: clamp(44px, 10.8vmin, 54px);
   --button-face: linear-gradient(165deg, #33324ad9, #13162dda);
   --rim: 1px solid #ffffff71;
@@ -84,6 +91,12 @@
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+.touch-ui[data-touch-size='large'] {
+  --preferred-pad: clamp(68px, 21vmin, 106px);
+  --key-height: calc(var(--pad) * 1.22);
+  --gas-height: calc(var(--pad) * 1.52);
+  --hand-height: clamp(58px, 16vmin, 80px);
 }
 .touch-ui body {
   overscroll-behavior: none;
@@ -221,7 +234,6 @@
   letter-spacing: 0.05em;
 }
 .touch-ui #hud :is(#touchTools, #steering, #pedals) button.down {
-  transform: translateY(3px) scale(0.96);
   border-color: #fff;
   background: #effffc;
   color: #1b1e34;
@@ -232,7 +244,7 @@
 .touch-ui #touchTools {
   right: var(--right);
   top: var(--ceiling);
-  gap: clamp(4px, 1.45vmin, 10px);
+  gap: clamp(6px, 1.55vmin, 10px);
 }
 .touch-ui #touchTools button {
   width: var(--utility);
@@ -243,6 +255,23 @@
   border: 1px solid #ffffff47;
   background: #17172ea8;
   box-shadow: 0 2px 8px #100f2b38;
+}
+.touch-ui #hud #touchTools #sizePad {
+  flex-direction: column;
+  gap: 1px;
+  font: 700 11px/1 Barlow;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.touch-ui #touchTools #sizePad svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.3;
+}
+.touch-ui #hud #touchTools button.down {
+  transform: translateY(2px) scale(0.98);
+  background: #effffc;
+  color: #1b1e34;
 }
 .touch-ui #hud #touchTools button[aria-pressed='true'] {
   color: var(--mint);
@@ -268,7 +297,7 @@
 }
 .touch-ui #steering button {
   width: var(--pad);
-  height: calc(var(--pad) * 1.12);
+  height: var(--key-height);
   border-radius: calc(var(--pad) * 0.34);
 }
 .touch-ui #steering svg {
@@ -281,13 +310,13 @@
 }
 .touch-ui #pedals button {
   width: var(--pad);
-  height: calc(var(--pad) * 1.12);
+  height: var(--key-height);
   border-radius: calc(var(--pad) * 0.32);
   flex-direction: column;
   gap: 6px;
 }
 .touch-ui #hud #pedals #goPad {
-  height: calc(var(--pad) * 1.43);
+  height: var(--gas-height);
   background: linear-gradient(150deg, #8fffea, #38e6c9);
   color: #102e3d;
   border-color: #cafff4;
@@ -315,26 +344,35 @@
 .touch-ui #brakePad svg {
   width: 56%;
 }
-.touch-ui #pedals #driftPad {
+.touch-ui #hud #pedals #driftPad {
   position: absolute;
   right: 0;
-  bottom: calc(var(--pad) * 1.43 + 12px);
-  width: calc(var(--pad) * 1.56);
-  height: clamp(44px, 11vmin, 52px);
-  border-radius: 24px;
+  bottom: calc(var(--gas-height) + 12px);
+  /* Leave the speedometer clear on narrow phones. */
+  width: min(calc(var(--pad) * 1.88), calc(50vw - var(--right) - var(--dial-width) / 2 - 8px));
+  height: var(--hand-height);
+  border-radius: min(24px, var(--hand-height) * 0.5);
   flex-direction: row;
-  gap: 7px;
+  gap: 4px;
+  font-size: clamp(14px, 4.1vmin, 20px);
+  letter-spacing: 0.025em;
+}
+.touch-ui #hud #pedals #driftPad.down {
+  background: var(--mint);
+  color: #102e3d;
+  border-color: #fff;
+  box-shadow: 0 0 20px #60ffe390, inset 0 3px 8px #10385255;
 }
 .touch-ui #driftPad svg {
-  width: 26%;
+  width: 20%;
   stroke-width: 1.9;
 }
 .touch-ui #dash {
-  bottom: calc(var(--floor) + var(--pad) * 0.94);
+  bottom: calc(var(--floor) + var(--key-height) + 6px);
   left: 50%;
   transform: translateX(-50%);
   right: auto;
-  width: clamp(99px, 28vmin, 130px);
+  width: var(--dial-width);
   filter: drop-shadow(0 3px 6px #10122e99);
 }
 .touch-ui #speed {
@@ -440,7 +478,34 @@
   .touch-ui {
     --floor: calc(var(--bottom) + clamp(21px, 6.5vh, 40px));
     --map: clamp(78px, 22vmin, 120px);
-    --pad: clamp(58px, 17.6vmin, 88px);
+    --preferred-pad: clamp(58px, 17.6vmin, 88px);
+    --pad: min(var(--preferred-pad), (100vw - 2 * max(var(--left), var(--right)) - 2 * var(--gap) - 148px) / 4);
+    /* Reserve the toolbar plus 8px clearance and a 12px inter-pedal gap,
+       including when the browser reduces the visible landscape height. */
+    --pedal-room: calc(var(--visible-height, 100vh) - var(--floor) - var(--ceiling) - var(--utility) - 20px);
+  }
+  .touch-ui[data-touch-size='large'] {
+    --preferred-pad: clamp(68px, 22vmin, 106px);
+  }
+  .touch-ui[data-touch-size] {
+    --gas-height: min(var(--pad) * 1.43, var(--pedal-room) * 0.59);
+    --hand-height: min(var(--pad), 94px, var(--pedal-room) * 0.41);
+  }
+  .touch-ui #hud #pedals #driftPad {
+    width: 100%;
+    border-radius: clamp(15px, var(--pad) * 0.29, 26px);
+    font-size: clamp(16px, 4.5vmin, 22px);
+    gap: 6px;
+  }
+  .touch-ui #driftPad svg {
+    width: clamp(23px, 6.8vmin, 32px);
+  }
+  .touch-ui #hud #touchTools #sizePad {
+    flex-direction: row;
+    gap: 6px;
+    width: calc(var(--utility) + 35px);
+    border-radius: 30px;
+    font-size: 15px;
   }
   .touch-ui #nav {
     top: var(--ceiling);
@@ -475,6 +540,9 @@
   .touch-ui #toast:not(:empty) {
     top: var(--ceiling);
     font-size: 14px;
+    max-width: max(110px, 100vw - 2 * (var(--right) + 4 * var(--utility) + 74px));
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .touch-ui #cue:not([hidden]) {
     top: calc(var(--ceiling) + var(--utility) + 10px);
@@ -482,6 +550,11 @@
   }
   .touch-ui .viewing header {
     left: var(--left);
+  }
+}
+@supports (height: 100dvh) {
+  .touch-ui {
+    --visible-height: 100dvh;
   }
 }
 @media (max-width: 360px) {
@@ -503,7 +576,7 @@
   }
 }
 
-@media (orientation: portrait) and (min-width: 525px) {
+@media (orientation: portrait) and (min-width: 680px) {
   .touch-ui #dash {
     bottom: var(--floor);
   }
@@ -554,5 +627,107 @@
 @media (orientation: landscape) and (min-height: 601px) {
   .touch-ui #dash {
     bottom: calc(var(--bottom) + 20px);
+  }
+}
+
+/* A modal keeps the controls in view while the driver changes their size. */
+#touchSize {
+  color: #fff;
+  width: min(316px, var(--available));
+  max-height: calc(100% - var(--ceiling) - var(--bottom) - 12px);
+  padding: 20px;
+  border: 1px solid #ffffff47;
+  border-radius: 22px;
+  text-align: center;
+  background: linear-gradient(145deg, #302a48, #171731 75%);
+  box-shadow: 0 14px 52px #090c2570;
+}
+#touchSize::backdrop {
+  background: #100d2859;
+}
+#sizeTitle {
+  font: italic 800 28px/1 'Barlow Condensed';
+  text-transform: uppercase;
+  margin: 0;
+}
+#sizeHelp {
+  margin: 6px 0 18px;
+  font: 600 15px/1.25 Barlow;
+  color: #dcd9f1;
+}
+#touchSize > div {
+  display: flex;
+  gap: 8px;
+}
+#touchSize button {
+  flex: 1;
+  height: 48px;
+  border-radius: 14px;
+  font: 700 16px/1 Barlow;
+  color: #fff;
+  background: #ffffff0b;
+  border: 1px solid #ffffff52;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#touchSize button[aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: #60ffe31c;
+}
+#touchSize button[aria-pressed='true']::before {
+  display: inline-block;
+  content: '';
+  width: 11px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-3px) rotate(-45deg);
+  margin-right: 8px;
+}
+#touchSize #sizeDone {
+  margin-top: 14px;
+  width: 100%;
+  border: none;
+  background: var(--mint);
+  color: #101933;
+}
+#touchSize button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+#touchSize button:active {
+  transform: scale(0.97);
+}
+@media (orientation: portrait) and (max-width: 350px) {
+  .touch-ui header div {
+    font-size: 17px;
+  }
+  .touch-ui #hud #pedals #driftPad {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 315px) {
+  .touch-ui #hud #openGarage {
+    top: calc(var(--ceiling) + var(--map) + 10px);
+  }
+  .touch-ui {
+    --map: 68px;
+  }
+  .touch-ui[data-touch-size='large'] {
+    --key-height: min(var(--pad) * 1.22, var(--pedal-room) * 0.54);
+  }
+  #touchSize {
+    padding: 14px;
+  }
+}
+/* Keep the turn prompt to the left of the taller Handbrake on low screens. */
+@media (orientation: landscape) and (max-height: 390px) {
+  .touch-ui #cue:not([hidden]) {
+    right: calc(var(--right) + 2 * var(--pad) + var(--gap) + 8px);
+    max-width: 26vw;
+  }
+  .touch-ui #hud:has(#cue:not([hidden])) aside {
+    max-width: calc(var(--available) - var(--map) - 26vw - 2 * var(--pad) - var(--gap) - 26px);
   }
 }

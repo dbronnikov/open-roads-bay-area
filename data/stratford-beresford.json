@@ -1,0 +1,43 @@
+{
+  "name": "Stratford School Beresford Square",
+  "address": "125 North Milpitas Boulevard, Milpitas, CA",
+  "asOf": "2026-12-12",
+  "model": "src/stratfordBeresford.ts",
+  "scope": "Illustrated public exterior. Original geometry. The map and street preview identify the school. No photographs, traced image assets, students, interiors or access features. Road views from Beresford Court and North Milpitas Boulevard.",
+  "geography": {
+    "building": "https://www.openstreetmap.org/way/39041853",
+    "credit": "Mapped footprints and roads © OpenStreetMap contributors. The footprint-linked database remains available under ODbL 1.0.",
+    "terms": "https://www.openstreetmap.org/copyright",
+    "local": ["public/data/buildings.manifest.json", "public/data/roads.manifest.json", "public/data/lidar.manifest.json", "public/data/roof-shapes.manifest.json", "public/data/roof-colors.manifest.json"],
+    "method": "Retain the existing geographic setback and the mapped rotation. The southern edge spans approximately 91.4 m. Use the v13 2020 shell estimate of 5.98 m before adding parapets, a raised roof section and the entrance gable. Inset the rear projection about 0.85 m to clear an existing shared aisle. Keep the parking lot and street data unchanged.",
+    "lidar": "USGS 3DEP California Santa Clara County 2020, Sanborn Map Company and NOAA OCM, public domain",
+    "metadata": "https://www.fisheries.noaa.gov/inport/item/64802",
+    "aerial": "USDA NAIP 2022 via California Department of Fish and Wildlife, public domain. Broad retail footprint, existing lot, L-shaped garden canopy and setback before conversion.",
+    "service": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer"
+  },
+  "references": [
+    {
+      "url": "https://www.stratfordschools.com/schools/northern-california/south-bay/milpitas-beresford-square/",
+      "evidence": "School identification, address and single-story campus."
+    },
+    {
+      "url": "https://www.milpitas.gov/DocumentCenter/View/1333/Final-Initial-Study---Mitigated-Negative-Declaration-PDF#page=88",
+      "elevation": "https://www.milpitas.gov/DocumentCenter/View/1333/Final-Initial-Study---Mitigated-Negative-Declaration-PDF#page=53",
+      "evidence": "City conversion study and exterior elevations, especially figure 2.0-5. Former Orchard Supply Hardware of about 44,087 square feet. The proposed east play space of roughly 10,060 square feet incorporates the former garden department. Evidence for the long braced canopy, gable, piers, standing seams and landscape strip. Treat drawings as design intent."
+    },
+    {
+      "url": "https://www.homes.com/milpitas-ca/stratford-school-milpitas-beresford-square-school/s-6n6ev0pxhk1f3/",
+      "evidence": "Indexed street-facing exterior photo description supports the white open truss with red edging, red STRATFORD SCHOOL lettering, 125, green-tinted windows and clipped shrubs. Used these color cues over the proposal. No exact photo measurements."
+    },
+    {
+      "url": "https://www.milpitas.gov/ArchiveCenter/ViewFile/Item/1104#page=2",
+      "evidence": "Milpitas permit B-SG22-0068 distinguishes front non-illuminated lettering from a halo-lit side sign. No proof of precise installed locations. Physical letters, numbers and the side sign are omitted pending placement evidence."
+    },
+    {
+      "url": "https://geo.sanjoseca.gov/server/rest/services/Imagery/DPW_ImageryCached2025/MapServer",
+      "corroboration": "https://maps.santaclaracounty.gov/image/rest/services/Imagery/OrthoImagery2026/ImageServer",
+      "evidence": "County of Santa Clara and Eagle View-Pictometry International Corp. via San José and the County, 2025 and winter 2025–26. Visual cross-check of the light L-shaped canopy, blue peaked shade over green and tan surfacing, opposite yard with three blue shades and pale roof finish. Local capture dates uncertain."
+    }
+  ],
+  "limits": "The studies, indexed exterior imagery and recent county imagery are factual references only. No permission to redistribute those images is assumed. Color placement, pitch, dimensions above the shell, roof equipment, playground shapes, decorative circles, fence rhythm and planting are artistic estimates. The shared parking lane limits the modeled garden edge. The play areas have solid collision volumes and no routing destinations."
+}

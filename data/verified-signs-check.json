@@ -1,0 +1,342 @@
+{
+  "signRecords": 918,
+  "bySource": {
+    "city": 908,
+    "kartaview": 7,
+    "osm": 3
+  },
+  "byCode": {
+    "R2-1": 239,
+    "R26": 169,
+    "redL": 2,
+    "W4-1R": 1,
+    "R1-1": 217,
+    "W1-2R": 1,
+    "R3-7R": 16,
+    "R26S": 15,
+    "W11-2": 1,
+    "meterOn": 1,
+    "W3-3": 7,
+    "R5-1": 2,
+    "R5-1a": 2,
+    "R1-2": 53,
+    "R3-4": 12,
+    "W3-1": 32,
+    "W14-2": 15,
+    "R10-7": 8,
+    "R4-7": 12,
+    "redR": 1,
+    "green": 1,
+    "R3-1": 4,
+    "D3-1": 78,
+    "R81": 29
+  },
+  "speedBySource": {
+    "city": 236,
+    "osm": 3
+  },
+  "speedByValue": {
+    "SPEED LIMIT 25": 116,
+    "SPEED LIMIT 30": 33,
+    "SPEED LIMIT 35": 71,
+    "SPEED LIMIT 45": 7,
+    "SPEED LIMIT 40": 12
+  },
+  "school": 9,
+  "moved": 0,
+  "shared": 9,
+  "ordinaryPoles": 106,
+  "ordinarySites": 41,
+  "meterSites": 21,
+  "meterSupports": 31,
+  "meterHeads": 40,
+  "meterBars": 20,
+  "retainedStopRules": 1347,
+  "estimatedStopRules": 908,
+  "unmatchedControlDraws": 0,
+  "duplicatePanels": 0,
+  "duplicateHardware": 0,
+  "release": [
+    {
+      "site": -799,
+      "entry": "E Calaveras",
+      "route": "680 NB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -739,
+      "entry": "E Calaveras",
+      "route": "680 SB",
+      "lanes": 2,
+      "heads": 4,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -641,
+      "entry": "Landess / Montague",
+      "route": "680 NB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -594,
+      "entry": "Montague / Landess",
+      "route": "680 SB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -876,
+      "entry": "Jacklin",
+      "route": "680 NB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": false,
+      "secondsGreenPerSix": [
+        0,
+        0
+      ]
+    },
+    {
+      "site": -829,
+      "entry": "Jacklin",
+      "route": "680 SB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -29,
+      "entry": "Scott Creek",
+      "route": "680 SB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8711,
+      "entry": "N McCarthy",
+      "route": "237 WB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -906,
+      "entry": "W Calaveras",
+      "route": "237 WB",
+      "lanes": 3,
+      "heads": 2,
+      "unpictured": [
+        2
+      ],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25,
+        0
+      ]
+    },
+    {
+      "site": -8800,
+      "entry": "Montague Expy",
+      "route": "880 NB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8801,
+      "entry": "E Tasman Dr / Great Mall Pkwy",
+      "route": "880 NB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8802,
+      "entry": "EB W Calaveras Blvd loop",
+      "route": "880 NB",
+      "lanes": 1,
+      "heads": 1,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25
+      ]
+    },
+    {
+      "site": -8803,
+      "entry": "WB W Calaveras Blvd / S Abbott Ave",
+      "route": "880 NB",
+      "lanes": 2,
+      "heads": 1,
+      "unpictured": [
+        0
+      ],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8804,
+      "entry": "EB SR-237 connector",
+      "route": "880 NB",
+      "lanes": 3,
+      "heads": 3,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8805,
+      "entry": "E Tasman Dr / Great Mall Pkwy",
+      "route": "880 SB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8806,
+      "entry": "SR-237 / W Calaveras Blvd connector",
+      "route": "880 SB",
+      "lanes": 2,
+      "heads": 2,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8807,
+      "entry": "EB Dixon Landing Rd",
+      "route": "880 SB",
+      "lanes": 2,
+      "heads": 1,
+      "unpictured": [
+        1
+      ],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8808,
+      "entry": "California Cir / Dixon Landing Rd (inner)",
+      "route": "880 NB",
+      "lanes": 1,
+      "heads": 1,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25
+      ]
+    },
+    {
+      "site": -8809,
+      "entry": "WB Dixon Landing Rd (outer)",
+      "route": "880 NB",
+      "lanes": 2,
+      "heads": 1,
+      "unpictured": [
+        1
+      ],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8810,
+      "entry": "WB Dixon Landing Rd loop",
+      "route": "880 SB",
+      "lanes": 3,
+      "heads": 3,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25,
+        1.25,
+        1.25
+      ]
+    },
+    {
+      "site": -8811,
+      "entry": "SB Montague Expy loop",
+      "route": "880 SB",
+      "lanes": 1,
+      "heads": 1,
+      "unpictured": [],
+      "enabled": true,
+      "secondsGreenPerSix": [
+        1.25
+      ]
+    }
+  ]
+}

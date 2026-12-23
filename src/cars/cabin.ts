@@ -1,3 +1,6 @@
+import { rivianCabin } from './rivian'
+import { e90Cabin } from './e90'
+import { coupeGlass } from './z3m'
 import * as T from 'three'
 import type { Bodywork } from './body'
 import { type Design, mix, smooth } from './shape'
@@ -6,6 +9,13 @@ import { vec, mesh, patch, rail, block, steps } from './surface'
 import { interior } from './interior'
 
 export function cabin(body: T.Group, d: Design, m: Palette, surface: Bodywork) {
+  if (d.spec.id === 'etron') return
+  if (d.spec.id === 'prius' || d.spec.id === 'tundra') return
+  if (d.id === 'sti04' || d.id === 'gt310' || d.id === 'nsx91') return
+  if (d.id === 'z06' || d.id === 'evo9' || d.id === 'crown') return // Integrated glazing.
+  if (d.spec.id === 'r1s') return rivianCabin(body, d, m, surface)
+  if (d.spec.id === 'e90') return e90Cabin(body, d, m, surface)
+  if (d.spec.id === 'z3m') return coupeGlass(body, d, m, surface)
   const { top } = surface
   const { id, H, W, L, cowl, header, rear, roofEnd, roofWidth, open, tall, boxy, truck, deck, pillar } = d
   const { paint, black, gap, glass, chrome, tail, trim } = m

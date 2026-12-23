@@ -1,0 +1,191 @@
+{
+  "title": "Upper Berryessa Creek • Ames Avenue to Yosemite Drive, Milpitas",
+  "checked": "2026-12-12",
+  "scope": "Short visual reach, including transitions beyond both crossings. No road, rail, highway, parking, routing, grid or water-level data changed.",
+  "geometry": {
+    "license": "© OpenStreetMap contributors, Open Database License 1.0. Covers the adapted OSM database in this file and in the compiled creek plan.",
+    "copyright": "https://www.openstreetmap.org/copyright",
+    "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "originLonLat": [
+      -121.884355,
+      37.4355405
+    ],
+    "metresPerDegreeEast": 88501.40025591839,
+    "metresPerDegreeSouth": 110985.82300890304,
+    "coordinates": "[east, south] in local metres from streets.json origin. x = (lon - lon0) * mx, z = (lat0 - lat) * mz.",
+    "way": 1590809438,
+    "name": "Berryessa Creek",
+    "waterway": "stream",
+    "url": "https://www.openstreetmap.org/way/1590809438",
+    "snapshot": "2026-12-11",
+    "source": "https://download.geofabrik.de/north-america/us/california/norcal/norcal-261211.osm.pbf",
+    "cropSHA256": "769fc4abd8ac253bb47f28d023d9bda7f1a2fbd0e1c6ec4da327662a14d1897d",
+    "method": "Vertices 8–20, zero based, clipped by southing for rendering. Road intersections computed in game coordinates. Existing OSM road profiles determine heading, width and height.",
+    "points": [
+      [
+        -356.041,
+        1841.677
+      ],
+      [
+        -386.397,
+        1714.409
+      ],
+      [
+        -390.035,
+        1697.528
+      ],
+      [
+        -398.124,
+        1654.688
+      ],
+      [
+        -406.292,
+        1615.965
+      ],
+      [
+        -415.249,
+        1577.419
+      ],
+      [
+        -424.647,
+        1540.35
+      ],
+      [
+        -438.87,
+        1468.032
+      ],
+      [
+        -448.693,
+        1423.493
+      ],
+      [
+        -459.305,
+        1379.132
+      ],
+      [
+        -472.783,
+        1327.213
+      ],
+      [
+        -476.545,
+        1302.851
+      ],
+      [
+        -541.505,
+        1032.446
+      ]
+    ],
+    "southZ": 1790,
+    "northZ": 1190,
+    "renderedLengthM": 615.24,
+    "betweenBridgesM": 400.92,
+    "approachPins": [
+      {
+        "name": "Berryessa Creek at Ames",
+        "way": 8943451,
+        "x": -360.8,
+        "z": 1699.8,
+        "aliases": "Ames Avenue bridge"
+      },
+      {
+        "name": "Berryessa Creek at Yosemite",
+        "way": 711093909,
+        "x": -501.2,
+        "z": 1322.4,
+        "aliases": "Yosemite Drive bridge"
+      }
+    ],
+    "bridges": [
+      {
+        "name": "Ames Avenue",
+        "cityId": 131660,
+        "cityStreet": "AMES AVE",
+        "publicStreet": true,
+        "offsetToCityRoadM": 1.1,
+        "roadWay": 51383728,
+        "osmUrl": "https://www.openstreetmap.org/way/51383728",
+        "x": -388.05,
+        "z": 1706.74,
+        "rotationY": 0.2474,
+        "lengthM": 20.3,
+        "gameDeckWidthM": 16.6,
+        "inventoryId": "37C0233",
+        "inventoryWidthM": 16.8,
+        "inventoryLanes": 2,
+        "gameLanes": 2
+      },
+      {
+        "name": "Yosemite Drive",
+        "cityId": 134124,
+        "cityStreet": "YOSEMITE DR",
+        "publicStreet": true,
+        "offsetToCityRoadM": 0.2,
+        "roadWay": 711093908,
+        "osmUrl": "https://www.openstreetmap.org/way/711093908",
+        "x": -474.6,
+        "z": 1315.41,
+        "rotationY": 0.2456,
+        "lengthM": 20.4,
+        "gameDeckWidthM": 17.4,
+        "inventoryId": "37C0232",
+        "inventoryWidthM": 22.9,
+        "inventoryLanes": 4,
+        "gameLanes": 2
+      }
+    ]
+  },
+  "basis": [
+    [
+      "City of Milpitas GIS, Street Centerlines Milpitas © City of Milpitas 2020. Verified route names and public status only. No City geometry copied.",
+      "https://services8.arcgis.com/OPmRdssd8jj0bT5H/ArcGIS/rest/services/Street%20Centerlines%20Milpitas/FeatureServer/0"
+    ],
+    [
+      "City of Milpitas 2021 Storm Drainage Master Plan, figs. 2-9 & 2-10 and sheet BERRY_10. Creek name and reach context.",
+      "https://www.milpitas.gov/DocumentCenter/View/1152/Storm-Drain-Master-Plan---2021-PDF#page=38"
+    ],
+    [
+      "Valley Water, Upper Berryessa Creek project. Work completed in 2018.",
+      "https://www.valleywater.org/project-updates/creek-river-projects/upper-berryessa-creek-flood-protection"
+    ],
+    [
+      "Valley Water, 2022 Floodplain Management Plan §II.d p. 17. Completed earthen trapezoid with variable bed width and 2H:1V sides.",
+      "https://assets.valleywater.org/files/Berryessa%20Creek%20FPMP_September_2022_Final.pdf#page=18"
+    ],
+    [
+      "Valley Water Final EIR, table 2.1 and §3.5.2. Bridge names and seasonal context.",
+      "https://assets.valleywater.org/files/Final%20EIR%20Berryessa.pdf#page=114"
+    ],
+    [
+      "Valley Water FY 2026–30 CIP p. III-19. Reference for exposed soil, downstream gravel path and shallow water. No imagery shipped.",
+      "https://assets.valleywater.org/files/FY%202026-30%20CIP%20Book%20Report%2020250624%20LS%20SD_web.pdf#page=142"
+    ],
+    [
+      "USACE design report, §§4.19–4.30. Typical 3.66 m bed, 2.90 m depth, 2H:1V and two 5.49 m aggregate paths. Deeper sections beneath both crossings.",
+      "https://www.waterboards.ca.gov/rwqcb2/water_issues/hot_topics/Berressa/waterboardactions/section401cert/2016_0811_Berryessa_100_DDR.pdf#page=37"
+    ],
+    [
+      "Conformed plans C-202 and C-307/308. Center pier, grouted stone, upstream pipe at Yosemite, double maintenance gates.",
+      "https://www.waterboards.ca.gov/rwqcb2/water_issues/hot_topics/Berressa/techdocs/2016_0811_Berryessa_Conformed_Plans%2011x17.pdf#page=24"
+    ],
+    [
+      "FHWA 2025 NBI, California. Two-span concrete slabs, lengths and widths. City GIS and Army Corps use Yosemite Drive where NBI records YOSEMITE AVE.",
+      "https://www.fhwa.dot.gov/bridge/nbi/2025/delimited/CA25.txt"
+    ],
+    [
+      "USGS 3DEP, public domain. Existing game terrain, including grading.",
+      "./elevation.manifest.json"
+    ]
+  ],
+  "assumptions": [
+    "Water is an illustrative shallow wet-season thread. Pre-project accounts describe ephemeral flow. The bed may be dry. No measured flow, season change or hydraulics.",
+    "Bed elevations, transitions and shoulder fit are estimated against the graded game surface. Bank sections reflect design dimensions. Colors, reflections, vegetation, channel textures, curb, fence details, rail style and creek-name signs are artistic approximations.",
+    "Span lengths follow the inventory. Widths follow game pavement and sidewalks. Yosemite retains the two lanes in the game at its bridge even though FHWA lists four. Neither street was regraded.",
+    "Centerline separation differs from design-station separation. Overlooks and under-bridge review cameras are synthetic. No off-road access or new routes are implied."
+  ],
+  "unchangedInputsSHA256": {
+    "streets.json": "089dc269ffd8a06976ade642489b3e420744315ee31d055f230d631e5d081e7a",
+    "surface.bin": "89c4d5b7fbf868bbfb20a2cce2196e40df4568c9582332fafaebc20a4a7e70b1",
+    "rail.json": "91508646811f95889e59fe2e0cb2414f062fc2132d579d80ba68e708b58b7e29",
+    "parking.json": "1bd57da6e1f9a906e565f519f43f5ecb938689023ee29e0feecefde4f6cd57e4"
+  }
+}

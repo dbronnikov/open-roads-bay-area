@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { STRIDE } from './map'
 import { treeGeo } from './trees'
 function roof(hip: boolean) {
   const a = hip ? 0.27 : 0.5
@@ -37,7 +38,7 @@ export type Add = (
 ) => void
 type Instance = { model: T.Matrix4; col: T.Color }
 const span = 192
-const id = (x: number, z: number) => Math.floor(x / span) + 1000 * Math.floor(z / span)
+const id = (x: number, z: number) => Math.floor(x / span) + STRIDE * Math.floor(z / span)
 const brick = new T.MeshLambertMaterial({ side: T.DoubleSide }),
   litMat = new T.MeshBasicMaterial(),
   leaves = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })

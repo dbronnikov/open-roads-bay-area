@@ -36,6 +36,7 @@ ROOF_STEP = .4
 GROUND_STEP = 1.
 BUFFER = .8
 RADIUS = 4.
+LACEY = 1137095335
 
 
 def write_json(path, data, pretty=False):
@@ -77,12 +78,12 @@ def sources(index):
             targets[fname] = [buildings[i]['osmId'] for i in ids]
     if set(footprints) != {bid for bids in targets.values() for bid in bids}:
         raise ValueError('NOAA tile index does not cover all imported footprints')
-    # Deliver tiles near the overall footprint first, then high-density tiles.
-    center = extent.centroid
+    # Deliver the reference neighbourhood first, then high-density tiles.
+    center = footprints.get(LACEY, extent).centroid
     def priority(f):
         ids = targets[f]
         d = min(footprints[i].distance(center) for i in ids)
-        return (d > 1200, -len(ids))
+        return (LACEY not in ids, d > 1200, -len(ids))
     return footprints, {f: targets[f] for f in sorted(targets, key=priority)}
 
 

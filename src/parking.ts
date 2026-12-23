@@ -1,4 +1,5 @@
-import type { Lot, Point, Road, Streets } from './map.ts'
+import { connectSierraParking, sierraSurface } from './sierraParking.ts'
+import { STRIDE, type Lot, type Point, type Road, type Streets } from './map.ts'
 import { places } from './places.ts'
 import { roofDistance } from './mallGarage.ts'
 import { stations, fleetStations } from './stations.ts'
@@ -56,19 +57,19 @@ class AreaIndex<T> {
   add(item: T, left: number, top: number, right: number, bottom: number) {
     for (let j = Math.floor(top / 64); j <= Math.floor(bottom / 64); j++)
       for (let i = Math.floor(left / 64); i <= Math.floor(right / 64); i++) {
-        const key = i + j * 1000
+        const key = i + j * STRIDE
         if (!this.bins.has(key)) this.bins.set(key, [])
         this.bins.get(key)!.push(item)
       }
   }
   at(x: number, z: number) {
-    return this.bins.get(Math.floor(x / 64) + 1000 * Math.floor(z / 64))
+    return this.bins.get(Math.floor(x / 64) + STRIDE * Math.floor(z / 64))
   }
   near(x: number, z: number, r: number) {
     const result = new Set<T>()
     for (let j = Math.floor((z - r) / 64); j <= Math.floor((z + r) / 64); j++)
       for (let i = Math.floor((x - r) / 64); i <= Math.floor((x + r) / 64); i++)
-        for (const v of this.bins.get(i + j * 1000) ?? []) result.add(v)
+        for (const v of this.bins.get(i + j * STRIDE) ?? []) result.add(v)
     return result
   }
 }
@@ -184,6 +185,11 @@ export class Parking {
         lanes: dir ? 1 : 2,
         width: flags & 1 ? 6.4 : 7.1,
       })
+    }
+    if (base.corridor?.id === 'sierra-loop') {
+      connectSierraParking(points, ids, this.roads, height)
+      const xs = sierraSurface[0].map(p => p[0]), zs = sierraSurface[0].map(p => p[1])
+      this.surfaces.add(sierraSurface, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs))
     }
     return { ...base, points, profiles: [...base.profiles, ...this.roads] }
   }

@@ -1,10 +1,15 @@
+import { tundraWheel } from './tundraWheel'
+import { axleFit } from './axles'
 import * as T from 'three'
 import type { Vehicle } from '../vehicles'
+import { bodySpec, type BodySpec } from './shape'
+import { sti04Wheels } from './sti04Wheels'
+import { gt310Wheels } from './gt310Wheels'
 
 // The three values at each cross-section of a spoke are radius, half width
 // and tangential offset, in units of the wheel lip radius.
 type Section = [number, number, number]
-interface Wheel {
+export interface Wheel {
   inches: number
   mm: number
   rear?: number
@@ -14,35 +19,56 @@ interface Wheel {
   shoulder: number
   caliper: number
   shape: Section[]
+  // Bolt circle, front and rear disc diameters in mm.
+  hardware?: [pcd: number, front: number, rear: number]
+  center?: (wheel: Parts, hub: number, surface: typeof Surface) => void
+  drilled?: boolean
+  camber?: [front: number, rear: number] // inward lean in degrees
+  dish?: [number, number]
 }
 const alloy = 0xced1da,
   machined = 0xe2e2e6,
   graphite = 0x505566,
   iron = 0x262736
 // prettier-ignore
-const designs: Record<Vehicle['id'], Wheel> = {
-  frs: { inches: 17, mm: 215, count: 5, pair: true, face: machined, shoulder: iron, caliper: 0xd84421,
-    shape: [[.20,.071,.065],[.35,.052,.08],[.61,.045,.147],[.82,.046,.22],[.961,.065,.245]] },
-  s2000: { inches: 17, mm: 215, rear: 245, count: 5, pair: true, face: alloy, shoulder: 0x868a98, caliper: 0xc52c20,
-    shape: [[.22,.081,.066],[.36,.066,.098],[.63,.052,.124],[.847,.058,.155],[.977,.076,.164]] },
+const designs: Record<BodySpec['id'], Wheel> = {
+  sti04: sti04Wheels,
+  gt310: gt310Wheels,
+  frs: { inches: 17, mm: 215, count: 5, pair: true, face: machined, shoulder: 0x2e3038, caliper: 0x949092,
+    hardware: [100,294,290],
+    shape: [[.198,.041,.043],[.274,.057,.06],[.37,.058,.098],[.553,.051,.156],
+      [.744,.046,.223],[.868,.047,.259],[.937,.072,.276]] },
+  s2000: { inches: 17, mm: 215, rear: 245, count: 5, pair: true, face: 0xe1e2e5, shoulder: 0x9496a0, caliper: 0x9f9b95,
+    hardware: [114.3,300,282],
+    shape: [[.232,.05,.05],[.302,.071,.071],[.369,.075,.078],[.461,.064,.104],
+      [.675,.053,.175],[.834,.055,.224],[.903,.063,.244],[.943,.082,.258]] },
   '135i': { inches: 18, mm: 215, rear: 245, count: 5, pair: true, face: 0xb5b7bf, shoulder: 0x6c707f, caliper: 0x383c4e,
     shape: [[.205,.081,.066],[.34,.07,.076],[.64,.058,.093],[.829,.07,.108],[.975,.095,.125]] },
   e46: { inches: 19, mm: 225, rear: 255, count: 10, pair: true, face: machined, shoulder: graphite, caliper: 0x454653,
     shape: [[.232,.035,.031],[.417,.029,.043],[.63,.027,.055],[.857,.031,.073],[.953,.046,.085]] },
-  e90: { inches: 19, mm: 245, rear: 265, count: 8, pair: true, face: 0xabb2bf, shoulder: 0x6a6d7a, caliper: 0x36394b,
-    shape: [[.215,.04,.029],[.45,.034,.034],[.568,.03,.062],[.839,.029,.155],[.962,.05,.19]] },
-  r1s: { inches: 22, mm: 285, count: 5, pair: true, face: 0x848c99, shoulder: iron, caliper: 0x13bbff,
-    shape: [[.215,.065,.068],[.359,.053,.071],[.589,.048,.105],[.827,.105,.197],[.945,.121,.221]] },
-  z3m: { inches: 17, mm: 225, rear: 245, count: 5, face: alloy, shoulder: 0x9295a4, caliper: 0x403f4a,
-    shape: [[.20,.142,0],[.373,.128,-.008],[.647,.105,.012],[.805,.115,.028],[.902,.151,.029]] },
-  prius: { inches: 15, mm: 195, count: 5, face: 0xc5c7d1, shoulder: 0x999daa, caliper: 0x434452,
-    shape: [[.24,.158,0],[.444,.22,.01],[.679,.204,.087],[.833,.226,.108],[.929,.269,.116]] },
+  e90: { inches: 19, mm: 245, rear: 265, count: 10, pair: true, face: 0xd7d9e3, shoulder: 0x464853, caliper: 0x36394b,
+    shape: [[.215,.038,.041],[.39,.031,.053],[.568,.029,.071],[.839,.03,.108],[.964,.05,.127]] },
+  r1s: { inches: 22, mm: 275, rear: 305, count: 5, pair: true, face: 0x181b24, shoulder: 0x878b98, caliper: 0x13bbff,
+    shape: [[.188,.077,.068],[.279,.078,.077],[.69,.083,.089],[.833,.081,.106],[.972,.092,.114]] },
+  z3m: { inches: 17, mm: 225, rear: 245, count: 5, face: 0x9798a7, shoulder: 0x636574, caliper: 0x403f4a,
+    shape: [[.20,.17,0],[.398,.177,.015],[.606,.13,.02],[.82,.108,.013],[.94,.144,.006]] },
+  prius: { inches: 15, mm: 195, count: 5, face: 0xe1e4ed, shoulder: iron, caliper: 0x434452,
+    shape: [[.218,.122,0],[.382,.116,0],[.679,.151,0],[.825,.186,0],[.95,.254,0]] },
   etron: { inches: 20, mm: 255, count: 5, face: machined, shoulder: 0x323644, caliper: 0xff6722,
     shape: [[.235,.129,0],[.43,.105,.028],[.58,.097,.092],[.803,.12,.201],[.926,.151,.254]] },
-  miata: { inches: 17, mm: 205, count: 8, face: 0x777d89, shoulder: 0x393d4d, caliper: 0xe92725,
-    shape: [[.224,.086,0],[.387,.068,0],[.604,.059,-.008],[.83,.058,-.008],[.963,.073,0]] },
-  tundra: { inches: 18, mm: 275, count: 5, pair: true, face: 0x969ba9, shoulder: iron, caliper: 0x595e68,
-    shape: [[.228,.085,.073],[.359,.08,.08],[.591,.074,.098],[.837,.099,.124],[.949,.121,.141]] },
+  miata: { inches: 17, mm: 205, count: 8, face: 0x85878e, shoulder: 0x434651, caliper: 0x97979c,
+    hardware: [100,280,280],
+    shape: [[.17,.06,0],[.243,.071,0],[.325,.104,0],[.415,.083,0],
+      [.612,.058,0],[.817,.049,0],[.905,.054,0],[.975,.077,0]] },
+  tundra: tundraWheel,
+  z06: { inches: 18, mm: 275, rear: 325, count: 5, pair: true, face: alloy, shoulder: 0x858791, caliper: 0xdb2920,
+    shape: [[.205,.081,.057],[.37,.067,.077],[.597,.052,.098],[.832,.046,.119],[.966,.069,.135]] },
+  evo9: { inches: 17, mm: 235, count: 5, pair: true, face: alloy, shoulder: 0x818594, caliper: 0xce201a,
+    shape: [[.2,.086,.057],[.35,.067,.075],[.52,.047,.122],[.852,.044,.226],[.968,.061,.257]] },
+  crown: { inches: 17, mm: 225, count: 5, face: machined, shoulder: 0x959599, caliper: 0x4a4951,
+    shape: [[.2,.16,0],[.355,.195,0],[.54,.169,0],[.843,.151,0],[.955,.198,0]] },
+  nsx91: { inches: 15, mm: 205, rear: 225, count: 5, hardware: [114.3,282,282], face: alloy, shoulder: 0x9b9da6, caliper: 0x555361,
+    shape: [[.33,.256,0],[.426,.219,0],[.531,.191,0],[.642,.181,0],[.784,.184,0],[.843,.19,0],[.888,.211,0],[.93,.267,0]] },
 }
 
 const tau = Math.PI * 2
@@ -121,16 +147,26 @@ class Parts {
 // +X is outboard. Dish the hub and loft the blades from the lug circle to
 // the barrel, with distinct beveled edges to catch passing highlights.
 function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
-  const { id, tireRadius: R } = spec
-  const { inches, mm, rear, count, face, shoulder, shape, pair, caliper } = design
-  const half = Math.min((spec.width - spec.track) / 2 - 0.008, (front ? mm : (rear ?? mm)) / 2000)
-  const rim = inches * 0.0127 + 0.011
-  const lip = half - 0.009
-  const dish = id === 'z3m' ? 0.06 : rear && !front ? 0.042 : 0.026
+  const { id } = spec
+  const { radius: R, track } = axleFit(spec, front)
+  const { inches, mm, rear, count, face, shoulder, shape, pair, caliper, hardware } = design
+  // Retain the AP2's stagger. Its rear sidewall bulge reaches the fender
+  // line, with the tread and lip set back from the outer edge.
+  const clearance = id === 's2000' && !front ? 0 : 0.008
+  const nominal = (front ? mm : (rear ?? mm)) / 2000
+  const half = design.camber ? nominal : Math.min((spec.width - track) / 2 - clearance, nominal)
+  const rim = (id === 'z06' && !front ? 19 : id === 'nsx91' && !front ? 16 : inches) * 0.0127 + 0.011
+  // The track locates the tyre centre, ET locates the mounting pad from it.
+  // Keep staggered bead seats and a shallow cast boss over each mounting pad.
+  const c6 = id === 'z06', evo = id === 'evo9'
+  const lip = c6 ? (front ? 9.5 : 12) * .0127 + .007 : evo ? 8 * .0127 + .007 : half - .009
+  const mount = front ? .04 : .059
+  const dish = design.dish?.[front ? 0 : 1] ?? (id === 'nsx91' ? (front ? .017 : .023) : c6 ? lip - mount - .048 : evo ? .024 :
+    id === 's2000' ? (front ? 0.021 : 0.03) : id === 'z3m' ? (front ? 0.018 : 0.042) : rear && !front ? 0.042 : 0.026)
   const hub = lip - dish
-  const barrel = id === 'z3m' ? 0.86 : id === 'prius' ? 0.84 : 0.92
+  const barrel = c6 ? .89 : evo ? .882 : id === 'z3m' ? 0.86 : id === 'prius' ? 0.863 : hardware ? 0.934 : 0.92
   const wheel = new Parts()
-  const { Satin, Metal, Rubber, Rotor } = Surface
+  const { Satin, Metal, Rubber } = Surface
   const dark = 0x10101a
 
   // Molded bead, sidewall bulge, shoulders, contact patch and inner bead.
@@ -186,7 +222,7 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
       [lip + 0.001, rim * 0.992],
       [lip, rim],
     ],
-    face,
+    id === 'frs' ? shoulder : face,
     Metal,
   )
   wheel.turn(
@@ -196,7 +232,7 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
       [hub - 0.006, rim * 0.322],
       [hub - 0.028, rim * 0.323],
     ],
-    face,
+    id === 'frs' ? shoulder : face,
     Metal,
     32,
   )
@@ -207,11 +243,18 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
     // Each ring of a blade has a slightly crowned face and two chamfers.
     function section(i: number, j: number): Point {
       const [r, w, offset] = rows[i]
-      const u = i / (rows.length - 1)
-      const depth = hub + dish * (1 - (1 - u) ** 3) + 0.006 * Math.sin(Math.PI * u) - recess
+      // Use the physical radial distance for the more densely sampled
+      // spoke roots. The faces rise to a shallow crown before the lip.
+      const u = hardware ? (r - rows[0][0]) / (rows[rows.length - 1][0] - rows[0][0]) : i / (rows.length - 1)
+      const depth = hub + dish * (1 - (1 - u) ** (hardware ? 2 : 3)) + 0.006 * Math.sin(Math.PI * u) - recess
       const edge = j === 0 || j === 6
       const t = (offset * hand + w * [-1.18, -1, -0.77, 0, 0.77, 1, 1.18][j]) * rim
-      const x = depth - (edge ? 0.026 : j === 1 || j === 5 ? 0.005 : j === 3 ? -0.002 : 0)
+      // The forged NA1 spokes have a broad radius across their faces.
+      if (id === 'nsx91') {
+        const crown = [0.026, 0.009, 0.002, -0.0025, 0.002, 0.009, 0.026][j]
+        return [depth - crown, r * rim * cos - t * sin, r * rim * sin + t * cos]
+      }
+      const x = depth - (edge ? (hardware ? 0.014 : 0.026) : j === 1 || j === 5 ? 0.005 : j === 3 ? -0.002 : 0)
       return [x, r * rim * cos - t * sin, r * rim * sin + t * cos]
     }
     wheel.strip(rows.length, 3, (i, j) => section(i, j), shoulder, Metal)
@@ -222,6 +265,14 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
     const a = (tau * k) / count
     blade(a, 1, shape, face)
     if (pair) blade(a, -1, shape, face)
+    if (id === 'prius') {
+      // Black painted alloy under the 2012 silver full covers.
+      blade(a, 1, [[.263,.14,0],[.487,.157,0],[.735,.19,0],[.862,.241,0]], dark, .009)
+    }
+    // The Scion casting has five recessed charcoal spokes in addition
+    // to the ten bright faces. Keep the silver V open near the hub.
+    if (id === 'frs')
+      blade(a, 1, [[.28,.051,0],[.48,.065,0],[.715,.048,0],[.942,.074,0]], shoulder, .012)
     if (id === 'etron')
       blade(
         a,
@@ -235,7 +286,7 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
         graphite,
         0.009,
       )
-    if (id === 'r1s' || id === 'tundra')
+    if (id === 'tundra')
       blade(
         a,
         1,
@@ -249,12 +300,30 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
       )
   }
 
+  if (design.center) design.center(wheel, hub, Surface)
+  else standardCenter(wheel, hub, caliper, shoulder, spec, hardware)
+
+  return makeBrakes(wheel, hub, rim, half, front, spec, design)
+}
+
+function standardCenter(wheel: Parts, hub: number, caliper: number, shoulder: number, spec: Vehicle, hardware: Wheel['hardware']) {
+  const { Satin, Metal } = Surface
+  const { id } = spec
+  const c6 = id === 'z06', evo = id === 'evo9'
+  const dark = 0x10101a
   // Recessed sockets and hex lug nuts around a polished centre cap.
   const bolts = id === 'miata' ? 4 : 5
+  const pitch = c6 ? .060325 : evo ? .05715 : hardware ? hardware[0] / 2000 : 0.053
   for (let i = 0; i < bolts; i++) {
-    const a = (tau * (i + 0.5)) / bolts
-    const y = 0.053 * Math.cos(a),
-      z = 0.053 * Math.sin(a)
+    const a = (tau * (i + (id === 'miata' ? 0.25 : 0.5))) / bolts
+    const y = pitch * Math.cos(a),
+      z = pitch * Math.sin(a)
+    if (id === 'nsx91') {
+      // The socket openings are recessed into a single wide hub cover.
+      wheel.turn([[hub+.010,0],[hub+.010,.012],[hub+.011,.016]], dark, Satin, 14,y,z)
+      wheel.turn([[hub+.010,.016],[hub+.013,.018],[hub+.014,.021]], shoulder, Metal, 14,y,z)
+      continue
+    }
     wheel.turn(
       [
         [hub + 0.004, 0.009],
@@ -311,25 +380,55 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
         i % 2 ? 0x3a9dff : machined,
         Satin,
       )
+  } else if (c6 || evo) {
+    // Cast emblems interrupt the plain centre caps on the shared wheel.
+    if (evo) for (let k=0;k<3;k++) {
+      const a = k*tau/3
+      wheel.strip(2,2,(i,j) => {
+        const v=(i+j)*.011, t=(i-j)*.0064
+        return [hub+.009, v*Math.cos(a)-t*Math.sin(a), t*Math.cos(a)+v*Math.sin(a)]
+      },machined,Satin)
+    }
+    else for (const dir of [-1,1])
+      wheel.strip(2,4,(i,j)=>[hub+.009, .011*(i-.5)+.002*j, dir*(.002+.005*j+.004*i)],dir>0?0xe72624:machined,Satin)
+  } else if (id === 'nsx91') {
+    wheel.turn([[hub+.0093,0],[hub+.0093,.079],[hub+.008,.082]],alloy,Metal,36)
+    wheel.turn([[hub+.009,.082],[hub+.009,.084]],iron,Satin,36)
+    wheel.turn([[hub+.008,.084],[hub+.009,.087],[hub+.007,.092],[hub-.012,.095]],alloy,Metal,36)
+    // Small ACURA wordmark on the center cover, formed by beveled strokes.
+    const letterA = [[0,0,1,3],[1,3,2,0],[.36,1,1.64,1]]
+    const letters=[letterA,[[2,3,0,3],[0,3,0,0],[0,0,2,0]],[[0,3,0,0],[0,0,2,0],[2,0,2,3]],
+      [[0,0,0,3],[0,3,2,3],[2,3,2,1.6],[2,1.6,0,1.6],[1,1.6,2,0]],letterA]
+    for(const [k,letter] of letters.entries()) for (const [a,b,c,d] of letter)
+      wheel.strip(2,2,(i,j)=>{
+        const t=.00058*(2*i-1)/Math.hypot(c-a,d-b)
+        return [hub+.0106,.0027*(b+j*(d-b)-1.5)+t*(c-a),.0027*(a+j*(c-a)+k*3-7)-t*(d-b)]
+      },iron,Satin)
   } else if (id === 's2000') {
     wheel.turn(
       [
         [hub + 0.009, 0],
         [hub + 0.009, 0.027],
       ],
-      0xbb1725,
+      alloy,
       Satin,
       24,
     )
+    // Dark inset H on the silver road-car cap, inside a rounded frame.
+    wheel.strip(2, 24, (i, j) => {
+      const a = tau * j / 24
+      const round = (x: number) => Math.sign(x) * Math.abs(x) ** 0.54
+      return [hub + 0.01, (0.015 + i * 0.0025) * round(Math.cos(a)), (0.018 + i * 0.0025) * round(Math.sin(a))]
+    }, iron, Satin, true)
     for (const s of [-1, 1])
       wheel.strip(
         2,
         2,
-        (i, j) => [hub + 0.01, (i - 0.5) * 0.034, s * (0.008 + j * 0.005 + i * 0.003)],
-        machined,
+        (i, j) => [hub + 0.01, (i - 0.5) * 0.024, s * (0.005 + j * 0.005 + i * 0.003)],
+        iron,
         Satin,
       )
-    wheel.strip(2, 2, (i, j) => [hub + 0.01, (i - 0.5) * 0.005, (j - 0.5) * 0.022], machined, Satin)
+    wheel.strip(2, 2, (i, j) => [hub + 0.0098, (i - 0.5) * 0.005, (j - 0.5) * 0.018], iron, Satin)
   } else if (id === 'r1s') {
     wheel.turn(
       [
@@ -375,9 +474,20 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
       }
     }
   }
+}
 
-  const disc = rim * (front ? 0.759 : 0.702)
-  const plane = hub - 0.025
+function makeBrakes(wheel: Parts, hub: number, rim: number, half: number, front: boolean, spec: Vehicle, design: Wheel) {
+  const { Satin, Rotor } = Surface
+  const { caliper, hardware } = design
+  const { id } = spec
+  const dark = 0x10101a
+  const c6 = id === 'z06', evo = id === 'evo9'
+  const mount = front ? .04 : .059
+  const disc = c6 ? (front ? .178 : .17) : evo ? (front ? .16 : .15) :
+    hardware ? hardware[front ? 1 : 2] / 2000 : rim * (front ? 0.759 : 0.702)
+  // Leave clearance behind the split blades for the stationary calipers.
+  const brakeHub = hardware ? hub - 0.013 : hub
+  const plane = c6 ? mount - .011 : brakeHub - 0.025
   wheel.turn(
     [
       [plane + 0.011, 0.052],
@@ -408,7 +518,7 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
     0x747385,
     Satin,
   )
-  if (['e46', 'e90', 'miata', 'z3m'].includes(id)) {
+  if (design.drilled || ['e46', 'e90', 'z3m', 'z06'].includes(id)) {
     for (let row = 0; row < 2; row++)
       for (let i = 0; i < 22; i++) {
         const a = ((i + 0.28 * row) * tau) / 22,
@@ -428,7 +538,7 @@ function castWheel(spec: Vehicle, design: Wheel, front: boolean) {
   }
   // The caliper remains on the upright, independent of wheel rotation.
   const fixed = new Parts()
-  const depth = hub - 0.003
+  const depth = c6 ? plane + .036 : brakeHub - 0.003
   const pad = (i: number, j: number): Point => {
     const t = (j / 12) * 2 - 1
     const a = (front ? 1.45 : -1.45) + t * 0.442
@@ -534,24 +644,42 @@ function finish(radius: number, half: number, truck: boolean) {
   })
 }
 
-export function addWheels(root: T.Group, spec: Vehicle) {
-  const wheels: { steer: T.Group; roll: T.Group; front: boolean }[] = []
+export function addWheels(root: T.Group, vehicle: Vehicle) {
+  const spec = bodySpec(vehicle)
+  const wheels: { steer: T.Group; roll: T.Group; front: boolean; restY: number }[] = []
   for (const front of [true, false]) {
     // Each axle shares geometry. The opposite side is mirrored along X so
     // directional spokes and tread agree when rolling forwards.
-    const { wheel, caliper, half } = castWheel(spec, designs[spec.id], front)
-    const material = finish(spec.tireRadius, half, spec.id === 'tundra')
+    const design = designs[spec.id]
+    const early = spec.id === 'z3m' && spec.year < 2001
+    const { wheel, caliper, half } = castWheel(
+      spec, early ? { ...design, face: alloy, shoulder: 0xa9afbb } : design, front,
+    )
+    const fit = axleFit(spec, front)
+    const material = finish(fit.radius, half, spec.id === 'tundra')
     for (const side of [-1, 1]) {
       const steer = new T.Group(),
         roll = new T.Group()
-      steer.position.set((side * spec.track) / 2, spec.tireRadius, ((front ? -1 : 1) * spec.wheelbase) / 2)
+      steer.position.set((side * fit.track) / 2, fit.radius, fit.z)
       const tire = new T.Mesh(wheel, material)
       const brake = new T.Mesh(caliper, material)
       tire.scale.x = brake.scale.x = side
+      // Turn the lettered caps outward on both sides. The fixed caliper
+      // stays at the same longitudinal position on each upright.
+      if (design.center) tire.scale.z = side
+      if (design.camber) {
+        // Tilt about the ground centerline, leaving track, steering and
+        // rolling radius intact. Support the inner edge of the tread.
+        const a = design.camber[front ? 0 : 1] * Math.PI / 180
+        steer.rotation.z = side * a
+        roll.position.set(-side * fit.radius * Math.sin(a),
+          fit.radius * (1 - Math.cos(a)) + (half - 0.033) * Math.tan(a), 0)
+        brake.position.copy(roll.position)
+      }
       roll.add(tire)
       steer.add(roll, brake)
       root.add(steer)
-      wheels.push({ steer, roll, front })
+      wheels.push({ steer, roll, front, restY: fit.radius })
     }
   }
   return wheels

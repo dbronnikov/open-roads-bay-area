@@ -1,6 +1,10 @@
+import { loadVerges } from './sierraData'
+import { loadCorridor } from './corridor'
+import { classifyHousing } from './multifamily'
 import type { ParkingPlan } from './parking'
 import type { Lots, Streets } from './map'
 import { el } from './hud'
+import { prepareCalaveras } from './calaveras'
 
 export async function loadCity() {
   const progress = el('loadProgress') as HTMLProgressElement
@@ -10,7 +14,8 @@ export async function loadCity() {
   function update(name: keyof typeof weights, fraction: number) {
     fractions.set(name, weights[name] * fraction)
     const percent = Math.floor(Array.from(fractions.values()).reduce((sum, p) => sum + p, 0))
-    if (percent === progress.value) return
+    // A late response must not overwrite the error announced beside Reload.
+    if (progress.hidden || percent === progress.value) return
     progress.value = percent
     label.textContent = 'Loading city  ·  ' + percent + '%'
   }
@@ -40,7 +45,7 @@ export async function loadCity() {
     update(name, 1)
     return data
   }
-  const [streets, lots, grid, roofs, parking, directory, rail] = await Promise.all([
+  const [streets, lots, grid, roofs, parking, directory, rail, mount] = await Promise.all([
     json<Streets>('streets'),
     json<Lots>('lots'),
     binary('surface'),
@@ -48,11 +53,17 @@ export async function loadCity() {
     json<ParkingPlan>('parking'),
     json<NonNullable<Lots['directory']>>('directory'),
     json<import('./railTypes').RailData>('rail'),
+    loadCorridor('sierra-loop'),
+    loadVerges(),
     document.fonts.ready,
   ])
+  // Fit Exit 8 only on the runtime copy. The baked graph remains the
+  // original OSM projection used by the citywide source audit.
+  prepareCalaveras(streets)
   lots.directory = directory
-  label.textContent = 'Preparing streets'
+  classifyHousing(lots)
+  if (!progress.hidden) label.textContent = 'Preparing streets'
   await new Promise(requestAnimationFrame)
   for (let i = 1; i < grid.length; i++) grid[i] += grid[i - 1]
-  return { streets, lots, grid, roofs, parking, rail }
+  return { streets, lots, grid, roofs: mount(streets, grid, lots, roofs), parking, rail }
 }

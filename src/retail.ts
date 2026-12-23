@@ -1,8 +1,9 @@
 import type { Batches } from './batch'
 import type { Flat } from './ground'
 import { homeDepot } from './homeDepot'
+import { seasons, eastGallery } from './landess'
 import type { Lot, Terrain } from './map'
-import { halo, sign } from './signs'
+import { halo } from './signs'
 import { glazing, type Block } from './storefronts'
 
 type Store = {
@@ -10,95 +11,47 @@ type Store = {
   // Center of the entrance on the original footprint and outward wall rotation.
   face: [number, number, number]
   width: number
-  label: string
-  subtitle: string
-  paint: string
-  trim: string
   crown: 'frame' | 'gable' | 'tile' | 'slats'
 }
 
-// These entrances line up with the approach aisles above. Seafood City's
-// door is an OSM entrance node. Other doors are inferred along mapped walls.
-// Colors and typography are illustrated treatments, with no external assets.
+// These doors are inferred along mapped walls. The measured Landess
+// entrance and its installations have their own model.
+// Preserve the architecture, with unlettered parapets pending face surveys.
 const stores: Store[] = [
   {
     osmId: 174702116,
     face: [-957.19, 98.69, -0.3398],
     width: 34,
-    label: 'INDIA METRO',
-    subtitle: 'H Y P E R M A R K E T',
-    paint: '#972c44',
-    trim: '#315952',
     crown: 'tile',
-  },
-  {
-    osmId: 39157812,
-    face: [668.28, 2361.87, 2.3667],
-    width: 38,
-    label: 'TARGET',
-    subtitle: 'ORDER PICKUP',
-    paint: '#bc2d43',
-    trim: '#a33848',
-    crown: 'frame',
-  },
-  {
-    osmId: 39041328,
-    face: [670.47, 2110.27, 0.3182],
-    width: 48,
-    label: 'SEAFOOD CITY',
-    subtitle: 'S U P E R M A R K E T',
-    paint: '#22678e',
-    trim: '#9d4240',
-    crown: 'slats',
   },
   {
     osmId: 117455287,
     face: [-3209.39, 433.77, 1.3279],
     width: 45,
-    label: 'Walmart',
-    subtitle: 'SUPERCENTER',
-    paint: '#235488',
-    trim: '#cf8c40',
     crown: 'frame',
   },
   {
     osmId: 39042041,
     face: [-3402.42, 835.31, 1.3154],
     width: 38,
-    label: 'BEST BUY',
-    subtitle: 'STORE PICKUP',
-    paint: '#264889',
-    trim: '#e9b540',
     crown: 'gable',
   },
   {
     osmId: 39041861,
     face: [-2382.34, 776.22, 1.1431],
     width: 36,
-    label: 'GROCERY OUTLET',
-    subtitle: 'BARGAIN MARKET',
-    paint: '#a3314a',
-    trim: '#cc843b',
     crown: 'slats',
   },
   {
     osmId: 157811628,
     face: [-1608.51, -1334.77, 0.0651],
     width: 41,
-    label: 'Smart & Final',
-    subtitle: 'EXTRA!',
-    paint: '#99374a',
-    trim: '#3c5482',
     crown: 'frame',
   },
   {
     osmId: 315255689,
     face: [-2310.84, -2335.76, -1.394],
     width: 45,
-    label: 'LION SUPERMARKET',
-    subtitle: 'PRODUCE    •    SEAFOOD',
-    paint: '#9f383b',
-    trim: '#296353',
     crown: 'tile',
   },
 ]
@@ -113,28 +66,31 @@ export function retail(batch: Batches, map: Terrain, buildings: Lot[], decor: Fl
       homeDepot(batch, map, b, decor, block)
       continue
     }
+    if (b.osmId === 39041328 && !b.omitted) {
+      seasons(batch, map, decor, block)
+      continue
+    }
+    if (b.osmId === 39041329 && !b.omitted) {
+      eastGallery(batch, map, decor, block)
+      continue
+    }
     const store = byId.get(b.osmId)
     if (!store || b.omitted) continue
     const {
       face: [x, z, yaw],
       width,
-      label,
-      subtitle,
-      paint,
-      trim,
       crown,
     } = store
     const y = map.height(x, z)
     const add = batch.frame(x, y, z, yaw)
     const s = Math.sin(yaw),
       c = Math.cos(yaw)
+    const paint = '#987e70', trim = '#796462'
     const cream = '#e4c6a5',
       ink = '#353543',
       light = '#ffe2af'
     const h = Math.max(6.8, Math.min(9.4, (b.base ?? y) - y + (b.survey ?? 7)))
-    const faceWidth = Math.min(width - 9, Math.max(15, label.length * 1.52))
-    const lettering = (depth: number, height: number, w: number, size: number, text: string, bg: string) =>
-      sign(batch, x + s * depth, y + height, z + c * depth, yaw, w, size, text, bg, '#fff4d9', 'bold', false)
+    const faceWidth = Math.min(width - 9, 18)
 
     // Recessed glazing, bases and a pair of sliding entry doors.
     add('box', 0, 1.47, -0.32, width, 5.1, 1.38, ink)
@@ -173,8 +129,6 @@ export function retail(batch: Batches, map: Terrain, buildings: Lot[], decor: Fl
     }
     add('box', 0, h / 2 + 1.77, -0.06, faceWidth + 2.3, h - 3.28, 2.1, cream)
     add('box', 0, h / 2 + 1.83, 1.04, faceWidth + 0.16, h - 3.63, 0.34, paint)
-    lettering(1.24, h / 2 + 2.21, faceWidth, Math.min(3.5, h - 4.78), label, paint)
-    lettering(1.25, 4.14, faceWidth * 0.74, 0.83, subtitle, trim)
     if (crown === 'tile') {
       add('hip', 0, h, 0.35, faceWidth + 4, 1.51, 3.98, trim)
       add('box', 0, h, 0.35, faceWidth + 4, 0.22, 4, '#ab714d')

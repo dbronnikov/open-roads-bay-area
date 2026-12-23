@@ -1,72 +1,15 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Batches } from './batch'
-import { signalHeads, signalState, type TrafficControl } from './controls'
+import { signalState, type TrafficControl } from './controls.ts'
+import { eligibleHead } from './survey.ts'
 
-const pi = Math.PI
-
-// Use a solid octagon. Only the face carries lettering; the rolled edge and
-// back sample a strip of galvanized metal beneath the artwork.
-function stopPanel(plaque: boolean) {
-  const canvas = document.createElement('canvas')
-  const h = plaque ? 164 : 512
-  canvas.width = 512
-  canvas.height = h + 64
-  const g = canvas.getContext('2d')!
-  const red = g.createLinearGradient(0, 0, 0, h)
-  red.addColorStop(0, '#f12632')
-  red.addColorStop(1, '#c60822')
-  g.fillStyle = red
-  g.fillRect(0, 0, 512, h + 8)
-  g.fillStyle = '#938da1'
-  g.fillRect(0, h + 8, 512, 56)
-  g.lineJoin = 'round'
-  g.strokeStyle = g.fillStyle = '#fff9ef'
-  g.lineWidth = plaque ? 9 : 17
-  g.beginPath()
-  if (plaque) g.roundRect(12, 12, 488, h - 24, 12)
-  else {
-    const radius = 237 / Math.cos(pi / 8)
-    for (let i = 0; i < 8; i++) {
-      const a = ((i + 0.5) * pi) / 4
-      g.lineTo(256 + radius * Math.cos(a), 256 + radius * Math.sin(a))
-    }
-    g.closePath()
-  }
-  g.stroke()
-  const text = plaque ? 'ALL WAY' : 'STOP'
-  g.font = '700 ' + (plaque ? 130 : 182) + 'px Barlow, Arial, sans-serif'
-  g.textAlign = 'center'
-  const m = g.measureText(text)
-  g.fillText(text, 256, (h + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, 434)
-  if (!plaque)
-    for (const y of [54, 458]) {
-      g.fillStyle = '#b5acaf'
-      g.beginPath()
-      g.arc(256, y, 4, 0, 2 * pi)
-      g.fill()
-    }
-  const map = new T.CanvasTexture(canvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 4
-  const r = 0.5 / Math.cos(pi / 8)
-  const geo = plaque
-    ? new T.BoxGeometry(1, 1, 1)
-    : new T.CylinderGeometry(r, r, 1, 8, 1, false, pi / 8).rotateX(pi / 2)
-  const { position, normal, uv } = geo.attributes
-  for (let i = 0; i < position.count; i++) {
-    if (normal.getZ(i) > 0.99)
-      uv.setXY(i, 0.5 + position.getX(i), 1 - ((0.5 - position.getY(i)) * h) / canvas.height)
-    else uv.setXY(i, 0.5, 28 / canvas.height)
-  }
-  return { geo, mat: new T.MeshBasicMaterial({ map }) }
-}
-
-const spacing = 0.43
+const pi = Math.PI,
+  spacing = 0.43
 
 // Backplate, reflective rim, unlit glass and open-bottom sun visors share
-// one opaque mesh per head. Ramp meters omit the middle (amber) section.
-function housing(meter: boolean) {
+// one opaque mesh per head. The two-lens variant has no amber section.
+function housing(meter: boolean, collector = false) {
   const pieces: T.BufferGeometry[] = []
   function paint(geo: T.BufferGeometry, hex: number) {
     const color = new T.Color(hex)
@@ -77,7 +20,10 @@ function housing(meter: boolean) {
   }
   const height = meter ? 0.87 : 1.3
   paint(new T.BoxGeometry(0.68, height + 0.22, 0.04).translate(0, 0, 0.12), 0x252339)
-  paint(new T.BoxGeometry(0.654, height + 0.194, 0.016).translate(0, 0, 0.141), 0xf9c35d)
+  paint(
+    new T.BoxGeometry(0.654, height + 0.194, 0.016).translate(0, 0, 0.141),
+    collector || meter ? 0x272632 : 0xf9c35d,
+  )
   paint(new T.BoxGeometry(0.604, height + 0.144, 0.016).translate(0, 0, 0.152), 0x191927)
   paint(new T.BoxGeometry(0.44, height, 0.27).translate(0, 0, 0.23), 0x343342)
   for (const offset of meter ? [0.5, -0.5] : [1, 0, -1]) {
@@ -135,7 +81,7 @@ const glow = {
   }),
 }
 
-type Lamps = { heads: TrafficControl[]; mesh?: T.InstancedMesh }
+type Lamps = { heads: { c: TrafficControl; lane: number; step: number }[]; mesh?: T.InstancedMesh }
 const signals = new Map<T.Group, Lamps>()
 
 export function updateSignals(seconds: number) {
@@ -149,11 +95,9 @@ export function updateSignals(seconds: number) {
     if (!mesh) continue
     const values = mesh.instanceColor!
     for (let i = 0; i < lamps.heads.length; i++) {
-      const c = lamps.heads[i]
-      const state = signalState(c, seconds)
-      const lift = Math.fround(
-        (state === 'yellow' ? 0 : state === 'red' ? spacing : -spacing) * (c.meter ? 0.5 : 1),
-      )
+      const { c, lane, step } = lamps.heads[i]
+      const state = signalState(c, seconds, lane)
+      const lift = Math.fround(state === 'yellow' ? 0 : state === 'red' ? step : -step)
       if (values.getX(i) === lift) continue
       values.setX(i, lift)
       values.needsUpdate = true
@@ -162,30 +106,21 @@ export function updateSignals(seconds: number) {
 }
 
 export function drawControl(batch: Batches, c: TrafficControl, y: number) {
+  if (!eligibleHead(c) || !c.asset || c.kind !== 'signal') return
   const { x, z, heading } = c
   const cos = Math.cos(heading),
     sin = Math.sin(heading)
   const add = batch.frame(x, y, z, -heading)
   const point = (u: number, h: number, d = 0) =>
     [x + cos * u - sin * d, y + h, z + sin * u + cos * d] as const
-  if (c.kind === 'stop') {
-    if (!batch.parts.has('stop')) batch.parts.set('stop', stopPanel(false))
-    add('cylinder', 0, 1.36, 0, 0.09, 3.08, 0.09, '#aca6ad')
-    add('cylinder', 0, 0.07, 0, 0.175, 0.19, 0.175, '#736d7a')
-    for (const h of [2.2, 2.9]) add('box', 0, h, 0.029, 0.22, 0.044, 0.077, '#6b6576')
-    batch.shape('stop', ...point(0, 2.55, 0.08), 0.92, 0.92, 0.025, '#ffffff', -heading)
-    if (c.allWay) {
-      if (!batch.parts.has('allWay')) batch.parts.set('allWay', stopPanel(true))
-      batch.shape('allWay', ...point(0, 1.93, 0.06), 0.69, 0.22, 0.024, '#ffffff', -heading)
-    }
-    return
-  }
-
-  const key = c.meter ? 'rampMeter' : 'signalHead'
-  if (!batch.parts.has(key)) batch.parts.set(key, housing(!!c.meter))
+  const triple = c.asset === -799 || c.asset === -739
+  const two = !!c.meter && !triple
+  const key = two ? 'rampMeter' : triple ? 'collectorMeter' : 'signalHead'
+  if (!batch.parts.has(key)) batch.parts.set(key, housing(two, triple))
   batch.parts.set('signalGlow', glow)
-  const head = (u: number, h: number) => {
+  const head = (u: number, h: number, lane = c.meterLane ?? 0) => {
     batch.shape(key, ...point(u, h), 1, 1, 1, '#ffffff', -heading)
+    if (c.inactive || (c.group === -906 && lane === 2)) return
     const p = point(u, h, 0.421)
     batch.shape('signalGlow', ...p, 1, 1, 1, '#000000', -heading)
     const group = batch.cell(p[0], p[2]).group
@@ -193,27 +128,57 @@ export function drawControl(batch: Batches, c: TrafficControl, y: number) {
       signals.set(group, { heads: [] })
       group.userData.release = () => signals.delete(group)
     }
-    signals.get(group)!.heads.push(c)
+    signals.get(group)!.heads.push({ c, lane, step: two ? spacing * 0.5 : spacing })
   }
   const steel = '#898493',
     dark = '#5c586c'
-  const height = c.meter ? 4.16 : 6.55
+  const height = c.meter && c.collector !== 'gantry' ? (triple ? 4.78 : 4.16) : c.asset === -799 ? 5.6 : 6.55
   add('cylinder', 0, height / 2, 0, 0.215, height, 0.215, steel)
   add('cylinder', 0, 0.07, 0, 0.51, 0.48, 0.51, '#96919a')
   add('cylinder', 0, 0.49, 0, 0.325, 0.44, 0.325, dark)
   add('cylinder', 0, height, 0, 0.25, 0.075, 0.25, dark)
-  if (c.meter) {
-    head(0, 3.64)
-    head(0, 1.74)
+
+  if (c.collector === 'gantry') {
+    const width = c.asset === -799 ? 3.12 : 3.52
+    const end = -c.reach - ((c.lanes - 1) * width) / 2 - 0.38
+    const rise = (u: number) => (c.asset === -799 ? 5.35 + 0.8 * (1 - (1 - u / end) ** 2) : 6.22)
+    for (let i = 0; i < 7; i++) {
+      const a = (end * i) / 7,
+        b = (end * (i + 1)) / 7
+      batch.beam([...point(a, rise(a))], [...point(b, rise(b))], 0.172, steel)
+    }
+    for (let i = 0; i < c.lanes; i++) {
+      const u = -c.reach + width * (i - (c.lanes - 1) / 2)
+      // A third HOV release is not established on the westbound 237 bypass.
+      if (c.asset === -906 && i === 2) continue
+      head(u, rise(u), i)
+      if (c.asset === -799) add('box', u - 0.551, rise(u) - 0.076, 0.077, 0.52, 0.62, 0.12, '#252638')
+    }
     return
   }
-  const count = signalHeads(c) - 1
-  const spread = count === 1 ? 0 : Math.min(3.5, Math.max(0, c.reach - 1.8))
-  const end = -c.reach - spread - 0.49
-  batch.beam([...point(0, 6.3)], [...point(end, 6.3)], 0.172, steel)
+  if (c.meter) {
+    const u = triple ? (c.from === 0 ? 0.204 : -0.204) : 0
+    if (u) for (const y of [2.18, 4.12]) add('box', u / 2, y, 0, 0.326, 0.083, 0.091, steel)
+    head(u, triple ? 4.12 : 3.64)
+    if (triple) head(u, 2.18)
+    return
+  }
+  // One representative signal per recorded mast. No inferred per-lane array.
+  batch.beam([...point(0, 6.3)], [...point(-c.reach - 0.3, 6.3)], 0.172, steel)
   batch.beam([...point(0, 5.37)], [...point(-1.6, 6.3)], 0.105, dark)
-  add('cylinder', 0, 6.3, 0, 0.29, 0.34, 0.29, dark)
-  for (let i = 0; i < count; i++)
-    head(-c.reach + ((i - (count - 1) / 2) * spread * 2) / Math.max(1, count - 1), 6.3)
-  head(0, 3.65)
+  head(-c.reach, 6.3)
+}
+
+// Read the values actually bound to the lamp meshes for the ?test harness.
+export function signalInspection() {
+  const visible = []
+  for (const [group, lamps] of signals) {
+    const buffer = lamps.mesh?.instanceColor
+    if (!group.visible || !buffer) continue
+    for (const [i, { c, lane }] of lamps.heads.entries()) {
+      const y = buffer.getX(i)
+      visible.push({ asset: c.asset, lane, state: y > 0 ? 'red' : y < 0 ? 'green' : 'yellow' })
+    }
+  }
+  return visible
 }

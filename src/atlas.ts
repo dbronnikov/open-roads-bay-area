@@ -1,10 +1,20 @@
+import { directoryKeys, mapDrawer, mapIcon, resultIcon } from './mapPanel'
 import { cityHallId } from './civicSite'
+import { lot as vistaLot, rows as vistaRows, sierraAisle } from './sierraParking'
+import { libraryId } from './librarySite'
+import { corridorMap } from './corridorMap'
 import { approach, destinations, groups, type Category, type Destination } from './commerce'
+import { campusBuildings, campusById, campusSites } from './campusSites'
+import { bayName, bayOutline, bayPoint, onApron } from './playerBay'
 import { places } from './places'
 import { railPlaces, type RailView } from './railView'
 import { railMap } from './railMap'
+import { mapCrossings } from './streetMarkings'
 import { landmarkIds } from './map'
 import type { Car, Pose } from './drive'
+import type { Course } from './race/course'
+import { discoveryRadius } from './race/discovery'
+import type { DiscoveryView } from './race/discoveryView'
 import { clamp } from './drive'
 import { type Terrain, type Road, type Lot, type Lots, distance, local, put, bucket } from './map'
 import { RoadIndex, atHit, highwayLabel, lengthText, streetLabel, type Place, type Path } from './navigation'
@@ -42,7 +52,7 @@ function carIcon(g: CanvasRenderingContext2D, x: number, y: number, yaw: number,
 
 // The directory and radar use the same hierarchy. Draw casings for an entire
 // level before filling it so ramps join smoothly, with a gap under each span.
-function highwayLayers() {
+function highwayLayers(casingInk = ink, roads = swatches) {
   type Line = { path: Path2D; width: number; color: string; min: number }
   const levels = new Map<number, Map<number, Line>>()
   return {
@@ -56,7 +66,7 @@ function highwayLayers() {
         lines.set(key, {
           path: new Path2D(),
           width: r.freeway ? r.width * 0.84 : [6.6, 8, 9][r.rank],
-          color: r.freeway ? (main ? '#ffce8d' : '#e79982') : swatches[r.rank],
+          color: r.freeway ? (main ? '#ffce8d' : '#e79982') : roads[r.rank],
           min: r.freeway ? (main ? 2.65 : 1.25) : [0.92, 1.45, 2][r.rank],
         })
       return lines.get(key)!.path
@@ -68,7 +78,7 @@ function highwayLayers() {
         for (const casing of [true, false]) {
           for (const k of keys) {
             const line = lines.get(k)!
-            c.strokeStyle = casing ? ink : line.color
+            c.strokeStyle = casing ? casingInk : line.color
             c.lineWidth =
               Math.max(line.min, line.width * scale) + (casing ? Math.max(level ? 3 : 1.4, 2 * scale) : 0)
             c.stroke(line.path)
@@ -128,7 +138,7 @@ export function atlas(
   map: Terrain,
   car: Car,
   { grounds, buildings, directory }: Lots,
-  drive: (p?: Pose, road?: Road) => void,
+  drive: (p?: Pose, road?: Road, resume?: boolean) => void,
   toast: (s: string) => void,
   current: () => Place,
   viewBuilding: (site: Lot) => void,
@@ -150,6 +160,32 @@ export function atlas(
   el('searchline').after(done)
   search.setAttribute('aria-controls', 'matches')
   search.enterKeyHint = 'search'
+  directoryKeys(search, results)
+  const browseDrawer = mapDrawer(el('summary'), searching)
+  el('mapGarage').prepend(mapIcon('car'))
+  el('route').prepend(mapIcon('turn'))
+  el('selection').setAttribute('aria-live', 'polite')
+  results.setAttribute('role', 'group')
+  results.setAttribute('aria-label', 'Destinations')
+  const routeName = document.createElement('strong')
+  const routeBar = document.createElement('div')
+  routeBar.className = 'mapActive'
+  const cancel = el('cancelRoute')
+  cancel.before(routeBar)
+  cancel.setAttribute('aria-label', 'Clear active route')
+  cancel.textContent = 'Clear route'
+  routeBar.append(mapIcon('turn'), routeName, cancel)
+
+  // On touch, the HUD opens the map on pointerup. The following synthetic
+  // click may land on a map control that did not receive the press.
+  let pressedInMap = false
+  pause.addEventListener('pointerdown', () => { pressedInMap = true }, true)
+  pause.addEventListener('click', e => {
+    if (!pressedInMap && e.detail) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }, true)
   const hint = el('mapHint'),
     cityHint = hint.textContent
   const viewButton = document.createElement('button')
@@ -167,7 +203,9 @@ export function atlas(
   hover.hidden = true
   canvas.after(hover)
   const { profiles, points, boundary } = map.data
-  const specials = places.map((p) => {
+  const region = map.data.corridor
+  const corridor = region && corridorMap(region, index)
+  const specials = [...(region?.anchors ?? []), ...places].map((p) => {
     const pool = p.way
       ? index.streets.filter((r) => r.way === p.way)
       : p.ref
@@ -175,9 +213,31 @@ export function atlas(
         : p.yaw == null
           ? index.streets
           : map.parking?.roads
-    return { ...index.pick(p.x, p.z, pool), label: p.name, yaw: p.yaw, aliases: p.aliases, ref: p.ref }
+    return { ...index.pick(p.x, p.z, pool), siteId: 'id' in p ? p.id : undefined, label: p.name, yaw: p.yaw, aliases: p.aliases, ref: p.ref }
   })
+  // Routes from either direction end at the driveway. Start here keeps a
+  // southbound approach that gives the driver time to line up for the turn.
+  const garageStop = specials.find((p) => p.label === bayName)
+  const garageSpawn = garageStop && { ...garageStop }
+  if (garageStop) Object.assign(garageStop, index.pick(...bayPoint(0, -18), [garageStop.road]))
+  // Keep the road approach for Start here, but route to the one-way aisle.
+  const preserve = specials.find(p => p.label === 'Sierra Vista Preserve')
+  const preserveSpawn = preserve && { ...preserve }
+  const vistaRoads = map.parking?.roads.filter(r => r.way === sierraAisle)
+  if (preserve && vistaRoads?.length) {
+    Object.assign(preserve, index.pick(...vistaLot(18, -9.4), vistaRoads))
+    preserve.aliases = (preserve.aliases ?? '') + ' Sierra Vista parking summit parking'
+  }
   const catalog = destinations(directory ?? { businesses: [], centers: [] })
+  // The directory can carry a shorter school name. Resolve by mapped outline so
+  // map taps, filtered results and old place IDs share the same street arrival.
+  for (const d of catalog) {
+    const campus = d.merchant?.building && campusById.get(d.merchant.building)
+    if (!campus || !campus.alternate) continue
+    d.keywords += ' ' + d.name + ' ' + campus.aliases
+    d.name = campus.name
+    d.anchor = campus.name
+  }
   const searchData = catalog.map((d) => ({ d, name: text(d.name), tags: text(d.keywords) }))
   const byId = new Map(catalog.map((d) => [d.id, d]))
   const tenants = new Map<number, Destination[]>()
@@ -222,8 +282,10 @@ export function atlas(
       right = Math.max(right, u)
       bottom = Math.max(bottom, v)
     }
+    const campus = campusById.get(lot.osmId)
+    const street = campus && specials.find((p) => p.label === campus.name)
     const hit = map.closest(x / lot.ring.length, z / lot.ring.length, 0)
-    const site = hit.d < 45 ? { lot, street: atHit(hit), left, top, right, bottom } : null
+    const site = hit.d < 45 ? { lot, street: street ?? atHit(hit), left, top, right, bottom } : null
     access.set(lot, site)
     return site
   }
@@ -234,8 +296,12 @@ export function atlas(
     cz = 0,
     scale = 1,
     full = 0.1
-  let selected: Place | undefined,
-    active: Place | undefined,
+  type MapPlace = Place & { race?: Course }
+  const racePlace = (race: Course): MapPlace => ({ ...race.start, race, label: race.name })
+  let discovery: DiscoveryView | undefined
+  let showRace: (id: string) => void
+  let selected: MapPlace | undefined,
+    active: MapPlace | undefined,
     preview: Path | null = null,
     path: Path | null = null
   let next = 0,
@@ -255,7 +321,7 @@ export function atlas(
     canvas.width = Math.round(w * dpr)
     canvas.height = Math.round(h * dpr)
     g.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const margin = touch() ? 74 : 95
+    const margin = touch() ? (w < h ? 46 : 74) : 95
     full = Math.min(Math.max(40, w - margin) / (right - left), Math.max(40, h - margin + 10) / (bottom - top))
   }
   function coord(x: number, z: number) {
@@ -291,15 +357,37 @@ export function atlas(
     })
     hover.style.clipPath = 'polygon(' + vertices.join(',') + ')'
   }
+  let showingRoute = false
+  function frameRoute() {
+    if (!path) return fit()
+    showingRoute = true
+    let west = car.x, east = car.x, north = car.z, south = car.z
+    for (let i = next + 1; i < path.points.length; ++i) {
+      const [x, z] = path.points[i]
+      west = Math.min(west, x)
+      east = Math.max(east, x)
+      north = Math.min(north, z)
+      south = Math.max(south, z)
+    }
+    // Leave room for the toolbar at right, the pin and the scale bar.
+    scale = Math.max(full, Math.min(1, (w - 132) / (east - west), (h - 146) / (south - north)))
+    cx = (west + east) / 2 + 18 / scale
+    cz = (north + south) / 2 - 10 / scale
+    render()
+  }
   function fit() {
+    showingRoute = false
     scale = full
-    cx = (left + right) / 2 + (touch() ? 15 / full : 0)
+    cx = (left + right) / 2 + (touch() && w >= h ? 15 / full : 0)
     cz = (top + bottom) / 2 + 10 / full
     render()
   }
   const visible = (x: number, y: number, p = 20) => x > -p && x < w + p && y > -p && y < h + p
+  // Keep the driving radar's palette independent of the full-screen map.
+  const mapRoads = ['#666e72', '#989f9f', '#dad7cc']
   function render() {
     if (el('pause').hidden) return
+    const ink = '#131719', amber = '#ffbc52'
     visibleSites.length = 0
     shields.length = 0
     captions.length = 0
@@ -308,22 +396,23 @@ export function atlas(
     if (canvas.style.cursor === 'pointer') canvas.style.cursor = ''
     const close = scale >= buildingZoom,
       mobile = touch()
+    const discover = discovery?.courses.some(course => !discovery?.unlocked(course))
     const help = mobile
       ? close
         ? 'Tap a street or building'
         : scale >= 0.36
           ? 'Zoom in for buildings'
-          : 'Tap a street · Pinch to zoom'
+          : discover ? 'Tap a flag for directions' : 'Tap a street · Pinch to zoom'
       : close
         ? 'Click a street or building  ·  Scroll to zoom  ·  Drag to pan'
         : scale >= 0.36
           ? 'Click a street  ·  Zoom in for buildings  ·  Drag to pan'
-          : cityHint
+          : discover ? 'Click a flag for directions  ·  Scroll to zoom  ·  Drag to pan' : cityHint
     if (hint.textContent !== help) hint.textContent = help
     const b = g.createLinearGradient(0, 0, w, h)
-    b.addColorStop(0, '#18233d')
-    b.addColorStop(0.55, '#21213e')
-    b.addColorStop(1, '#362443')
+    b.addColorStop(0, '#191e21')
+    b.addColorStop(0.55, '#1c2124')
+    b.addColorStop(1, '#282725')
     g.fillStyle = b
     g.fillRect(0, 0, w, h)
     const step = mobile
@@ -346,10 +435,16 @@ export function atlas(
       g.moveTo(0, z)
       g.lineTo(w, z)
     }
-    g.strokeStyle = '#a5b3ed12'
+    g.strokeStyle = '#e0e5df0d'
     g.lineWidth = 1
     g.stroke()
-    if (boundary?.length) {
+    if (corridor) {
+      g.save()
+      g.translate(w / 2 - cx * scale, h / 2 - cz * scale)
+      g.scale(scale, scale)
+      corridor.areas(g, scale)
+      g.restore()
+    } else if (boundary?.length) {
       poly(boundary)
       g.fillStyle = '#6e77ae16'
       g.fill()
@@ -361,12 +456,12 @@ export function atlas(
     }
     for (const l of features) {
       poly(l.ring)
-      g.fillStyle = l.type === 'water' ? '#345881' : '#315059'
+      g.fillStyle = l.type === 'water' ? '#274956' : '#354f46'
       g.fill()
     }
     if (scale >= 0.28 && map.parking) {
       const r = Math.max(w, h) / 2 / scale
-      g.fillStyle = '#4d4660'
+      g.fillStyle = '#3b4044'
       for (const surface of map.parking.surfaces.near(cx, cz, r)) {
         g.beginPath()
         for (const ring of surface) {
@@ -376,8 +471,31 @@ export function atlas(
         }
         g.fill('evenodd')
       }
+      // The route leads to the street. Select the actual workshop footprint too.
+      if (scale > .55) {
+        poly(bayOutline)
+        g.fillStyle = '#2e7877'
+        g.fill()
+        g.lineWidth = 1.5
+        g.strokeStyle = '#7dffe5'
+        g.stroke()
+        g.beginPath()
+        g.moveTo(...coord(...bayPoint(-3, 0)))
+        g.lineTo(...coord(...bayPoint(3, 0)))
+        g.lineWidth = 3
+        g.stroke()
+      }
       if (scale > 1.35) {
         g.beginPath()
+        if (preserve) {
+          for (const { first, edge, pitch, count, side } of vistaRows) {
+            for (let i = 0; i <= count; ++i) {
+              const u = first + i * pitch
+              g.moveTo(...coord(...vistaLot(u, edge)))
+              g.lineTo(...coord(...vistaLot(u - 3, edge - side * 5.2)))
+            }
+          }
+        }
         for (const [x, z, yaw, n] of map.parking.rows.near(cx, cz, r)) {
           const c = Math.cos(yaw),
             s = Math.sin(yaw)
@@ -388,21 +506,21 @@ export function atlas(
           }
         }
         g.lineWidth = 0.8
-        g.strokeStyle = '#b6b6d363'
+        g.strokeStyle = '#cfd5da82'
         g.stroke()
       }
     }
     if (scale >= 0.36) {
       for (const lot of local(outlines, cx, cz, Math.max(w, h) / 2 / scale + 420)) {
-        const mark = landmarkIds.has(lot.osmId)
+        const mark = landmarkIds.has(lot.osmId) || campusById.has(lot.osmId)
         if (!mark && !visible(...coord(...lot.ring[0]), scale * 260)) continue
         const site = close && streetAccess(lot)
         if (site) visibleSites.push(site)
         poly(lot.ring)
-        g.fillStyle = mark ? '#a1677966' : site ? '#82c7cf43' : '#7d82ab33'
+        g.fillStyle = mark ? '#ddab6a50' : site ? '#9cbcc348' : '#a5acaf35'
         g.fill()
         if (mark || site) {
-          g.strokeStyle = mark ? '#f1a38c80' : '#9aebe267'
+          g.strokeStyle = mark ? '#edc5939c' : '#b1d1d669'
           g.lineWidth = mark ? 1 : 0.8
           g.stroke()
         }
@@ -414,7 +532,7 @@ export function atlas(
     const lanes = new Path2D()
     const names = new Map<string, { x: number; y: number; score: number; angle: number; rank: number }>()
     const paths = [new Path2D(), new Path2D(), new Path2D()]
-    const highways = highwayLayers()
+    const highways = highwayLayers(ink, mapRoads)
     const markers: Place[] = specials.filter((p) => p.ref)
     const highlight = new Path2D()
     for (const r of roads) {
@@ -457,10 +575,10 @@ export function atlas(
       }
     }
     g.lineWidth = Math.max(1.1, 4.6 * scale)
-    g.strokeStyle = '#9391af'
+    g.strokeStyle = '#868e91'
     g.stroke(lanes)
     for (const i of [0, 1, 2]) {
-      g.strokeStyle = swatches[i]
+      g.strokeStyle = mapRoads[i]
       g.lineWidth = Math.max([0.92, 1.45, 2][i], scale * [6.6, 8, 9][i])
       g.stroke(paths[i])
     }
@@ -469,14 +587,15 @@ export function atlas(
     g.translate(w / 2 - cx * scale, h / 2 - cz * scale)
     g.scale(scale, scale)
     tracks(g, scale)
+    corridor?.highlight(g, scale)
     g.restore()
-    g.strokeStyle = '#feb074'
+    g.strokeStyle = '#de9164'
     g.lineWidth = Math.max(4, 10 * scale)
     g.stroke(highlight)
     // Orient one-way chevrons along the actual OSM direction. A cut at the
     // city buffer is also marked in the 3D scene.
     if (scale > 0.44) {
-      g.strokeStyle = '#222338ac'
+      g.strokeStyle = '#14191cba'
       g.lineWidth = Math.min(2, 1 + scale / 2)
       g.beginPath()
       for (const r of roads) {
@@ -510,18 +629,19 @@ export function atlas(
         g.fillRect(x - 3, y - 3, 6, 6)
       }
     }
+    const taken: number[][] = []
+    if (visible(...coord(0, 0), 36 * scale)) mapCrossings(g, map, scale, coord, taken)
     const route = selected ? preview : path
     if (route) {
       g.beginPath()
       for (const p of route.points) g.lineTo(...coord(p[0], p[1]))
       g.strokeStyle = ink
-      g.lineWidth = 8
+      g.lineWidth = 9
       g.stroke()
-      g.strokeStyle = mint
-      g.lineWidth = 4
+      g.strokeStyle = amber
+      g.lineWidth = 5
       g.stroke()
     }
-    const taken: number[][] = []
     const clear = (x: number, y: number, r: number, t: number) => {
       if (
         x < r + 4 ||
@@ -547,12 +667,13 @@ export function atlas(
       const [x, y] = coord(target.x, target.z)
       taken.push([x, y - 10, 12, 20])
     }
+    if (corridor && w >= 365 && h >= 240) taken.push([w < 540 ? 164 : 225, 24, w < 540 ? 118 : 184, 13])
     const area = target?.poi?.area
     if (area) {
       poly(area.ring)
-      g.fillStyle = '#5bffdc26'
+      g.fillStyle = '#ffbc5226'
       g.fill()
-      g.strokeStyle = '#5bffdcaa'
+      g.strokeStyle = '#ffbc52aa'
       g.lineWidth = 1.6
       g.stroke()
     }
@@ -561,9 +682,9 @@ export function atlas(
       const center = coord((left + right) / 2, (top + bottom) / 2)
       taken.push([...center, ((right - left) * scale) / 2, ((bottom - top) * scale) / 2])
       poly(lot.ring)
-      g.fillStyle = '#5bffdca0'
+      g.fillStyle = '#ffbc52b3'
       g.fill()
-      g.strokeStyle = mint
+      g.strokeStyle = amber
       g.lineWidth = 2
       g.stroke()
     }
@@ -584,7 +705,33 @@ export function atlas(
       g.restore()
       return true
     }
-    if (scale > 0.14) {
+    discovery?.paintPins(g, coord, clear, label)
+    if (region && corridor) {
+      const [px, py] = coord(region.peak[0], region.peak[1])
+      if (visible(px, py, 80)) {
+        g.beginPath()
+        g.moveTo(px, py - 8)
+        g.lineTo(px + 7, py + 5)
+        g.lineTo(px - 7, py + 5)
+        g.closePath()
+        g.lineWidth = 3
+        g.strokeStyle = ink
+        g.stroke()
+        g.fillStyle = '#fff2cc'
+        g.fill()
+        const name = (mobile ? 'Summit' : 'Sierra Road Summit') + ' · ' + Math.round(region.peak[2]) + ' m'
+        const span = name.length * 3.35 + 15
+        for (const dy of [18, -22, 38, -45, 55])
+          if (label(clamp(px, span, w - span), py + dy, name, 0, '#fff2cc', 12)) break
+        visiblePlaces.push(specials[1])
+      }
+      if (scale < 0.22) {
+        const [x, y] = coord(5900, 1300)
+        for (const dy of [0, -24, 24, -48])
+          if (label(x, y + dy, 'Sierra Vista Loop', 0, '#ffda88', mobile ? 12 : 15)) break
+      }
+    }
+    if (map.data.padRadius && scale > 0.14) {
       const [x, y] = coord(map.data.pad[0], map.data.pad[1])
       if (visible(x, y)) {
         g.fillStyle = '#ffa178'
@@ -613,9 +760,9 @@ export function atlas(
       if (!visible(x, y)) return
       const fuel = d.category === 'Fuel',
         center = !!d.area
-      const size = focus ? 14 : center || fuel ? 12 : 11
+      const size = focus ? 15 : 12
       const name = fuel && !focus ? d.name.split(' · ')[0] : d.name
-      const color = focus ? mint : fuel ? '#ffdc86' : center ? '#91efd7' : '#fff0d6'
+      const color = focus ? amber : fuel ? '#ffdc86' : center ? '#9adcd0' : '#fff0d6'
       const r = name.length * size * 0.265 + 6
       const u = clamp(x, r + 6, w - r - 6)
       for (const dy of focus ? [-22, 20, -44, 42] : [0, -14]) {
@@ -632,7 +779,7 @@ export function atlas(
         if (group || (d.category === 'Fuel' ? scale > 0.29 : d.area ? scale > 0.39 : scale > 1.04)) caption(d)
       }
     for (const m of specials) {
-      if (m.ref) continue
+      if (m.ref || (corridor && (m === specials[1] || (m === specials[2] && scale < .52)))) continue
       const [x, y] = coord(m.x, m.z)
       if (!visible(x, y) || !clear(x, y, 3, 3)) continue
       visiblePlaces.push(m)
@@ -641,9 +788,10 @@ export function atlas(
       g.lineWidth = 2
       g.strokeStyle = ink
       g.stroke()
-      g.fillStyle = peach
+      g.fillStyle = amber
       g.fill()
-      label(x, y - 15, m.label, 0, '#ffb5a9', 12)
+      if (m !== specials[0] || !corridor || scale >= .22)
+        label(x, y - 15, m.label, 0, '#ffdcab', 12)
     }
     for (const [name, p] of [...names].sort((a, b) => b[1].rank - a[1].rank || b[1].score - a[1].score)) {
       label(
@@ -651,7 +799,7 @@ export function atlas(
         p.y,
         streetLabel(name),
         p.angle,
-        p.rank === 2 ? '#f1edff' : '#d3d6fa',
+        p.rank === 2 ? '#fff9ef' : '#e6eaeb',
         p.rank === 2 ? 13 : 12,
       )
     }
@@ -662,7 +810,7 @@ export function atlas(
       g.arc(x, y, 4, 0, Math.PI * 2)
       g.fillStyle = ink
       g.fill()
-      g.strokeStyle = mint
+      g.strokeStyle = amber
       g.lineWidth = 2.5
       g.stroke()
     } else if (target) {
@@ -675,25 +823,25 @@ export function atlas(
       g.lineWidth = 3
       g.strokeStyle = ink
       g.stroke()
-      g.fillStyle = mint
+      g.fillStyle = amber
       g.fill()
       g.beginPath()
       g.arc(x, y - 17, 3, 0, Math.PI * 2)
       g.fillStyle = ink
       g.fill()
     }
+    if (w >= 365 && h >= 240) corridor?.legend(g, w < 540)
     carIcon(g, ax, ay, car.yaw, 1.06)
     g.textAlign = 'left'
     g.textBaseline = 'alphabetic'
     g.font = '600 11px "IBM Plex Mono"'
-    g.fillStyle = '#f2efff'
-    g.strokeStyle = '#e5e2f6'
+    g.fillStyle = '#f5f2e9'
     g.strokeStyle = ink
     g.lineWidth = 3
     const barY = h - (mobile ? 13 : 22)
     g.strokeText(lengthText(step), 20, barY - 11)
     g.fillText(lengthText(step), 20, barY - 11)
-    g.strokeStyle = '#e5e2f6'
+    g.strokeStyle = '#e5e6dd'
     g.lineWidth = 1.6
     g.beginPath()
     g.moveTo(20, barY - 5)
@@ -705,7 +853,7 @@ export function atlas(
     g.lineWidth = 3
     g.strokeText('N', 25, 28)
     g.fillText('N', 25, 28)
-    g.fillStyle = mint
+    g.fillStyle = amber
     g.beginPath()
     g.moveTo(28, 35)
     g.lineTo(34, 51)
@@ -717,10 +865,19 @@ export function atlas(
     return current()
   }
   const cityHall = buildings.find((b) => b.osmId === cityHallId)
-  function select(p?: Place, center = false, site?: Site) {
+  const library = buildings.find(b => b.osmId === libraryId)
+  function select(p?: MapPlace, centerView = false, site?: Site) {
+    if (!site && p?.label) {
+      const campus = campusSites.find(s => s.name === p.label)
+      const lot = campus && buildings.find(b => b.osmId === campus.id)
+      if (lot) site = streetAccess(lot) ?? undefined
+    }
+    showingRoute = false
+    selected = p
     if (!site && cityHall && (p?.label === 'Milpitas City Hall' || p?.poi?.merchant?.building === cityHallId))
       site = streetAccess(cityHall) ?? undefined
-    selected = p
+    if (!site && library && (p?.label === 'Milpitas Public Library' || p?.poi?.merchant?.building === libraryId))
+      site = streetAccess(library) ?? undefined
     selectedSite = site
     railSelection = site?.lot.osmId === 394227414 ? 'station' : p?.label ? railPlaces[p.label] : undefined
     viewButton.hidden = !site && !railSelection
@@ -734,13 +891,14 @@ export function atlas(
     else viewButton.innerHTML = buildingButton
     preview = null
     el('selection').hidden = !p
-    for (const btn of results.querySelectorAll('button'))
-      btn.classList.toggle(
-        'active',
-        btn.dataset.poi
-          ? btn.dataset.poi === p?.poi?.id
-          : btn.getAttribute('aria-label') === (p?.label ?? p?.road.name),
-      )
+    for (const btn of results.querySelectorAll('button')) {
+      const chosen = btn.dataset.poi
+        ? btn.dataset.poi === p?.poi?.id
+        : btn.getAttribute('aria-label') === (p?.label ?? p?.road.name)
+      btn.classList.toggle('active', chosen)
+      if (chosen) btn.setAttribute('aria-current', 'location')
+      else btn.removeAttribute('aria-current')
+    }
     if (p) {
       preview = index.route(position(), p)
       const road = p.road
@@ -760,6 +918,20 @@ export function atlas(
       el('placeInfo').textContent =
         description +
         (preview ? lengthText(preview.length) + ' by road' : 'No through route · Start here to explore')
+      el('travel').textContent = p.race ? 'Racing' : 'Start here'
+      if (p.race) {
+        const hint = discovery?.unlocked(p.race) ? 'Start flag' : 'Drive here to unlock'
+        el('placeInfo').textContent = hint + ' · ' + streetLabel(road.name) +
+          (preview ? ' · ' + lengthText(preview.length) : ' · No through route')
+      } else if (p === garageStop) {
+        el('placeInfo').textContent = 'Fictional workshop · Grand Teton Dr · Bay 01'
+      } else if (region && p === specials[0]) {
+        el('placeInfo').textContent = '24.8 km via Felter · Start here to drive the loop'
+      } else if (region && (p === specials[1] || p === specials[2])) {
+        el('placeInfo').textContent = p === specials[1]
+          ? '621 m · Sierra Rd · No roadside stopping'
+          : '4200 Sierra Rd · West entrance · One-way lot'
+      }
       const center = p.poi?.area ?? directory?.centers.find((c) => c.name === p.label)
       if (center && center.count) {
         const browse = document.createElement('button')
@@ -779,11 +951,13 @@ export function atlas(
         const { custom, roof, survey, height, rgb } = site.lot
         const info = document.createElement('span')
         info.id = 'buildingInfo'
-        const model = custom ? 'Custom model' : roof != null ? 'Fitted roof' : 'Modeled roof'
+        const model = custom || site.lot.osmId === libraryId ? 'Custom model' : roof != null ? 'Fitted roof' : 'Modeled roof'
         const size =
+          site.lot.osmId === libraryId ? '14.7 m tower' :
           survey != null ? survey.toFixed(1) + ' m measured' : height ? '~' + Math.round(height) + ' m' : ''
         info.textContent = size ? model + ' · ' + size : model
-        if (rgb != null) {
+        if (campusBuildings.has(site.lot.osmId)) info.textContent = 'Illustrated exterior'
+        else if (rgb != null) {
           const chip = document.createElement('i')
           chip.title = 'Roof color sampled from 2022 aerial imagery'
           chip.style.backgroundColor = '#' + rgb.toString(16).padStart(6, '0')
@@ -792,7 +966,33 @@ export function atlas(
         el('placeInfo').prepend(info)
       }
       ;(el('route') as HTMLButtonElement).disabled = !preview
-      if (center) {
+      // Measure after closing search and revealing the destination actions.
+      // A phone drawer or on-screen keyboard can change both dimensions.
+      if (centerView) resizeIfChanged()
+      if (centerView && site) {
+        const west = Math.min(p.x, site.left), east = Math.max(p.x, site.right)
+        const north = Math.min(p.z, site.top), south = Math.max(p.z, site.bottom)
+        scale = Math.max(full, Math.min(2.2, (w - 104) / (east - west), (h - 112) / (south - north)))
+        cx = (west + east) / 2 + 18 / scale
+        cz = (north + south) / 2
+      } else if (centerView && corridor && region && p === specials[0]) {
+        const routePoints = region.loop.map(i => points[i])
+        const xs = routePoints.map(p => p[0]), zs = routePoints.map(p => p[1])
+        const west = Math.min(...xs), east = Math.max(...xs), north = Math.min(...zs), south = Math.max(...zs)
+        scale = Math.max(full, Math.min((w - 120) / (east - west), (h - 155) / (south - north)))
+        cx = (east + west) / 2
+        cz = (north + south) / 2 + 10 / scale
+      } else if (centerView && p === preserve && vistaRoads?.length) {
+        // Show both mouths and the angled spaces on first selection.
+        scale = Math.min(2.85, (w - 48) / 130)
+        const [x, z] = vistaLot(31, -14)
+        cx = x
+        cz = z + (touch() ? 52 / scale : 0)
+      } else if (centerView && region && (p === specials[1] || p === specials[2] || p === specials[3])) {
+        cx = p.x
+        cz = p.z + (touch() ? 85 : 0)
+        scale = touch() ? .68 : .38
+      } else if (centerView) {
         cx = p.poi ? (p.poi.x + p.x) / 2 : p.x
         cz = p.poi ? (p.poi.z + p.z) / 2 : p.z
         scale = Math.max(touch() ? 1.5 : p.road.parking ? 1.02 : 0.68, Math.min(1.9, scale))
@@ -826,6 +1026,13 @@ export function atlas(
         if (!pattern || name.includes(pattern) || text(p.aliases ?? '').includes(pattern))
           hits.push({ name: p.label, resolve: () => p, rank: rank(name) })
       }
+    if (pattern && !group && !centerId) {
+      for (const c of discovery?.courses ?? []) {
+        const name = text(c.name)
+        if (name.includes(pattern) || pattern === 'races' || pattern === 'racing')
+          hits.push({ name: c.name, resolve: () => racePlace(c), rank: rank(name) })
+      }
+    }
     if (pattern || group) {
       const tokens = pattern.split(' ')
       for (const { d, name, tags } of searchData) {
@@ -854,7 +1061,7 @@ export function atlas(
     chips.className = 'categories'
     for (const g of groups) {
       const chip = document.createElement('button')
-      chip.textContent = g
+      chip.append(mapIcon(g), g)
       chip.type = 'button'
       chip.setAttribute('aria-pressed', String(group === g))
       chip.onclick = () => {
@@ -866,12 +1073,18 @@ export function atlas(
       chips.append(chip)
     }
     summary.append(chips)
-    if (pattern || group) summary.append(count + ' result' + (count === 1 ? '' : 's'))
+    const heading = document.createElement('div')
+    heading.className = 'mapCount'
+    heading.role = 'status'
+    heading.textContent = pattern || group ? count + ' result' + (count === 1 ? '' : 's') : 'Destinations'
+    browseDrawer.firstChild!.textContent = heading.textContent
+    summary.append(heading)
     const button = (s: string, f: () => Place, special = false, poi?: Destination) => {
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.setAttribute('aria-label', s)
       btn.className = special ? 'landmark' : ''
+      btn.tabIndex = results.childElementCount ? -1 : 0
       if (poi) {
         btn.dataset.poi = poi.id
         const info = document.createElement('div')
@@ -881,9 +1094,14 @@ export function atlas(
         info.append(sub)
         btn.append(info)
       } else btn.textContent = s
-      btn.addEventListener('click', () => {
+      btn.prepend(resultIcon(s, special, poi?.category))
+      btn.addEventListener('click', (event) => {
         if (touch()) searching(false)
         select(f(), true)
+        if (!event.detail) {
+          const action = (el('route') as HTMLButtonElement).disabled ? 'travel' : 'route'
+          el(action).focus({ preventScroll: true })
+        }
       })
       results.append(btn)
     }
@@ -921,11 +1139,12 @@ export function atlas(
         : search.clientWidth < 205
           ? 'Search streets'
           : 'Search streets or places'
-      : 'Search businesses, streets, addresses'
+      : 'Search places or streets'
   }
   function searching(value: boolean) {
     pause.classList.toggle('map-search', value)
     done.hidden = !value
+    browseDrawer.setAttribute('aria-expanded', String(value))
     if (!value) search.blur()
     keyboardSize()
     searchHint()
@@ -934,13 +1153,23 @@ export function atlas(
   search.addEventListener('focus', () => {
     if (touch()) searching(true)
   })
-  function open(nearby = false) {
+  function open(nearby: boolean | 'building' = false) {
+    pressedInMap = false
     searching(false)
     pointers.clear()
     drag = null
     canvas.style.cursor = ''
     el('cancelRoute').hidden = !active
+    routeName.textContent = active?.label ?? active?.road.name ?? ''
+    pause.classList.toggle('map-nearby', nearby === true)
     resize()
+    // A building visit moved the car. Keep the search and map framing,
+    // but recompute the route preview from the new road position.
+    if (nearby === 'building' && selected && selectedSite) {
+      select(selected, false, selectedSite)
+      viewButton.focus({ preventScroll: true })
+      return
+    }
     search.value = ''
     group = undefined
     canvas.setAttribute(
@@ -956,16 +1185,20 @@ export function atlas(
       cz = car.z
       scale = 2.4
       render()
-    } else fit()
+    } else if (active && path) frameRoute()
+    else fit()
   }
+  let followingLoop = false
   let arrival: Place | undefined
   function clear() {
+    followingLoop = false
     arrival = undefined
     active = undefined
     path = null
     next = 0
     el('cue').hidden = true
     el('cancelRoute').hidden = true
+    showingRoute = false
   }
   viewButton.onclick = () => {
     if (railSelection) {
@@ -976,23 +1209,46 @@ export function atlas(
     clear()
     viewBuilding(selectedSite.lot)
   }
-  function travelTo(p: Place) {
+  function travelTo(p: Place, resume = true) {
     clear()
     if (p.poi) arrival = p
-    drive(index.pose(p), p.road)
-    if (p.poi) toast(p.poi.name)
+    if (corridor && p === specials[0]) {
+      path = corridor.itinerary(p)
+      active = p
+      followingLoop = true
+      lastAttempt = car.odometer
+    }
+    const start = p === garageStop && garageSpawn ? garageSpawn : p === preserve && preserveSpawn ? preserveSpawn : p
+    drive(index.pose(start), start.road, resume)
+    if (!resume) return
+    if (p === garageStop) toast('Bay 01  /  Right in 20 m')
+    else if (p === preserve) toast('Sierra Vista  /  West entrance ahead')
+    else if (p.poi) toast(p.poi.name)
   }
   el('travel').onclick = () => {
-    if (selected) travelTo(selected)
+    if (selected?.race) showRace(selected.race.id)
+    else if (selected) travelTo(selected)
   }
-  el('route').onclick = () => {
+  function followSelection() {
     if (!selected || !preview) return
+    followingLoop = false
     path = preview
     arrival = undefined
     active = selected
     next = 0
     lastAttempt = car.odometer
     drive()
+  }
+  el('route').onclick = followSelection
+  function raceStarts(view: DiscoveryView, open: (id: string) => void) {
+    discovery = view
+    showRace = open
+  }
+  function raceRoute(course: Course) {
+    searching(false)
+    select(racePlace(course), true)
+    if (preview) followSelection()
+    else el('resume').focus({ preventScroll: true })
   }
   el('cancelRoute').onclick = () => {
     clear()
@@ -1004,13 +1260,8 @@ export function atlas(
     list()
     select()
   })
-  search.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      results.querySelector('button')?.click()
-    }
-  })
   const zoom = (factor: number, x = w / 2, y = h / 2) => {
+    showingRoute = false
     const old = scale
     scale = clamp(scale * factor, full * 0.9, touch() ? 5 : 3.25)
     cx += (x - w / 2) * (1 / old - 1 / scale)
@@ -1021,6 +1272,7 @@ export function atlas(
   el('plus').onclick = () => zoom(1.5)
   el('minus').onclick = () => zoom(1 / 1.5)
   el('locate').onclick = () => {
+    showingRoute = false
     cx = car.x
     cz = car.z
     scale = 1
@@ -1041,7 +1293,8 @@ export function atlas(
     searchHint()
     const fitted = scale === full
     if (!resizeIfChanged()) return
-    if (fitted && touch()) fit()
+    if (showingRoute) frameRoute()
+    else if (fitted) fit()
     else render()
   }
   new ResizeObserver(relayout).observe(canvas)
@@ -1091,7 +1344,7 @@ export function atlas(
     if (!drag) {
       if (e.pointerType !== 'touch') {
         hoverSite(buildingAt(e.offsetX, e.offsetY))
-        if (captionAt(e.offsetX, e.offsetY)) canvas.style.cursor = 'pointer'
+        if (discovery?.pinAt(e.offsetX, e.offsetY) || captionAt(e.offsetX, e.offsetY)) canvas.style.cursor = 'pointer'
       }
       return
     }
@@ -1099,6 +1352,7 @@ export function atlas(
     pointers.set(e.pointerId, { u: e.offsetX, v: e.offsetY })
     const { u, v, span } = gesture()
     if (!drag.moved && Math.hypot(u - drag.u, v - drag.v) < (e.pointerType === 'touch' ? 8 : 4)) return
+    showingRoute = false
     drag.moved = true
     if (pointers.size > 1) scale = clamp((drag.scale * span) / drag.span, full * 0.9, touch() ? 5 : 3.25)
     cx = clamp(drag.x + (drag.u - w / 2) / drag.scale - (u - w / 2) / scale, left, right)
@@ -1117,7 +1371,10 @@ export function atlas(
       const shield = shields.find((p) => Math.abs(p.x - x) * scale <= 16 && Math.abs(p.z - z) * scale <= 14)
       const site = buildingAt(e.offsetX, e.offsetY)
       const poi = captionAt(e.offsetX, e.offsetY)
-      if (shield) select(shield)
+      const race = discovery?.pinAt(e.offsetX, e.offsetY)
+      if (race) select(racePlace(race))
+      else if (garageStop && scale > .55 && onApron(x, z)) select(garageStop)
+      else if (shield) select(shield)
       else if (poi) select(approach(index, poi))
       else if (site) {
         // Keep the building viewer accessible while identifying the
@@ -1157,14 +1414,16 @@ export function atlas(
     const cue = el('cue')
     const road = current().road
     if (
-      Math.hypot(car.x - active.x, car.z - active.z) < 13 &&
+      (!followingLoop || next >= path!.roads.length - 2) &&
+      Math.hypot(car.x - active.x, car.z - active.z) <= (active.race ? discoveryRadius : 13) &&
+      (!active.race || (road === active.road && discovery?.unlocked(active.race))) &&
       (!active.road.parking || road.parking) &&
       road.deck === active.road.deck &&
       road.freeway === active.road.freeway &&
       (!road.freeway || road === active.road || road.way === active.road.way)
     ) {
       const destination = active
-      toast('Arrived  /  ' + (active.label ?? active.road.name))
+      if (!active.race) toast('Arrived  /  ' + (active.label ?? active.road.name))
       clear()
       if (destination.poi) arrival = destination
       return
@@ -1172,7 +1431,10 @@ export function atlas(
     let best = Infinity,
       k = next
     const nodes = path?.points ?? []
-    for (let i = next; i < Math.min(next + 12, nodes.length - 1); i++) {
+    // Hairpin bends can come close in plan. Advance locally even on a
+    // closed itinerary whose start and destination coincide.
+    const window = followingLoop ? 28 : 12
+    for (let i = next; i < Math.min(next + window, nodes.length - 1); i++) {
       const a = nodes[i],
         b = nodes[i + 1],
         dx = b[0] - a[0],
@@ -1186,11 +1448,23 @@ export function atlas(
     }
     next = k
     if (best > 20 && car.odometer - lastAttempt > 14) {
-      path = index.route(position(), active)
-      next = 0
-      lastAttempt = car.odometer
-      cue.hidden = true
-      return
+      if (followingLoop && path) {
+        // Reacquire the itinerary on a later bend without routing the
+        // driver directly back to the start halfway through a lap.
+        const near = path.roads.indexOf(road, next)
+        if (near >= 0) next = near
+        else {
+          cue.hidden = true
+          return
+        }
+        lastAttempt = car.odometer
+      } else {
+        path = index.route(position(), active)
+        next = 0
+        lastAttempt = car.odometer
+        cue.hidden = true
+        return
+      }
     }
     if (!path) return
     let name = active.label ?? active.road.name
@@ -1199,7 +1473,12 @@ export function atlas(
       turn = 0,
       fork = false
     for (let i = next + 1; i < nodes.length - 1; i++) {
-      const maneuver = index.maneuver(path, i)
+      const sameRoadBend = followingLoop && path.names[i - 1] === path.names[i]
+      const maneuver = !sameRoadBend && index.maneuver(path, i)
+      if (followingLoop && !sameRoadBend && !maneuver) {
+        name = path.names[i]
+        break
+      }
       if (maneuver) {
         turn = maneuver.turn
         fork = maneuver.fork
@@ -1230,7 +1509,7 @@ export function atlas(
     }
     cue.hidden = false
   }
-  function radar(c: CanvasRenderingContext2D) {
+  function radar(c: CanvasRenderingContext2D, course?: import('./race/course').Course) {
     gps()
     // Pull back at speed to show the next exit before the lanes split.
     const s = 1.12 - 0.4 * clamp((Math.abs(car.speed) - 14) / 23, 0, 1)
@@ -1294,8 +1573,39 @@ export function atlas(
       line.moveTo(a[0], a[1])
       line.lineTo(b[0], b[1])
     }
+    // The destination pin is on the approach. Mark the turn itself on the minimap.
+    const [doorX, doorZ] = bayPoint(0, 0)
+    if (Math.abs(car.x - doorX) < radius && Math.abs(car.z - doorZ) < radius) {
+      c.beginPath()
+      c.moveTo(...bayPoint(0, -15))
+      c.lineTo(doorX, doorZ)
+      c.strokeStyle = mint
+      c.lineWidth = 6
+      c.stroke()
+      c.beginPath()
+      for (const corner of bayOutline) c.lineTo(...corner)
+      c.closePath()
+      c.fillStyle = mint
+      c.fill()
+      c.strokeStyle = ink
+      c.lineWidth = 2
+      c.stroke()
+    }
     highways.paint(c, 1)
     if (map.rail?.nearby(car.x, car.z)) tracks(c, s)
+    if (course) {
+      c.beginPath()
+      for (const [x, z] of course.points) c.lineTo(x, z)
+      c.strokeStyle = mint
+      c.lineWidth = 15
+      c.stroke()
+      for (const gate of course.gates) {
+        c.beginPath()
+        c.arc(gate.x, gate.z, 15, 0, Math.PI * 2)
+        c.fillStyle = peach
+        c.fill()
+      }
+    }
     if (path) {
       c.beginPath()
       c.moveTo(car.x, car.z)
@@ -1332,15 +1642,18 @@ export function atlas(
     c.font = 'bold 27px Barlow'
     c.fillText('N', x, y + 9)
   }
-  function startAt(name: string) {
+  function startAt(name: string, resume = true) {
     const key = text(name)
     const p = specials.find(
-      (p) => text(p.label) === key || (p.ref && text(p.ref).replace(' ', '') === key.replace(' ', '')),
+      (p) => p.siteId === name || text(p.label) === key || (p.ref && text(p.ref).replace(' ', '') === key.replace(' ', '')),
     )
-    if (p) travelTo(p)
+    if (p) travelTo(p, resume)
     else {
-      const d = byId.get(name) ?? searchData.find((t) => t.name === key || t.name === 'the ' + key)?.d
-      if (d) travelTo(approach(index, d))
+      const d = byId.get(name) ?? searchData.find((t) =>
+        t.name === key || t.name === 'the ' + key ||
+        (t.d.merchant?.building && campusById.has(t.d.merchant.building) && text(t.d.merchant.name) === key)
+      )?.d
+      if (d) travelTo(approach(index, d), resume)
     }
   }
   // Keep the frame loop independent of the number of directory records.
@@ -1370,5 +1683,5 @@ export function atlas(
     }
     return fallback
   }
-  return { open, radar, clear, startAt, parkingLabel, routePoints: () => path?.points }
+  return { open, radar, clear, startAt, parkingLabel, raceStarts, raceRoute, routePoints: () => path?.points }
 }

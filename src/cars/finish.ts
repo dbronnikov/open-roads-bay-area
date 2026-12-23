@@ -8,7 +8,7 @@ export const solid = (color: string) => new T.MeshBasicMaterial({ color, side: T
 // The city has a procedural sky and no environment map. Sample a compact
 // sunset and skyline in the reflected direction, keeping highlights in world
 // space as the car changes heading. All mixing below is in linear colour.
-function enamel(color: string, kind: 'paint' | 'glass' | 'metal' | 'screen', height: number) {
+function enamel(color: string, kind: 'paint' | 'glass' | 'metal' | 'screen', height: number, local = false) {
   return new T.ShaderMaterial({
     uniforms: { tint: { value: new T.Color(color) }, height: { value: height } },
     defines: { [kind.toUpperCase()]: 1 },
@@ -26,7 +26,7 @@ function enamel(color: string, kind: 'paint' | 'glass' | 'metal' | 'screen', hei
         eye=cameraPosition-p.xyz;
         n=inverseTransformDirection(normalMatrix*normal,viewMatrix);
         h=position.y/height;
-        gl_Position=projectionMatrix*viewMatrix*p;
+        gl_Position=projectionMatrix*${local ? '(modelViewMatrix*vec4(position,1.))' : 'viewMatrix*p'};
       }`,
     fragmentShader: `
       uniform vec3 tint;
@@ -81,11 +81,14 @@ function enamel(color: string, kind: 'paint' | 'glass' | 'metal' | 'screen', hei
   })
 }
 export function finishes(d: Design) {
+  // Match the standard material's camera-relative vertex transform. Resolving
+  // deltas in the world frame can put the painted skin through the lamp map.
+  const local = d.id === 'frs' || d.id === 'miata' || d.id === 's2000'
   return {
-    paint: enamel(d.spec.color, 'paint', d.H),
-    chrome: enamel('#ffffff', 'metal', d.H),
-    glass: enamel('#12182a', 'glass', d.H),
-    screen: enamel('#273657', 'screen', d.H),
+    paint: enamel(d.spec.color, 'paint', d.H, local),
+    chrome: enamel('#ffffff', 'metal', d.H, local),
+    glass: enamel('#12182a', 'glass', d.H, local),
+    screen: enamel('#273657', 'screen', d.H, local),
     black: matte('#141521'),
     trim: matte('#292b39'),
     gap: solid('#191427'),

@@ -1,0 +1,59 @@
+/* The same camera control handles touch, mouse and keyboard. Keep it clear
+   of the independent Garage, route, map and Handbrake controls. */
+html:not(.touch-ui) body:not(.viewing) #touchTools {
+  position: absolute;
+  display: block;
+  left: calc(3.1vw + 147px);
+  top: calc(3.9vh + 4.5 * var(--s) + 14px);
+}
+html:not(.touch-ui) #touchTools > :not(#cameraPad) {
+  display: none;
+}
+html:not(.touch-ui) #cameraPad {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #171630cf;
+  color: white;
+  border: 1px solid #ffffff52;
+  border-radius: 11px;
+  padding: 0 12px;
+  box-shadow: 0 3px 12px #17153238;
+  height: 42px;
+  font: 700 15px Barlow;
+  cursor: pointer;
+  pointer-events: auto;
+}
+html:not(.touch-ui) #cameraPad:hover {
+  background: #2b2c50;
+  border-color: var(--mint);
+}
+html:not(.touch-ui) #cameraPad svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 2;
+}
+html:not(.touch-ui) #cameraPad::before {
+  content: attr(data-view);
+  order: 1;
+}
+html:not(.touch-ui) #cameraPad::after {
+  content: 'C';
+  order: 2;
+  border: 1px solid #ffffff69;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font: 600 13px 'IBM Plex Mono';
+}
+.touch-ui #hud #touchTools #cameraPad:not([data-view='Chase']) {
+  color: var(--mint);
+  border-color: #60ffe391;
+}
+html:not(.touch-ui) #hud[data-camera='cockpit'] #guide {
+  display: none;
+}
+html:not(.touch-ui) #hud[data-camera='cockpit'] #dash {
+  --s: min(0.74vw, 1.26vh);
+}

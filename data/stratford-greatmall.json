@@ -1,0 +1,35 @@
+{
+  "name": "Stratford School Great Mall Parkway",
+  "address": "341 Great Mall Parkway, Milpitas, CA",
+  "asOf": "2026-12-12",
+  "model": "src/stratfordGreatMall.ts",
+  "scope": "Public road views from Great Mall Parkway and Montague Expressway. Original glass shader and geometry. No image assets, interiors, students or access features. Only way 157809688 is replaced. The neighboring Prep building at 1323 Great Mall Drive stays unchanged.",
+  "geography": {
+    "building": "https://www.openstreetmap.org/way/157809688",
+    "credit": "Mapped footprints and roads © OpenStreetMap contributors. The footprint-linked database remains available under ODbL 1.0.",
+    "terms": "https://www.openstreetmap.org/copyright",
+    "local": ["public/data/buildings.manifest.json", "public/data/roads.manifest.json", "public/data/lidar.manifest.json", "public/data/roof-shapes.manifest.json", "public/data/roof-colors.manifest.json"],
+    "aerial": "USDA NAIP 2022 via California Department of Fish and Wildlife, public domain. Confirmed building orientation, roadside setback and planted margins. Use v13 baked roof tint.",
+    "service": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer",
+    "lidar": "USGS 3DEP California Santa Clara County 2020, Sanborn Map Company and NOAA OCM, public domain",
+    "metadata": "https://www.fisheries.noaa.gov/inport/item/64802",
+    "measurements": "20,037 class 6 samples inside the v13 outline. For roof height estimates subtract 13.76 m NAVD88. Median of 5,536 west samples is 5.73 m and median of 8,784 east samples is 8.87 m above that datum. Approximate 3.14 m step. Based on 13 cross-sections, transition about 28.3 m east along the local axis. Snap to the 27.82 m mapped jog. Simplify a small recess and add shallow parapets."
+  },
+  "references": [
+    {
+      "url": "https://www.stratfordschools.com/schools/northern-california/south-bay/milpitas-great-mall-parkway/",
+      "corroboration": "https://www.stratfordschools.com/dma-landing/milpitas/",
+      "evidence": "Official school and Milpitas listings identify the preschool and elementary campus at 341 separately from Stratford Prep."
+    },
+    {
+      "url": "https://sjpsigns.com/stratford-school-milpitas-ca/",
+      "corroboration": "https://www.homes.com/school/milpitas-ca/stratford-school-milpitas-great-mall-parkway-school/rtcj1xs9q343e/",
+      "evidence": "Sign contractor portfolio and indexed exterior photo descriptions support white STRATFORD SCHOOL lettering and a crest on dark high fascia, blue reflective glass and light horizontal members. Exact face and placement remain unverified. Physical lettering, numbers and crests are omitted."
+    },
+    {
+      "url": "https://www.milpitas.gov/ArchiveCenter/ViewFile/Item/144#page=7",
+      "evidence": "City sign permit B-SG16-0042 of July 2016 links SJP Signs and four illuminated signs with 341 Great Mall Parkway. The permit alone cannot establish present installation or condition."
+    }
+  ],
+  "limits": "The sign portfolio, school and indexed images are factual references only. No permission to redistribute them is assumed. The glazing grid, simulated tree reflections, canopy, roof equipment and plantings are estimates. Ground and traffic data are unchanged. No Prep exterior references were used."
+}

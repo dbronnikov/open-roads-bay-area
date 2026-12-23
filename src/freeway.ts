@@ -1,380 +1,12 @@
+import { jacklinScreen } from './jacklinScreen'
+import { coyoteSigns } from './coyoteSigns'
+import { calaverasEdges, replacesEdge, type EdgeSegment } from './calaverasEdges'
 import * as T from 'three'
 import type { Batches } from './batch'
 import type { Flat } from './ground'
-import { segDist, type Lot, type Point, type Road, type Segment, type Terrain } from './map'
-import { halo, sign, streetName } from './signs'
+import { bucket, segDist, type Lot, type Point, type Segment, type Terrain } from './map'
 
-type Block = (x: number, z: number, w: number, d: number, yaw?: number) => void
-type Panel = { route?: string; cities: string[]; exit?: string; turn?: number; drop?: boolean }
-type Gantry = { left: Panel; right?: Panel; legs: number[] }
-type XY = [number, number]
-
-const cream = '#fffbe5',
-  green = '#00684f',
-  gold = '#ffc53b'
-const steel = '#988c9c',
-  iron = '#595569',
-  alloy = '#c4b9b5'
-
-function through(s: Segment): Panel {
-  const east = s.dx > 0,
-    north = s.dz < 0
-  const ref = s.road.ref
-  if (ref === 'CA 237')
-    return { route: east ? 'CA 237 East' : 'CA 237 West', cities: [east ? 'Milpitas' : 'Mountain View'] }
-  const city = north ? (ref === 'I 880' ? 'Oakland' : 'Sacramento') : 'San Jose'
-  return { route: ref + (north ? ' North' : ' South'), cities: [city] }
-}
-
-function exit(road: Road, turn: number, drop: boolean): Panel {
-  const cities = (road.destination ?? '')
-    .split(';')
-    .filter(Boolean)
-    .map((s) => streetName(s.trim()).replace(' Expressway', ' Expwy').replace(' Parkway', ' Pkwy'))
-  const routes = road.destRef?.split(';')
-  const route = routes && routes.length > 1 ? routes[0].split(' ').slice(0, 2).join(' ') : routes?.[0]
-  return { cities: cities.slice(0, 2), route, turn, exit: road.exit, drop }
-}
-
-function side(s: Segment, t: number, u: number): XY {
-  return [s.a[0] + t * s.dx - (u * s.dz) / s.l, s.a[1] + t * s.dz + (u * s.dx) / s.l]
-}
-
-function supportsAt(map: Terrain, s: Segment) {
-  const [x, z] = side(s, 0.5, 0)
-  const offset = s.road.width / 2 + 0.97
-  if (map.near(x, z).some((r) => r.road.deck && segDist(r, x, z) < r.road.width / 2 + offset + 5)) return []
-  return [-offset, offset].filter((u) => map.closest(...side(s, 0.5, u)).margin > 0.48)
-}
-
-// Walk upstream on the actual carriageway. This keeps advance signs on the
-// approach, even with several intervening way splits or a curved alignment.
-function guides(map: Terrain, previous: Map<Point, Segment>, next: Map<Point, Segment>) {
-  const result = new Map<Segment, Gantry>()
-  const noses = new Map<Segment, Panel>()
-  for (const { p, arms } of map.junctions) {
-    const approach = previous.get(p)
-    if (approach?.road.freeway !== 'main') continue
-    const forward = arms.filter((s) => s.a === p && s.road.freeway)
-    const ramp = forward.find((s) => s.road.freeway === 'ramp' && s.road.ref !== approach.road.ref)
-    const onward = forward.find((s) => s !== ramp)
-    if (!ramp || !onward) continue
-    const turn = Math.sin(ramp.heading - onward.heading) < 0 ? -1 : 1
-    const diverge = exit(ramp.road, turn, approach.road.lanes > onward.road.lanes)
-    const keep = onward.road.freeway === 'main' ? through(approach) : exit(onward.road, -turn, false)
-    // Put the exit marker behind the painted gore, where there's room
-    // between the diverging lanes for the panel and its crash cushions.
-    let ahead = 0
-    for (let s: Segment | undefined = ramp; s?.road.freeway === 'ramp' && ahead < 245; s = next.get(s.b)) {
-      ahead += s.l
-      if (s.road.deck) continue
-      const [x, z] = side(s, 0.5, -turn * (s.road.width / 2 + 2.48))
-      if (map.closest(x, z).margin < 2.2 || map.parking?.contains(x, z)) continue
-      noses.set(s, diverge)
-      break
-    }
-    let candidate: { seg: Segment; legs: number[]; score: number } | undefined
-    let d = 0
-    for (
-      let s: Segment | undefined = approach;
-      s && s.road.freeway === 'main' && d < 230;
-      s = previous.get(s.a)
-    ) {
-      d += s.l
-      if (s.road.deck || d < 45 || result.has(s)) continue
-      const legs = supportsAt(map, s)
-      if (!legs.length) continue
-      const score = Math.abs(d - 135) + (legs.length === 1 ? 45 : 0)
-      if (!candidate || score < candidate.score) candidate = { seg: s, legs, score }
-    }
-    if (candidate)
-      result.set(candidate.seg, {
-        left: turn < 0 ? diverge : keep,
-        right: turn < 0 ? keep : diverge,
-        legs: candidate.legs,
-      })
-  }
-  // CA-237 west begins with a stack of connecting ramps. Confirm the
-  // through route after the merge, before the western edge of the map.
-  for (const s of previous.values()) {
-    if (s.road.ref !== 'CA 237' || s.road.freeway !== 'main' || s.dx >= 0 || s.road.deck) continue
-    const distance = (s.road.station ?? 0) + s.at
-    if (distance <= 116 && distance + s.l > 116) {
-      const legs = supportsAt(map, s)
-      if (legs.length) result.set(s, { left: through(s), legs })
-    }
-  }
-  return { signs: result, noses }
-}
-
-// Draw route shields and arrows as paths. They stay sharp on approach and
-// don't depend on font coverage for highway symbols.
-function artwork(panel: Panel, w: number, h: number, marker = false) {
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(w * (marker ? 150 : 96))
-  canvas.height = Math.round((canvas.width * h) / w)
-  const g = canvas.getContext('2d')!
-  const scale = canvas.width / w
-  g.scale(scale, scale)
-  const text = (label: string, x: number, y: number, size: number, max: number, color = cream) => {
-    g.font = '700 ' + size + 'px Barlow, Arial, sans-serif'
-    g.fillStyle = color
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.fillText(label, x, y - size * 0.04, max)
-  }
-  function badge(ref: string, x: number, y: number, size: number) {
-    const [route, number, dir] = ref.split(' ')
-    g.save()
-    g.translate(x, y)
-    g.scale(size, size)
-    g.lineWidth = 0.034
-    g.strokeStyle = cream
-    g.lineJoin = 'round'
-    const state = route === 'CA'
-    if (state) {
-      g.beginPath()
-      g.moveTo(-0.48, -0.36)
-      g.quadraticCurveTo(0, -0.6, 0.48, -0.36)
-      g.lineTo(0.54, 0.17)
-      g.quadraticCurveTo(0, 0.79, -0.54, 0.17)
-      g.closePath()
-      g.fillStyle = '#006048'
-      g.fill()
-      g.stroke()
-      text('CALIFORNIA', 0, -0.24, 0.128, 0.82)
-    } else {
-      g.beginPath()
-      g.moveTo(0, -0.49)
-      g.quadraticCurveTo(-0.22, -0.4, -0.48, -0.5)
-      g.bezierCurveTo(-0.66, -0.1, -0.48, 0.39, 0, 0.5)
-      g.bezierCurveTo(0.48, 0.39, 0.66, -0.1, 0.48, -0.5)
-      g.quadraticCurveTo(0.22, -0.4, 0, -0.49)
-      g.closePath()
-      g.fillStyle = '#163e8c'
-      g.fill()
-      g.save()
-      g.clip()
-      g.fillStyle = '#c43041'
-      g.fillRect(-0.6, -0.5, 1.2, 0.3)
-      g.fillStyle = cream
-      g.fillRect(-0.6, -0.214, 1.2, 0.025)
-      g.restore()
-      g.stroke()
-      text('INTERSTATE', 0, -0.325, 0.134, 0.88)
-    }
-    text(number, 0, 0.079, 0.485, 0.86)
-    if (dir) text(dir.toUpperCase(), 1.64, 0, 0.54, 1.93)
-    g.restore()
-  }
-  function arrow(x: number, y: number, turn = 0, color = cream) {
-    g.save()
-    g.translate(x, y)
-    g.rotate(turn ? turn * -Math.PI * 0.74 : 0)
-    g.fillStyle = color
-    g.beginPath()
-    g.moveTo(-0.12, -0.35)
-    g.lineTo(0.12, -0.35)
-    g.lineTo(0.12, -0.06)
-    g.lineTo(0.4, -0.06)
-    g.lineTo(0, 0.37)
-    g.lineTo(-0.4, -0.06)
-    g.lineTo(-0.12, -0.06)
-    g.closePath()
-    g.fill()
-    g.restore()
-  }
-
-  const tint = g.createLinearGradient(0, 0, 0, h)
-  tint.addColorStop(0, '#005442')
-  tint.addColorStop(0.68, green)
-  tint.addColorStop(1, '#107a60')
-  g.fillStyle = tint
-  g.fillRect(0, 0, w, h)
-  g.strokeStyle = cream
-  g.lineWidth = 0.055
-  g.beginPath()
-  g.roundRect(0.09, 0.09, w - 0.18, h - 0.18, 0.15)
-  g.stroke()
-  if (marker && panel.turn) {
-    text(panel.exit ? 'EXIT ' + panel.exit : 'EXIT', w / 2, 0.53, 0.72, w - 0.39)
-    arrow(w / 2, 1.26, panel.turn)
-  } else if (marker) {
-    if (panel.route) badge(panel.route, w / 2 - 0.8, h * 0.5, 0.78)
-  } else {
-    const { cities, route, turn, drop } = panel
-    if (route) {
-      const direction = route.split(' ').length > 2
-      const size = cities.length > 1 ? 0.98 : 1.22
-      badge(route, w / 2 - (direction ? size : 0), 0.23 + size * 0.5, size)
-    }
-    const top = route ? (cities.length > 1 ? 1.22 : 1.5) : 0.28
-    const interval = (h - top - 1.02) / Math.max(1, cities.length)
-    cities.forEach((name, i) =>
-      text(name, w / 2, top + interval * (i + 0.5), Math.min(0.91, interval * 0.97), w - 0.62),
-    )
-    if (turn) {
-      const y = h - 0.58
-      if (drop) {
-        g.fillStyle = gold
-        g.fillRect(0.14, h - 1.06, w - 0.28, 0.92)
-        text('EXIT', w * 0.26, y, 0.64, w * 0.29, '#211d2d')
-        text('ONLY', w * 0.74, y, 0.64, w * 0.31, '#211d2d')
-      }
-      arrow(w * 0.5, y, turn, drop ? '#211d2d' : cream)
-    } else {
-      arrow(w * 0.29, h - 0.58)
-      arrow(w * 0.71, h - 0.58)
-    }
-  }
-  const texture = new T.CanvasTexture(canvas)
-  texture.colorSpace = T.SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
-}
-
-// A sign face owns its GPU texture for exactly the lifetime of its district.
-function face(
-  batch: Batches,
-  panel: Panel,
-  x: number,
-  y: number,
-  z: number,
-  yaw: number,
-  w: number,
-  h: number,
-  marker = false,
-) {
-  const texture = artwork(panel, w, h, marker)
-  const board = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: texture }))
-  board.position.set(x, y, z)
-  board.rotation.y = yaw
-  board.userData.release = () => {
-    texture.dispose()
-    board.material.dispose()
-  }
-  batch.attach(board)
-}
-
-function gantry(map: Terrain, batch: Batches, block: Block, s: Segment, plan: Gantry) {
-  const [x, z] = side(s, 0.5, 0),
-    y = map.height(x, z),
-    yaw = -s.heading
-  const add = batch.frame(x, y, z, yaw)
-  const at = (u: number, h: number, t: number) => [
-    x + Math.cos(yaw) * u + Math.sin(yaw) * t,
-    y + h,
-    z - Math.sin(yaw) * u + Math.cos(yaw) * t,
-  ]
-  const half = s.road.width / 2 + 1
-  const w = Math.min(8.6, half - 0.85),
-    h = 3.8,
-    offset = half * 0.49
-  for (const u of plan.legs) {
-    const [a, b] = side(s, 0.5, u),
-      foot = map.height(a, b) - y
-    block(a, b, 0.93, 1.51, yaw)
-    add('box', u, foot + 0.35, 0, 0.94, 1.36, 1.53, '#968594')
-    add('box', u, foot + 1.08, 0, 0.81, 0.12, 1.48, iron)
-    for (const side of [-1, 1])
-      add('cylinder', u, (foot + 9.63) / 2, side * 0.49, 0.33, 7.52 - foot, 0.33, steel)
-    for (let i = 0; i < 6; i++)
-      batch.beam(
-        at(u, foot + 1.18 + (i * (7.4 - foot)) / 6, i % 2 ? 0.49 : -0.49),
-        at(u, foot + 1.18 + ((i + 1) * (7.4 - foot)) / 6, i % 2 ? -0.49 : 0.49),
-        0.108,
-        alloy,
-      )
-  }
-  if (plan.legs.length === 1) {
-    const u = plan.legs[0]
-    for (const t of [-0.49, 0.49]) batch.beam(at(u, 3.48, t), at(u * 0.71, 7.06, t), 0.275, steel)
-  }
-  const bays = Math.ceil(half)
-  // Box truss with four chords, alternating diagonal tubes and tie plates.
-  for (const t of [-0.49, 0.49]) {
-    for (const h of [7.06, 8.58]) batch.beam(at(-half - 0.23, h, t), at(half + 0.23, h, t), 0.217, steel)
-    for (let i = 0; i < bays; i++) {
-      const u = half * ((i * 2) / bays - 1)
-      batch.beam(
-        at(u, i % 2 ? 8.58 : 7.06, t),
-        at(u + (2 * half) / bays, i % 2 ? 7.06 : 8.58, t),
-        0.111,
-        alloy,
-      )
-      if (t < 0) add('box', u, 7.06, 0, 0.12, 0.13, 1.17, iron)
-    }
-  }
-  add('box', 0, 5.78, 0.44, 2 * half, 0.13, 1.17, iron)
-  add('box', 0, 5.85, 0.96, 2 * half, 0.1, 0.14, alloy)
-  for (const [i, panel] of [plan.left, plan.right].entries()) {
-    if (!panel) continue
-    const u = !plan.right ? 0 : i ? offset : -offset
-    add('box', u, 7.86, 0.733, w + 0.06, h + 0.06, 0.157, '#405464')
-    const [a, b, c] = at(u, 7.86, 0.852)
-    face(batch, panel, a, b, c, yaw, w, h)
-    for (const k of [-1, 1]) {
-      const q = u + k * w * 0.248
-      add('box', q, 7.86, 0.61, 0.145, h + 0.05, 0.14, alloy)
-      // Short outriggers carry the sign-wash luminaires below each panel.
-      add('box', q, 5.79, 1.35, 0.11, 0.104, 1.28, steel)
-      add('box', q, 5.84, 1.91, 1.1, 0.187, 0.35, iron)
-      add('box', q, 5.94, 1.91, 0.95, 0.043, 0.3, '#ffe7b1', 0, true)
-    }
-    if (panel.exit || panel.turn === -1) {
-      const tab = panel.exit ? 'EXIT ' + panel.exit : 'LEFT'
-      const left = panel.turn === -1
-      const width = left ? 2.37 : 3.53
-      const local = u + ((left ? -1 : 1) * (w - width)) / 2
-      add('box', local, 10.21, 0.73, width + 0.04, 0.94, 0.166, iron)
-      const [x, y, z] = at(local, 10.21, 0.854)
-      sign(batch, x, y, z, yaw, width, 0.9, tab, left ? gold : green, left ? '#282333' : cream)
-    }
-  }
-}
-
-function exitMarker(map: Terrain, batch: Batches, block: Block, s: Segment, panel: Panel) {
-  const [x, z] = side(s, 0.5, -panel.turn! * (s.road.width / 2 + 2.48))
-  const y = map.height(x, z),
-    yaw = -s.heading,
-    add = batch.frame(x, y, z, yaw)
-  for (const u of [-0.74, 0.74]) add('box', u, 1.04, 0, 0.126, 2.56, 0.12, iron)
-  add('box', 0, 2.61, 0, 2.69, 1.9, 0.13, steel)
-  face(batch, panel, x + 0.11 * Math.sin(yaw), y + 2.61, z + 0.11 * Math.cos(yaw), yaw, 2.63, 1.84, true)
-  for (const [u, t] of [
-    [-0.46, 0.57],
-    [0.46, 0.57],
-    [0, 1.33],
-  ]) {
-    add('cylinder', u, 0.34, t, 0.84, 0.9, 0.84, '#ffb227')
-    add('cylinder', u, 0.79, t, 0.87, 0.086, 0.87, iron)
-    add('cylinder', u, 0.55, t, 0.86, 0.145, 0.86, cream, 0, true)
-  }
-  block(x + 0.66 * Math.sin(yaw), z + 0.66 * Math.cos(yaw), 1.83, 2.23, yaw)
-}
-
-function light(map: Terrain, batch: Batches, decor: Flat, block: Block, s: Segment, t: number) {
-  const [x, z] = side(s, t, s.road.width / 2 + 1.52)
-  if (map.closest(x, z).margin < 0.86 || map.parking?.contains(x, z)) return
-  if (map.near(x, z).some((r) => r.road.deck && segDist(r, x, z) < r.road.width / 2 + 5)) return
-  const y = map.height(x, z),
-    yaw = -s.heading,
-    add = batch.frame(x, y, z, yaw)
-  const h = s.road.freeway === 'main' ? 12.5 : 10.4
-  add('cylinder', 0, 0.23, 0, 0.61, 0.91, 0.61, '#968693')
-  add('cylinder', 0, 2.11, 0, 0.278, 3.16, 0.278, steel)
-  add('cylinder', 0, (h + 3.15) / 2, 0, 0.188, h - 3.92, 0.188, steel)
-  const [a, b] = side(s, t, s.road.width / 2 - 0.61)
-  batch.beam([x, y + h - 1.79, z], [a, y + h, b], 0.152, steel)
-  add('box', -2.92, h, 0, 1.73, 0.147, 0.147, steel)
-  add('box', -3.88, h, 0, 1.45, 0.25, 0.52, iron)
-  add('box', -3.88, h - 0.143, 0, 1.31, 0.108, 0.47, '#ffefce', 0, true)
-  const [u, v] = side(s, t, s.road.width / 2 - 2.36)
-  halo(batch, u, y + h - 0.27, v, 4.27, '#ffac5e', 0.86)
-  decor.lights.push([u, v, 15.5])
-  block(x, z, 0.3, 0.3)
-}
-
+type Block = (x: number, z: number, w: number, d: number, yaw?: number, rail?: boolean) => void
 // Cross sections (outward offset, height, tint on the face above). A cast
 // concrete profile on the median and two folded ridges in the steel rail.
 const divider = [
@@ -394,6 +26,29 @@ const rail = [
   [-0.04, 0.67, 0xaa9fb0],
   [0.036, 0.75, 0xe6d0c0],
   [0.126, 0.75, 0],
+]
+const pairedRail = [
+  [-0.17, 0.41, 0x807890],
+  [-0.26, 0.48, 0xd1bdad],
+  [-0.17, 0.57, 0x65637b],
+  [-0.26, 0.67, 0xaf9fae],
+  [-0.18, 0.75, 0xddcfbd],
+  [0.18, 0.75, 0xaf9fae],
+  [0.26, 0.67, 0x65637b],
+  [0.17, 0.57, 0xd1bdad],
+  [0.26, 0.48, 0x807890],
+  [0.17, 0.41, 0],
+]
+// Coyote Creek bridge parapet, fitted inside the steel rail envelope.
+// Only the profile changes. Keep the rail solver's original center and width.
+const parapet = [
+  [-0.10, -0.20, 0x655f6c],
+  [-0.10, 0.12, 0x948b8b],
+  [-0.04, 0.36, 0xaaa19e],
+  [-0.02, 0.85, 0xd6c7b4],
+  [-0.04, 0.89, 0xffe6c8],
+  [0.10, 0.89, 0x887f88],
+  [0.10, -0.20, 0],
 ]
 const paint = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
 
@@ -464,14 +119,46 @@ function barriers(batch: Batches, block: Block, x: number, z: number) {
     colors: number[] = [],
     indices: number[] = []
   const color = new T.Color()
-  function span(s: Segment, a: Row, b: Row, dir: number, main: boolean) {
-    const median = main && dir < 0
-    const shape = median ? divider : rail
+  let screen: ReturnType<typeof jacklinScreen> | undefined
+  function span(s: Segment, a: Row, b: Row, dir: number, main: boolean, local?: EdgeSegment) {
+    const median = local ? local.material === 'concrete' : main && dir < 0
+    const pair = local?.material === 'paired'
+    const xMid = (a.x + b.x) / 2
+    const bridge = main && s.road.ref === 'CA 237' && dir > 0 &&
+      (s.dx > 0 ? xMid > -3817 && xMid < -3717 : xMid > -3754 && xMid < -3689)
+    // South edge of the McCarthy exit, beside the paved path.
+    const fence = dir > 0 && xMid > -3970 && xMid < -3696 &&
+      [5019868, 26297399, 393495076].includes(s.road.way)
+    const shape = bridge || fence ? parapet : median ? divider : pair ? pairedRail : rail
     const dx = b.x - a.x,
       dz = b.z - a.z
     const length = Math.hypot(dx, dz)
-    if (length < 0.2) return
-    block((a.x + b.x) / 2, (a.z + b.z) / 2, median ? 0.61 : 0.2, length, -Math.atan2(dx, -dz))
+    if (length < (local ? 0.04 : 0.2)) return
+    const yaw = -Math.atan2(dx, -dz)
+    block(
+      (a.x + b.x) / 2,
+      (a.z + b.z) / 2,
+      local?.width ?? (median ? 0.61 : 0.2),
+      length,
+      yaw,
+      local?.material !== 'cushion',
+    )
+    if (main && dir > 0 && s.road.ref === 'I 680' && s.dz > 0 &&
+      (screen ??= jacklinScreen(x, z)).span(s, a, b)) return
+    if (local?.material === 'cushion') {
+      const n = Math.ceil(length / 0.94)
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n
+        const add = batch.frame(a.x + dx * t, a.y + (b.y - a.y) * t, a.z + dz * t, yaw)
+        add('cylinder', 0, 0.43, 0, 0.86, 0.91, 0.86, '#383744')
+        add('cylinder', 0, 0.89, 0, 0.88, 0.07, 0.88, '#59515b')
+        if (local.at < 0.1 && !k) {
+          add('box', 0, 0.51, 0.43, 0.86, 0.75, 0.04, '#e8a433')
+          for (const side of [-1, 1]) add('box', 0.22 * side, 0.5, 0.46, 0.12, 0.71, 0.05, '#302f3a')
+        }
+      }
+      return
+    }
     // One strip mesh per district. No individual draw call per rail or post.
     for (let i = 1; i < shape.length; i++) {
       const j = positions.length / 3
@@ -486,12 +173,27 @@ function barriers(batch: Batches, block: Block, x: number, z: number) {
       }
       indices.push(j, j + 1, j + 3, j, j + 3, j + 2)
     }
-    const distance = (s.road.station ?? 0) + s.at
+    const distance = local?.at ?? (s.road.station ?? 0) + s.at
+    if (bridge || fence) {
+      if (fence) {
+        for (const h of [1.02, 1.9])
+          batch.beam([a.x, a.y + h, a.z], [b.x, b.y + h, b.z], 0.042, '#545160', 'box')
+        const posts = Math.ceil(length / 3.1)
+        for (let i = 0; i < posts; i++) {
+          const t = i / posts
+          batch.shape('box', a.x + dx * t, a.y + (b.y - a.y) * t + 1.39, a.z + dz * t,
+            0.059, 1.08, 0.059, '#494859', yaw)
+        }
+      }
+      return
+    }
     const pitch = median ? 12 : 3
-    for (let i = Math.ceil(distance / pitch); i * pitch < distance + s.l; i++) {
-      const t = (i * pitch - distance) / s.l
-      const add = batch.frame(a.x + dx * t, a.y + (b.y - a.y) * t, a.z + dz * t, -s.heading)
-      if (!median) add('box', dir * 0.161, 0.27, 0, 0.157, 0.92, 0.133, '#665c70')
+    const extent = local?.length ?? s.l
+    for (let i = Math.ceil(distance / pitch); i * pitch < distance + extent; i++) {
+      const t = (i * pitch - distance) / extent
+      const add = batch.frame(a.x + dx * t, a.y + (b.y - a.y) * t, a.z + dz * t, local ? yaw : -s.heading)
+      if (!median)
+        add('box', pair ? 0 : dir * (local ? 0.065 : 0.161), 0.27, 0, 0.157, 0.92, 0.133, '#665c70')
       else add('box', 0, 0.943, 0, 0.237, 0.032, 0.082, '#685e70')
       if (!median && i % 4) continue
       const h = median ? 1.025 : 0.79
@@ -500,6 +202,7 @@ function barriers(batch: Batches, block: Block, x: number, z: number) {
     }
   }
   function finish() {
+    screen?.finishCell(batch)
     if (!indices.length) return
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
@@ -511,6 +214,8 @@ function barriers(batch: Batches, block: Block, x: number, z: number) {
   }
   return { span, finish }
 }
+
+import { greathouse } from './greathouse'
 
 // Step precast noise walls with the slope only on residential frontages.
 function soundWall(map: Terrain, batch: Batches, block: Block, a: Row, b: Row) {
@@ -533,44 +238,15 @@ function soundWall(map: Terrain, batch: Batches, block: Block, a: Row, b: Row) {
   block(x, z, 0.48, d, yaw)
 }
 
-function routeMarker(map: Terrain, batch: Batches, block: Block, s: Segment, t: number, main: boolean) {
-  const panel = main ? through(s) : { route: s.road.destRef, cities: [] }
-  if (!panel.route || panel.route.includes(';') || panel.route.split(' ').length < 3) return
-  const [x, z] = side(s, t, s.road.width / 2 + 2.32)
-  if (map.closest(x, z).margin < 1.5 || map.parking?.contains(x, z)) return
-  const y = map.height(x, z),
-    yaw = -s.heading,
-    add = batch.frame(x, y, z, yaw)
-  for (const u of [-0.9, 0.9]) add('box', u, 1.21, 0, 0.103, 3, 0.09, steel)
-  add('box', 0, 2.87, 0, 2.89, 1.4, 0.128, iron)
-  face(batch, panel, x + 0.12 * Math.sin(yaw), y + 2.87, z + 0.12 * Math.cos(yaw), yaw, 2.85, 1.37, true)
-  if (!main) {
-    add('box', 0, 3.93, 0, 2.89, 0.75, 0.128, iron)
-    sign(
-      batch,
-      x + 0.12 * Math.sin(yaw),
-      y + 3.93,
-      z + 0.12 * Math.cos(yaw),
-      yaw,
-      2.85,
-      0.73,
-      'FREEWAY ENTRANCE',
-      green,
-    )
-  }
-  block(x, z, 1.9, 0.13, yaw)
-}
-
 export function freewayPlan(map: Terrain, homes: Lot[]) {
+  const { spans } = calaverasEdges(map)
   const previous = new Map<Point, Segment>(),
     next = new Map<Point, Segment>()
-  const entries = new Set<Point>()
   for (const s of map.segments) {
     if (!s.road.freeway) continue
     if (!previous.has(s.b) || s.road.freeway === 'main') previous.set(s.b, s)
     if (!next.has(s.a) || s.road.freeway === 'main') next.set(s.a, s)
   }
-  for (const j of map.junctions) if (j.arms.some((s) => !s.road.freeway)) entries.add(j.p)
   const walls = new Set<Segment>()
   for (const { home, ring } of homes) {
     if (!home) continue
@@ -581,19 +257,27 @@ export function freewayPlan(map: Terrain, homes: Lot[]) {
       if ((z - s.a[1]) * s.dx - (x - s.a[0]) * s.dz > s.l * (s.road.width / 2 + 8)) walls.add(s)
     }
   }
-  const { signs, noses } = guides(map, previous, next)
-  const supports = [...signs.keys()]
   return (batch: Batches, decor: Flat, block: Block, key: number) => {
     const segments = map.segmentTiles.get(key)?.filter((s) => s.road.freeway && !s.road.deck)
     if (!segments?.length) return
+    if (key >= bucket(-4075, 1493) && key <= bucket(-3646, 1438)) coyoteSigns(batch, map, key, decor)
     const rails = barriers(batch, block, segments[0].a[0], segments[0].a[1])
     for (const s of segments) {
       const main = s.road.freeway === 'main'
-      const plan = signs.get(s)
-      if (plan) gantry(map, batch, block, s, plan)
-      const marker = noses.get(s)
-      if (marker) exitMarker(map, batch, block, s, marker)
+      for (const span of spans.get(s) ?? []) {
+        const dir =
+          span.id.startsWith('SB') ||
+          span.id.startsWith('S2') ||
+          span.id === 'S3-114' ||
+          span.id === 'S5-0' ||
+          span.id === 'N3-72'
+            ? -1
+            : 1
+        const normal = { rx: span.nx * dir, rz: span.nz * dir }
+        rails.span(s, { ...span.a, ...normal }, { ...span.b, ...normal }, dir, main, span)
+      }
       for (const dir of [-1, 1]) {
+        if (replacesEdge(s, dir)) continue
         const a = edge(map, s, true, previous.get(s.a), dir)
         const b = edge(map, s, false, next.get(s.b), dir)
         // Leave the whole fan open at ramp mouths, exits, and lane merges.
@@ -610,30 +294,8 @@ export function freewayPlan(map: Terrain, homes: Lot[]) {
         rails.span(s, a, b, dir, main)
         if (dir > 0 && walls.has(s)) soundWall(map, batch, block, a, b)
       }
-      const distance = (s.road.station ?? 0) + s.at
-      const interval = main ? 79 : 106
-      const d = interval - (distance % interval)
-      if (d <= s.l && !supports.some((g) => segDist(g, s.a[0], s.a[1]) < 11))
-        light(map, batch, decor, block, s, d / s.l)
-      if (main) {
-        const at = 716 - ((distance + 149) % 716)
-        if (at <= s.l && !supports.some((g) => segDist(g, s.a[0], s.a[1]) < 90))
-          routeMarker(map, batch, block, s, at / s.l, true)
-      } else if (distance <= 24 && distance + s.l > 24) {
-        let start = s
-        while (start.road.station || start.at) {
-          const prev = previous.get(start.a)
-          if (
-            !prev ||
-            prev.road.freeway !== 'ramp' ||
-            (prev.road.station ?? 0) + prev.at >= (start.road.station ?? 0) + start.at
-          )
-            break
-          start = prev
-        }
-        if (entries.has(start.a)) routeMarker(map, batch, block, s, (24 - distance) / s.l, false)
-      }
     }
     rails.finish()
+    greathouse(key, map, batch, block)
   }
 }

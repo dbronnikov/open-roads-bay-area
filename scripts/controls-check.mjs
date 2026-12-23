@@ -151,7 +151,7 @@ const report = {
   insideMilpitas: counts(controls.filter(inCity)),
   withBuffer: counts(controls),
   basis:
-    'A site counts once where at least one incoming stop bar falls within the city. Service driveway signs use the pole position.',
+    'Legacy gameplay rules and original planner counts only. For rendered hardware use scripts/signs-check.mjs.',
   cityListMatches: cityIds.size,
   sourceMarkers: records.length,
   conflicts: meta.conflicts,

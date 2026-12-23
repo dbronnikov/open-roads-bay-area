@@ -1,25 +1,15 @@
+import { atJacklin, jacklinStation } from './jacklinStation'
+import { cornerRoof, cornerStation } from './parkVictoria'
+import { calaverasShell } from './calaverasShell'
+import { ledger, resolveSite, surveyedFuel } from './businessEvidence.ts'
 import * as T from 'three'
 import type { Batches } from './batch'
 import type { Flat } from './ground'
 import type { Lot, Terrain } from './map'
-import { sign } from './signs'
 import { glazing, type Block } from './storefronts'
-import { stations, fleetStations, fuelBuildings, type Canopy, type Station } from './stations.ts'
+import { stations, fleetStations, fuelBuildings, type Canopy } from './stations.ts'
 
 const pi = Math.PI
-const colors: Record<Station['brand'], [string, string, string]> = {
-  // Fascia, pinstripe, lettering.
-  Marathon: ['#154f9b', '#e43440', '#fff8ea'],
-  '76': ['#ee5121', '#1f3882', '#fff7e8'],
-  Shell: ['#ffce30', '#dc2432', '#b91723'],
-  Chevron: ['#125399', '#e13d40', '#ffffee'],
-  ARCO: ['#133781', '#d82632', '#f7fbff'],
-  Gulf: ['#f0702c', '#205696', '#182b69'],
-  'Rotten Robbie': ['#bf2929', '#ffcb33', '#fff8bc'],
-  'City Gas': ['#15725e', '#edab3d', '#fffddd'],
-  Flyers: ['#1d3963', '#cc3940', '#fff6d3'],
-}
-
 type XY = [number, number]
 function axes(x: number, z: number, a: number) {
   const c = Math.cos(a),
@@ -126,22 +116,6 @@ function panels(batch: Batches) {
         rect('#ffffff20', 130, 0, 10, 192)
       }),
     )
-  add(
-    'marketOpen',
-    texture(160, 75, (g) => {
-      g.fillStyle = '#1d2636'
-      g.fillRect(0, 0, 160, 75)
-      g.beginPath()
-      g.ellipse(80, 37, 74, 33, 0, 0, 2 * pi)
-      g.strokeStyle = '#98d6f6'
-      g.lineWidth = 3
-      g.stroke()
-      g.fillStyle = '#ffa683'
-      g.font = 'bold 39px Arial'
-      g.textAlign = 'center'
-      g.fillText('OPEN', 80, 51)
-    }),
-  )
   for (let i = 1; i <= 6; i++)
     add(
       'island' + i,
@@ -180,7 +154,7 @@ function concrete(batch: Batches, map: Terrain, c: Canopy) {
     for (let i = Math.ceil(-d / 10); i < d / 10; i++) g.fillRect(-w / 2, i * 5, w, 0.05)
     for (const offset of c.rows) {
       const z = Math.sign(offset) * (c.stagger ?? 0),
-        half = d > 13 ? 4.8 : 2.3
+        half = c.id === 95777765 ? 4.1 : d > 13 ? 4.8 : 2.3
       const stain = g.createRadialGradient(offset, z, 0.4, offset, z, 3.95)
       stain.addColorStop(0, '#252631b8')
       stain.addColorStop(1, '#2d2b3300')
@@ -248,14 +222,12 @@ function marketShell(batch: Batches, map: Terrain, lot: Lot, block: Block, paint
     if (w < 6) return
     add('box', 0, 4.09, 0, w, 0.39, 0.135, paint)
     if (lot.osmId !== 158256868 || w < 24) return
-    // Both long sides of the Great Mall Drive building serve the restaurant.
+    // Glazing follows this shared building. Its tenant faces require separate evidence.
     const facing = a + ((mx - cx) * Math.sin(a) + (mz - cz) * Math.cos(a) < 0 ? pi : 0)
     const at = axes(mx, mz, facing)
     const front = batch.frame(mx, y, mz, facing)
     front('box', 0, 3.75, 0.27, w - 0.2, 1.55, 0.84, '#5e332d')
-    front('box', 0, 2.92, 0.55, w, 0.16, 1.2, '#f0b141')
-    const [sx, sz] = at(0, 0.71)
-    sign(batch, sx, y + 3.75, sz, facing, 9.1, 1.26, "McDonald's", '#a22423', '#fff6dd', 'bold', false)
+    front('box', 0, 2.92, 0.55, w, 0.16, 1.2, '#b4a38c')
     // A small service window and framed piers interrupt the long glass wall.
     for (const side of [-1, 1]) {
       front('box', side * 10.87, 2, 0.08, 0.68, 5, 0.32, '#814731')
@@ -279,98 +251,23 @@ function marketShell(batch: Batches, map: Terrain, lot: Lot, block: Block, paint
   })
 }
 
-// The westbound straight of drive-through 929859301 is the wash tunnel.
-// Keep both sets of rollers behind the lane edges. No overhead collision.
-function carWash(batch: Batches, map: Terrain, block: Block) {
-  const x = -576,
-    z = 187.04,
-    a = pi / 2 + 0.0361
-  const at = axes(x, z, a),
-    y = map.height(x, z),
-    add = batch.frame(x, y, z, a)
-  add('box', 0, 6.32, 0, 9.36, 0.74, 19.5, '#dfd4bc')
-  add('box', 0, 6.74, 0, 9.55, 0.18, 19.7, '#bf4c36')
-  for (const side of [-1, 1]) {
-    block(...at(4.26 * side, 0), 1.27, 19.4, a)
-    add('box', 4.56 * side, 2.52, 0, 0.29, 6.98, 19.4, '#b58e6f')
-    add('box', 4.32 * side, 1.2, 0, 0.22, 3.3, 19.4, '#597a87')
-    add('box', 4.09 * side, -0.21, 0, 1.03, 0.65, 19.4, '#9599a1')
-    add('box', 4.32 * side, 4.74, 0, 0.19, 0.11, 19.4, '#a2ecff', 0, true)
-    for (const v of [-9.37, 9.37, -3.1, 3.1]) {
-      add('box', side * 4.15, 2.78, v, 0.7, 6.6, 0.62, '#f3dabc')
-      add('box', side * 3.76, 2.48, v, 0.08, 4.9, 0.14, '#9cecff', 0, true)
-    }
-    for (const v of [-6.4, 0, 6.4])
-      for (let j = 0; j < 8; j++) {
-        add('cylinder', 4 * side, 0.48 * j + 0.3, v, 0.81, 0.47, 0.81, j % 2 ? '#346cb2' : '#86d9e8')
-      }
-    const [sx, sz] = at(0, 9.99 * side)
-    add('box', 0, 6.42, side * 9.73, 8.91, 1.43, 0.4, '#216486')
-    sign(
-      batch,
-      sx,
-      y + 6.42,
-      sz,
-      a + (side < 0 ? pi : 0),
-      8.72,
-      1.3,
-      'EXPRESS CAR WASH',
-      '#216486',
-      '#eafff9',
-      'bold',
-      false,
-    )
-    add('box', 0, 5.85, side * 9.68, 7.51, 0.18, 0.27, '#ade9ff', 0, true)
-  }
-}
-
 export function fuel(batch: Batches, map: Terrain, buildings: Lot[], decor: Flat, block: Block) {
   glazing(batch)
   panels(batch)
-  carWash(batch, map, block)
   const shops = new Map(buildings.filter((b) => fuelBuildings.has(b.osmId)).map((b) => [b.osmId, b]))
   for (const s of [...stations, ...fleetStations]) {
-    const [paint, stripe, ink] = colors[s.brand]
-    const fleet = s.brand === 'Flyers'
-    const mark = s.brand === 'ARCO' ? 'ARCO ◆' : s.brand
-    const badge = (x: number, y: number, z: number, a: number, w: number, h: number) =>
-      sign(batch, x, y, z, a, w, h, mark, paint, ink, 'bold', false)
-    const [px, pz, angle] = s.pylon
-    const y = map.height(px, pz),
-      pylon = batch.frame(px, y, pz, angle)
-    block(px, pz, 2.28, 0.78, angle)
-    pylon('box', 0, 0.23, 0, 2.28, 0.81, 0.78, '#837573')
-    for (const k of [-1, 1]) pylon('box', k * 0.92, 2.36, 0, 0.25, 4.4, 0.3, '#686472')
-    pylon('box', 0, 4.06, 0, 3.3, 3.03, 0.44, '#252232')
-    pylon('box', 0, 6.4, 0, 3.62, 1.7, 0.57, paint)
-    pylon('box', 0, 5.59, 0, 3.65, 0.1, 0.6, stripe, 0, true)
-    pylon('box', 0, 7.26, 0, 3.5, 0.09, 0.53, '#d2c3b4')
-    for (const a of [angle, angle + pi]) {
-      const [u, v] = axes(px, pz, a)(0, 0.3)
-      badge(u, y + 6.45, v, a, 3.58, 1.49)
-      if (fleet) sign(batch, u, y + 4, v, a, 3.12, 2.6, 'CARDLOCK|FLEET|DIESEL', '#252232', '#ffe1a6')
-      else {
-        const cents = 489 + (s.address.charCodeAt(0) % 5) * 10
-        for (let i = 0; i < 3; i++) {
-          const price = ((cents + i * 20) / 100).toFixed(2)
-          sign(
-            batch,
-            u,
-            y + 4.98 - i * 0.94,
-            v,
-            a,
-            3.12,
-            0.81,
-            ['REG   ', 'PLUS  ', 'PREM  '][i] + price + '⁹',
-            '#211c29',
-            i === 2 ? '#baffae' : '#ff876e',
-            'bold',
-            false,
-          )
-        }
-      }
+    if (s.canopies[0]?.id === 681659792) {
+      calaverasShell(batch, map, decor, block)
+      continue
     }
-    decor.lights.push([px, pz, 4])
+    // Keep the physical headroom and the existing pump starts. A fuel
+    // listing alone cannot place a brand, a monument or an LED price.
+    const west = surveyedFuel(s) && ledger.some(r => r.id === 'gas-190' &&
+      resolveSite(r, { buildings, grounds: [] }, stations, []))
+    const corner = cornerStation(s, shops)
+    const jacklin = atJacklin(s, shops)
+    const paint = jacklin ? '#ab6351' : '#827870', stripe = jacklin ? '#e5ae3e' : '#cbc1ad'
+    const fleet = fleetStations.includes(s)
     if (s.shop) {
       const lot = shops.get(s.shop.id)
       if (lot) marketShell(batch, map, lot, block, paint)
@@ -394,51 +291,22 @@ export function fuel(batch: Batches, map: Terrain, buildings: Lot[], decor: Flat
       shop('box', 0, 3.045, 1.21, w, 0.057, 0.12, '#ffdb94', 0, true)
       shop('box', 0, 4.46, 0.3, w + 0.32, 0.18, 0.95, '#edddc1')
       const cafe = s.shop.id === 878820182
-      const [sx, sz] = at(cafe ? -w * 0.22 : 0, 0.625)
-      sign(
-        batch,
-        sx,
-        h + 3.78,
-        sz,
-        a,
-        Math.min(w - 0.4, s.shop.label.length * 0.72 + 1),
-        1.11,
-        s.shop.label,
-        paint,
-        ink,
-        'bold',
-        false,
-      )
-      if (cafe) {
-        const [x, z] = at(w * 0.264, 0.65)
-        sign(
-          batch,
-          x,
-          h + 3.78,
-          z,
-          a,
-          w * 0.45,
-          1.11,
-          'Brew & Banh Mi Cafe',
-          '#384b3c',
-          '#fff2bc',
-          'bold',
-          false,
-        )
-      }
       const count = Math.max(3, Math.round(w / 3.1)),
         pitch = w / count
       for (let i = 0; i < count; i++) {
         const u = pitch * (i + 0.5) - w / 2,
-          door = cafe ? i === 1 || i === count - 2 : i === Math.floor(count / 2)
+          door = corner === 'north' ? i === 1 : cafe ? i === 1 || i === count - 2 : i === Math.floor(count / 2)
+        if (corner === 'north' && i >= 3) {
+          // Service bay openings are estimates. Keep the shop side separate.
+          shop('box', u, 1.46, .28, pitch - .24, 2.94, .14, '#a8a6a2')
+          for(let j = 0; j < 7; j++) shop('box', u, .24 + .4*j, .36, pitch-.26, .026, .035, '#6a6462')
+          for(const k of [-1,0,1])shop('box', u+k*pitch*.29, 1.85, .37, pitch*.24, .29, .045, '#414855')
+          continue
+        }
         const [fx, fz] = at(u, snug ? 0.081 : 0.27),
           lower = map.height(fx, fz) - h + (door ? 0.05 : 0.49)
         const pane = door ? 'display3' : cafe && i > count / 2 ? 'diner' + (i % 2) : 'display' + (i % 3)
         batch.shape(pane, fx, h + (2.96 + lower) / 2, fz, pitch - 0.12, 2.96 - lower, 1, '#fff8ef', a)
-        if (i === 0) {
-          const [x, z] = at(u, snug ? 0.087 : 0.29)
-          batch.shape('marketOpen', x, h + 2.32, z, 1.03, 0.48, 1, '#fffeff', a)
-        }
         if (door && !snug)
           for (const side of [-1, 1]) {
             const k = u + side * (pitch / 2 + 0.09)
@@ -454,11 +322,13 @@ export function fuel(batch: Batches, map: Terrain, buildings: Lot[], decor: Flat
       const w = c.width,
         d = c.depth
       const level =
-        Math.max(...[-0.5, 0.5].flatMap((i) => [-0.5, 0.5].map((j) => map.height(...at(w * i, d * j))))) + 5.9
+        Math.max(...[-0.5, 0.5].flatMap((i) => [-0.5, 0.5].map((j) => map.height(...at(w * i, d * j))))) + (corner || jacklin ? 4.15 : west ? 5.1 : 5.9)
       concrete(batch, map, c)
       // The South Main Shell has two offset roof rectangles.
       const wings = c.stagger ? [-1, 1] : [0]
-      if (!fleet)
+      if (corner) cornerRoof(batch, c, level, corner)
+      else if (jacklin) jacklinStation(batch, map, decor, block, c, level)
+      else if (!fleet)
         for (const offset of wings) {
           const u = (offset * w) / 4,
             v = offset * (c.stagger ?? 0),
@@ -466,21 +336,12 @@ export function fuel(batch: Batches, map: Terrain, buildings: Lot[], decor: Flat
           const [x, z] = at(u, v)
           const roof = batch.frame(x, level, z, c.angle)
           roof('box', 0, 0.39, 0, span, 0.78, d, '#e1dacb')
-          roof('box', 0, 0.65, 0, span + 0.04, 0.84, d + 0.04, paint)
-          roof('box', 0, 0.3, 0, span + 0.08, 0.135, d + 0.08, stripe, 0, true)
+          roof('box', 0, 0.65, 0, span + 0.04, 0.84, d + 0.04, west ? '#aa242a' : paint)
+          roof('box', 0, 0.3, 0, span + 0.08, 0.135, d + 0.08, west ? '#ac1b25' : stripe, 0, !west)
           roof('box', 0, 0.18, 0, span + 0.085, 0.07, d + 0.085, '#fff1ce', 0, true)
           roof('box', 0, 1.085, 0, span + 0.14, 0.077, d + 0.14, '#e6d6c8')
           for (let j = 1; j < d / 3; j++)
             roof('box', 0, -0.014, -d / 2 + j * 3, span, 0.051, 0.085, '#a8a9b1')
-          for (const side of [-1, 1]) {
-            const a = c.angle + (side === 1 ? 0 : pi)
-            const [fx, fz] = at(u + side * (span * 0.5 - 3.15), v + side * (d / 2 + 0.04))
-            badge(fx, level + 0.705, fz, a, Math.min(5, span * 0.64), 0.66)
-            if (!offset || offset === side) {
-              const [bx, bz] = at(u + side * (span / 2 + 0.04), v - side * (d / 2 - 2.95))
-              badge(bx, level + 0.705, bz, c.angle + (side * pi) / 2, Math.min(4.8, d * 0.61), 0.66)
-            }
-          }
         }
       for (const r of c.rows) {
         number++
@@ -488,8 +349,8 @@ export function fuel(batch: Batches, map: Terrain, buildings: Lot[], decor: Flat
         const [x, z] = at(r, origin),
           h = map.height(x, z),
           island = batch.frame(x, h, z, c.angle)
-        const double = d > 13 && !fleet
-        const length = double ? 9.2 : 4.2
+        const double = corner === 'south' || (d > 13 && !fleet)
+        const length = corner === 'south' ? 7.84 : double ? 9.2 : 4.2
         block(x, z, 1.17, length, c.angle)
         island('box', 0, -0.1, 0, 1.17, 0.49, length, '#b6aa96')
         island('box', 0, 0.07, 0, 1.18, 0.11, length + 0.01, '#e5b256')

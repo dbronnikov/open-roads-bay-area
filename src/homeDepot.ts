@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Batches } from './batch'
 import type { Flat } from './ground'
 import type { Lot, Terrain } from './map'
-import { halo, sign } from './signs'
+import { halo } from './signs'
 import type { Block } from './storefronts'
 
 // West Milpitas #1041. The two stop signs on Great Mall Drive bracket
@@ -21,41 +21,6 @@ const orange = '#ef641e',
   yellow = '#e2a740',
   lit = '#fff0c6'
 
-// Lit orange channel letters with a visible return and a narrow shadow
-// on the stucco. Draw once for the front, side and rear wall signs.
-function lettering(batch: Batches) {
-  if (batch.parts.has('depotLetters')) return
-  const canvas = document.createElement('canvas')
-  canvas.width = 1536
-  canvas.height = 224
-  const g = canvas.getContext('2d')!
-  g.font = '800 230px "Barlow Condensed", Arial, sans-serif'
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.shadowColor = '#4623388c'
-  g.shadowBlur = 11
-  g.shadowOffsetX = -6
-  g.shadowOffsetY = 9
-  for (const [dx, dy, color] of [
-    [-6, 7, '#743022'],
-    [0, -2, '#ffd489'],
-    [0, 0, '#fa6211'],
-  ] as const) {
-    g.fillStyle = color
-    g.fillText('THE HOME DEPOT', canvas.width / 2 + dx, 98 + dy, canvas.width - 44)
-    g.shadowColor = 'transparent'
-  }
-  const map = new T.CanvasTexture(canvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
-  batch.parts.set('depotLetters', {
-    geo: new T.PlaneGeometry(),
-    mat: new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-  })
-}
-
-// The pole sits beside the garden end of the entrance. Fold a single
-// double-sided panel along the fly so the silhouette reads from the road.
 function flag(batch: Batches, y: number) {
   const canvas = document.createElement('canvas')
   canvas.width = 380
@@ -102,31 +67,12 @@ export function homeDepot(batch: Batches, map: Terrain, lot: Lot, decor: Flat, b
   const ground = (u: number, d: number) => map.height(...pos(u, d)) - y
   const solid = (u: number, d: number, w: number, b: number) => block(...pos(u, d), w, b, yaw)
   const light = (u: number, d: number, r: number) => decor.lights.push([...pos(u, d), r])
-  function panel(
-    u: number,
-    h: number,
-    d: number,
-    w: number,
-    rise: number,
-    title: string,
-    bg = metal,
-    turn = 0,
-  ) {
-    const [a, b] = pos(u, d)
-    sign(batch, a, y + h, b, yaw + turn, w, rise, title, bg, lit, 'bold', false)
-  }
-  lettering(batch)
-  function name(u: number, h: number, d: number, w: number, turn = 0) {
-    const [a, b] = pos(u, d)
-    batch.shape('depotLetters', a, y + h, b, w, w * 0.151, 1, '#fff', yaw + turn)
-  }
-  function door(u: number, d: number, wide: number, title: string) {
+  function door(u: number, d: number, wide: number) {
     const [a, b] = pos(u, d)
     const floor = ground(u, d) + 0.08
     add('box', u, 1.83, d - 0.14, wide + 0.25, 4.25, 0.25, metal)
     batch.shape('display3', a, y + (3.43 + floor) / 2, b, wide, 3.43 - floor, 1, '#fff', yaw)
     add('box', u, 3.85, d, wide + 0.16, 0.87, 0.21, metal)
-    panel(u, 3.85, d + 0.13, wide - 0.04, 0.78, title)
     add('box', u, 3.4, d + 0.07, wide, 0.06, 0.27, lit, 0, true)
     light(u, d + 1.5, 5.5)
   }
@@ -177,8 +123,6 @@ export function homeDepot(batch: Batches, map: Terrain, lot: Lot, decor: Flat, b
         for (const j of [-1, 1]) add('cylinder', u + j * 0.88, height + 1.24, d, 1.4, 0.09, 1.4, metal)
       } else add('box', u, height + 0.13, d, 1.94, 0.27, 1.39, '#a1a9bf')
     }
-  name(44, 6.75, -81.5, 26, Math.PI)
-  name(111.1, 6.75, -36, 25, Math.PI / 2)
   for (const u of [12, 19, 26, 80, 87]) {
     add('box', u, 2.18, -81.3, 4.6, 4.98, 0.36, metal)
     for (let j = 0; j < 11; j++) add('box', u, 0.21 + j * 0.39, -81.5, 4.07, 0.37, 0.11, '#958c8f')
@@ -191,7 +135,6 @@ export function homeDepot(batch: Batches, map: Terrain, lot: Lot, decor: Flat, b
   add('box', 0, 11.51, -1, 28.42, 0.18, 3.62, cream)
   add('box', 0, 5.6, 0.47, 27.61, 0.21, 0.28, '#916849')
   add('box', 0, 5.37, 0.43, 27.61, 0.15, 0.34, orange)
-  name(0, 8.34, 0.5, 25.33)
   add('cylinder', -14.96, 5, 0.52, 0.13, 11.29, 0.13, '#a7a6a7')
   add('cylinder', -14.96, 10.66, 0.52, 0.21, 0.2, 0.21, yellow)
   solid(-14.96, 0.52, 0.16, 0.16)
@@ -210,8 +153,8 @@ export function homeDepot(batch: Batches, map: Terrain, lot: Lot, decor: Flat, b
   add('box', 0, 0.01, 0.69, 28, 0.31, 2.35, '#c0aca0')
   add('box', 0, 0.015, 1.86, 28, 0.2, 0.11, '#b64031')
   solid(0, 0.93, 28, 1.86)
-  door(-3.42, 0.32, 6.32, 'ENTER')
-  door(3.42, 0.32, 6.32, 'RETURNS')
+  door(-3.42, 0.32, 6.32)
+  door(3.42, 0.32, 6.32)
   for (const u of [-6.4, -0.09, 6.4]) bollard(u, 1.48)
   for (const side of [-1, 1]) {
     const u = side * 10.3
@@ -257,11 +200,9 @@ export function homeDepot(batch: Batches, map: Terrain, lot: Lot, decor: Flat, b
   add('box', 40.1, 4.92, -2.41, 52.52, 0.34, 0.21, orange)
   add('box', 40.1, -0.09, -1.94, 52.5, 0.45, 6.96, '#bfa69a')
   solid(40.1, -1.94, 52.5, 6.96)
-  door(23.8, -4.69, 6.47, 'EXIT')
-  door(54.7, -4.69, 6.45, 'TOOL RENTAL')
+  door(23.8, -4.69, 6.47)
+  door(54.7, -4.69, 6.45)
   for (const u of [23.8, 54.7]) add('box', u, 6.83, -5.53, 15.96, 2.63, 1.84, metal)
-  panel(23.8, 6.83, -4.58, 15.7, 2.44, 'ORDER PICKUP', orange)
-  panel(54.7, 6.83, -4.58, 15.7, 2.44, 'RENTAL CENTER', orange)
   for (let i = 0; i < 5; i++) {
     const u = 31.3 + i * 4.02
     add('box', u, 1.27, -1.67, 3.74, 2.38, 2.95, ['#adb1b5', '#ae5842', '#748096'][i % 3])
@@ -277,7 +218,6 @@ export function homeDepot(batch: Batches, map: Terrain, lot: Lot, decor: Flat, b
   // the columns and the roll-up doors, including at the two short ends.
   add('box', 77.95, 7.01, 1.46, 23.35, 0.51, 15.3, '#aa998a')
   add('box', 77.95, 6.83, 8.93, 23.52, 1.47, 0.47, metal)
-  panel(77.95, 6.84, 9.19, 22.85, 1.46, 'PRO   •   LUMBER PICKUP', orange)
   for (const u of [67.2, 77.95, 88.7]) {
     add('box', u, 2.9, 8, 0.49, 7.49, 0.49, metal)
     add('box', u, 0.32, 8, 0.79, 2.19, 0.79, yellow)
@@ -336,8 +276,7 @@ export function homeDepot(batch: Batches, map: Terrain, lot: Lot, decor: Flat, b
     }
   }
   add('box', -35.45, 5.64, -4.94, 25.97, 1.83, 0.74, metal)
-  panel(-35.45, 5.67, -4.53, 25.03, 1.74, 'GARDEN CENTER', orange)
-  door(-35.45, -4.79, 6.49, 'ENTER')
+  door(-35.45, -4.79, 6.49)
   for (const u of [-25.1, -29.3, -41.6, -45.8, -50, -54.2]) {
     nursery(u, -3.48)
     solid(u, -3.48, 4, 0.85)
@@ -352,9 +291,6 @@ export function homeDepot(batch: Batches, map: Terrain, lot: Lot, decor: Flat, b
     add('box', u, base + 3.5, d, 0.69, 7.51, 0.69, metal)
     add('box', u, base + 0.3, d, 1.17, 1.41, 1.17, brick)
     add('box', u, base + 7.69, d, 0.66, 5.81, 5.42, metal)
-    for (const side of [-1, 1]) {
-      panel(u + side * 0.35, base + 7.84, d, 5.09, 5.08, 'THE|HOME|DEPOT', orange, (side * Math.PI) / 2)
-    }
     solid(u, d, 1.17, 1.17)
     light(u, d, 5)
   }

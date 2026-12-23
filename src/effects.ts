@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Car } from './drive'
+import { axleFit } from './cars/axles'
 import type { Terrain, Road } from './map'
 
 // One fixed pool of instanced quads for rubber, one for smoke. The shader
@@ -9,6 +10,7 @@ export function effects(scene: T.Scene, map: Terrain) {
     lastSmoke = -4,
     lastMark = -1,
     seed = 493
+  const lastMarks = [-1, -1, -1, -1]
   const time = { value: 0 }
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const quad = new T.PlaneGeometry(1, 1)
@@ -124,23 +126,69 @@ export function effects(scene: T.Scene, map: Terrain) {
     }),
   )
 
-  const ends = Array.from({ length: 4 }, () => new T.Vector3())
+  const ends = Array.from({ length: 8 }, () => new T.Vector3())
   function step(car: Car, road: Road) {
     time.value = ++ticks / 120
+    const s = Math.sin(car.yaw),
+      c = Math.cos(car.yaw)
+    const puff = ticks - lastSmoke >= 4
+    if (car.handling === 'sim') {
+      let emittedPuff = false
+      for (let i = 0; i < 4; i++) {
+        const skid = car.wheels[i].skid
+        if (skid <= 0.14) {
+          lastMarks[i] = -1
+          continue
+        }
+        const fit = axleFit(car.spec, i < 2)
+        const side = i % 2 === 0 ? -1 : 1
+        const axle = fit.z,
+          offset = (side * fit.track) / 2
+        const x = car.x - axle * s + offset * c,
+          z = car.z + axle * c + offset * s
+        const intensity = Math.sqrt(skid)
+        const mark = lastMarks[i] < 0 || car.odometer - lastMarks[i] >= 0.32
+        if (mark) {
+          const slot = lastMarks[i] < 0 ? -1 : marks.take()
+          for (let edge = 0; edge < 2; edge++) {
+            const point = ends[i * 2 + edge],
+              u = (edge - 0.5) * 0.28
+            if (slot >= 0) marks.attrs[edge].setXYZW(slot, point.x, point.y, point.z, intensity)
+            point.set(x + u * c, map.roadHeight(x + u * c, z + u * s, road) + 0.008, z + u * s)
+            if (slot >= 0) marks.attrs[2 + edge].setXYZW(slot, point.x, point.y, point.z, time.value)
+          }
+          lastMarks[i] = car.odometer
+        }
+        if (puff) {
+          const slot = smoke.take(),
+            outward = side * (1.1 + random() * 1.8)
+          const carry = car.speed * (0.13 + 0.13 * random())
+          smoke.attrs[0].setXYZW(slot, x, map.roadHeight(x, z, road) + 0.12, z, time.value)
+          smoke.attrs[1].setXYZW(
+            slot,
+            outward * c + carry * Math.sin(car.course),
+            0.8 + random(),
+            outward * s - carry * Math.cos(car.course),
+            intensity,
+          )
+          emittedPuff = true
+        }
+      }
+      if (emittedPuff) lastSmoke = ticks
+      return
+    }
     if (car.drift < 0.055) {
       lastMark = -1
       return
     }
     const mark = lastMark < 0 || car.odometer - lastMark >= 0.32
-    const puff = ticks - lastSmoke >= 4
     if (!mark && !puff) return
-    const s = Math.sin(car.yaw),
-      c = Math.cos(car.yaw)
     const intensity = Math.sqrt(car.drift)
+    const rear = axleFit(car.spec, false)
     for (let wheel = 0; wheel < 2; wheel++) {
       const side = wheel * 2 - 1
-      const axle = car.spec.wheelbase / 2,
-        offset = (side * car.spec.track) / 2
+      const axle = rear.z,
+        offset = (side * rear.track) / 2
       const x = car.x - axle * s + offset * c,
         z = car.z + axle * c + offset * s
       if (mark) {
@@ -179,6 +227,7 @@ export function effects(scene: T.Scene, map: Terrain) {
     smoke.clear()
     ticks = time.value = 0
     lastMark = -1
+    lastMarks.fill(-1)
     lastSmoke = -4
     seed = 493
   }

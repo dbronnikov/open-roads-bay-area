@@ -138,7 +138,7 @@ for (const b of buildings) {
       assert(gap > 0.28, 'Pavement conflict at ' + id)
     }
   }
-  if (sample.length < 3 && b.roof != null && b.rgb != null) {
+  if ([1137095335, 1137095336, 1137095337].includes(id)) {
     assert(b.roof != null && b.rgb != null)
     const heights = points.map((p) => p[1] - b.base)
     sample.push({

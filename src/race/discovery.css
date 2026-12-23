@@ -1,0 +1,46 @@
+/* Borrow the street readout only while the player is beside an open
+   start. Keep a single row in the HUD and the existing driving targets. */
+#hud.drive-hud aside:has(#nearbyRace:not([hidden])) {
+  padding: 0;
+  display: flex;
+  border-color: var(--instrument-amber);
+}
+#hud aside:has(#nearbyRace:not([hidden])) > div {
+  display: none;
+}
+#hud #nearbyRace:not([hidden]) {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  color: var(--instrument-amber);
+  border: none;
+  padding: 6px 13px;
+  font: 700 13px/1.1 Barlow, sans-serif;
+}
+#nearbyRace strong {
+  display: block;
+  font-size: 17px;
+  color: var(--instrument-paper);
+  overflow-wrap: anywhere;
+}
+#nearbyRace kbd {
+  font-size: 15px;
+}
+#nearbyRace:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.touch-ui #nearbyRace kbd {
+  display: none;
+}
+.touch-ui #nearbyRace strong {
+  font-size: 15px;
+}
+.touch-ui #hud:has(#nearbyRace:not([hidden])) #toast {
+  white-space: normal;
+}

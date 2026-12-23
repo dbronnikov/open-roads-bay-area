@@ -1,22 +1,83 @@
+import { piedmont } from './piedmont'
+import { pinard } from './pinard'
+import { levin } from './levin'
+import { hammond, hammondVerge } from './hammond'
+import { mainLight } from './streetscape/mainLights'
+import { onMainWalk } from './streetscape/mainWalk'
+import { curtner, curtnerApron, curtnerVerge } from './streetscape/curtner'
+import { serraWalk } from './streetscape/serraWalk'
+import { northMain } from './streetscape/northMain'
+import { townFrontages, restaurantPalm } from './townFrontages'
 import { civicGround } from './civicSite'
+import { DrivewayExclusions } from './drivewayExclusions'
+import { stemelBend } from './streetscape/stemelBend'
+import { evans, evansDuplicate } from './streetscape/evans'
+import { yardPlanting } from './yardSurface'
+import { lowerSierra } from './lowerSierra'
+import { kennedy, kennedyCrown } from './streetscape/kennedy'
+import { riseRoad } from './riseRoad'
+import { hollowEdge } from './calaverasHollow'
+import { sierraFields } from './sierraFields'
+import { sierraLandmarks } from './sierraLandmarks'
+import { milmontDetails } from './milmontBridge'
+import { dixonLanding } from './dixon'
+import { felterRidge } from './felterRidge'
+import { habitat } from './sierraData'
+import { sierraVerges } from './sierraVerges'
+import { starlite } from './starlite'
+import { starliteGrove } from './starliteSite'
+import { yosemite, yosemiteDuplicate } from './streetscape/yosemite'
+import { ashland, ashlandFront } from './streetscape/ashland'
+import { canton, onCanton, replaced } from './streetscape/canton'
+import { pines } from './streetscape/pines'
+import { pinesFront } from './streetscape/pinesTrees'
+import { crownDetail, desktopCrowns } from './streetscape/crowns'
+import { berryessa } from './berryessa'
+import { berryessaInlet, inletTree } from './berryessaInlet'
+import { corridor } from './berryessaPlan'
+import { bridgeUV, bridgePoint } from './calaveras'
+import { calaverasCanopy } from './calaverasCanopy'
+import { calaverasPiers } from './calaverasDeck'
 import { mallBoards } from './mallBoards'
 import { drawControl } from './controlModels'
+import { olympicWalk, olympicCrown } from './streetscape/olympicWalk'
+import { jacklinWalk } from './streetscape/jacklinWalk'
+import { libraryFront, libraryId } from './librarySite'
+import { publicLibrary } from './publicLibrary'
 import { garageColumns, garageYaw } from './mallGarage'
 import { fuel } from './fuel'
 import { fuelBuildings } from './stations'
-import { storefronts, monuments } from './shopfronts'
+import { sunnyhills } from './streetscape/sunnyhills'
+import { storefronts } from './shopfronts'
+import { observedSites } from './observedSites'
+import { piper, piperCell, piperTree } from './streetscape/piper'
 import { retail } from './retail'
 import { populate } from './parkingScene'
 import type { Row } from './parking'
+import { bayBase, bayPoint, bayYaw, prepareBay } from './playerBay'
+import { playerBayModel } from './playerBayModel'
 import * as T from 'three'
-import { bucket, put, segDist, type Lot, type Lots, type Terrain, type Segment } from './map'
+import { STRIDE, bucket, put, segDist, type Lot, type Lots, type Terrain, type Segment } from './map'
 import type { Flat } from './ground'
+import { abelRoot, southAbel } from './streetscape/southAbel'
 import { Batches, type Plant } from './batch'
 import { buildings as architecture } from './houses'
-import { sign, halo, streetName } from './signs'
+import { mainStreetAprons, southMain } from './southMain'
+import { halo } from './signs'
+import { landessCrown, landessEast } from './landessEast'
+import { survey } from './survey'
+import { yosemiteExtension, yosemiteLight } from './streetscape/yosemiteLights'
+import { roadPanel } from './roadPanels'
 import { corners } from './corners'
+import { dempsey, dempseyLowPlant } from './streetscape/dempsey'
+import { campusBuildings } from './campusSites'
+import { campuses } from './campuses'
 import { landmarks } from './landmarks'
+import { BarrierGrid, type BarrierContact } from './barrier'
+import { montagueCreek, montagueVerge } from './montagueCreek'
+import { coyoteBank } from './coyoteBank'
 import { freewayPlan } from './freeway'
+import { gadsdenShaft, gadsdenVerge } from './streetscape/gadsden'
 
 const pi = Math.PI
 
@@ -98,6 +159,7 @@ function mobileDetail(shared: Batches) {
         if (o instanceof T.InstancedMesh) {
           const center = o.boundingSphere!.center
           const d = Math.hypot(center.x - x, center.z - z)
+          if (crownDetail(o, d)) continue
           const high = originals.get(o) ?? o.geometry
           const plant = trees.get(high)
           if (plant) {
@@ -116,9 +178,9 @@ function mobileDetail(shared: Batches) {
           const d = Math.hypot(o.position.x - x, o.position.z - z)
           o.visible = d < 316
           o.material.opacity = opacity * (1 - T.MathUtils.smoothstep(d, 182, 316))
-        } else if (o.userData.release && batch !== shared) {
+        } else if (o.userData.cullDistance && batch !== shared) {
           // Street-name lettering is subpixel at this distance.
-          o.visible = Math.hypot(o.position.x - x, o.position.z - z) < 175
+          o.visible = Math.hypot(o.position.x - x, o.position.z - z) < o.userData.cullDistance
         }
       }
     }
@@ -127,6 +189,8 @@ function mobileDetail(shared: Batches) {
 
 // The city is divided into 192 m cells. The big public landmarks are
 // permanent and everything else can be re-created from the cell seed.
+export type Contact = { nx: number; nz: number; depth: number }
+
 function district(
   scene: T.Scene,
   map: Terrain,
@@ -144,22 +208,33 @@ function district(
   let seed = 536825 + (key ?? 0) * 541
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   // Rotated boxes and post radii bucketed separately from the road graph.
-  type Block = { x: number; z: number; c: number; s: number; w: number; d: number }
+  type Block = { x: number; z: number; c: number; s: number; w: number; d: number; rail: boolean }
+  // Only freeway geometry opts into the rail solver. Retired foliage
+  // and lamp blockers are used during seeded generation and removed later.
+  const retired = new Set<Block>()
+  const rails = new BarrierGrid()
   const bins = new Map<number, Block[]>()
-  function block(x: number, z: number, w: number, d: number, yaw = 0) {
-    const b = { x, z, c: Math.cos(yaw), s: Math.sin(yaw), w: w / 2, d: d / 2 }
+  function block(x: number, z: number, w: number, d: number, yaw = 0, rail = false, retire = false) {
+    const b = { x, z, c: Math.cos(yaw), s: Math.sin(yaw), w: w / 2, d: d / 2, rail }
+    if (retire) retired.add(b)
+    if (rail) {
+      const dx = b.s * b.d, dz = b.c * b.d
+      rails.add(x - dx, z - dz, x + dx, z + dz, b.w)
+    }
     const r = Math.max(w, d) * 0.74 + 2
     for (let u = Math.floor((x - r) / 16); u <= Math.floor((x + r) / 16); u++)
       for (let v = Math.floor((z - r) / 16); v <= Math.floor((z + r) / 16); v++) {
-        const k = u + v * 1000
+        const k = u + v * STRIDE
         if (!bins.has(k)) bins.set(k, [])
         bins.get(k)!.push(b)
       }
   }
-  function collision(x: number, z: number, r = 0.93) {
-    const nearby = bins.get(Math.floor(x / 16) + Math.floor(z / 16) * 1000)
+  function collision(x: number, z: number, r = 0.93, driving = false) {
+    const nearby = bins.get(Math.floor(x / 16) + Math.floor(z / 16) * STRIDE)
     return (
       nearby?.some((b) => {
+        // Keep rails in placement queries for lamps and trees.
+        if (driving && b.rail) return false
         const u = x - b.x,
           v = z - b.z
         const dx = Math.max(0, Math.abs(u * b.c - v * b.s) - b.w)
@@ -168,15 +243,77 @@ function district(
       }) ?? false
     )
   }
+  function collide(x: number, z: number, r = 0.93, driving = false): Contact | null {
+    const nearby = bins.get(Math.floor(x / 16) + Math.floor(z / 16) * STRIDE)
+    if (!nearby) return null
+    let best: Contact | null = null
+    for (const b of nearby) {
+      if (driving && b.rail) continue
+      const u = x - b.x,
+        v = z - b.z
+      const lx = u * b.c - v * b.s
+      const lz = v * b.c + u * b.s
+      const cx = Math.max(-b.w, Math.min(b.w, lx))
+      const cz = Math.max(-b.d, Math.min(b.d, lz))
+      const ox = lx - cx
+      const oz = lz - cz
+      const d2 = ox * ox + oz * oz
+      if (d2 >= r * r) continue
+      let lnx: number, lnz: number, depth: number
+      if (d2 > 1e-8) {
+        const d = Math.sqrt(d2)
+        lnx = ox / d
+        lnz = oz / d
+        depth = r - d
+      } else {
+        const px = b.w - Math.abs(lx)
+        const pz = b.d - Math.abs(lz)
+        if (px < pz) {
+          lnx = lx < 0 ? -1 : 1
+          lnz = 0
+          depth = px + r
+        } else {
+          lnx = 0
+          lnz = lz < 0 ? -1 : 1
+          depth = pz + r
+        }
+      }
+      if (!best || depth > best.depth) {
+        best = {
+          nx: lnx * b.c + lnz * b.s,
+          nz: -lnx * b.s + lnz * b.c,
+          depth,
+        }
+      }
+    }
+    return best
+  }
+  // Install these only after seeded tree and hardware placement, so a
+  // new porch or fence collider cannot displace a surveyed lamp.
+  const frontages: [number, number, number, number, number][] = []
+  const streetAssets=survey(map)
+  const localHardware=key===null?null:streetAssets.get(key)
   function plant(x: number, z: number, h: number, kind: Plant, force = false) {
+    if (civicGround(x, z) || libraryFront(x,z) || corridor(x,z)) return
+    // Prune just the prior canopy samples crossing the new theater,
+    // its entrance walk and the high school marquee sightline.
+    if (
+      (x > -1540 && x < -1510 && z > -1917 && z < -1860) ||
+      (x > -1436 && x < -1416 && z > -1770 && z < -1749)
+    ) return
+    if (x > -427 && x < -310 && z > 32 && z < 152) {
+      const { u, s } = bridgeUV(x, z)
+      if (Math.abs(u) < 39.5 && Math.abs(s) < 32) return
+    }
     // Keep tree crowns off signs and their approach sight lines, also
     // when a tree and the adjacent pole stream in different cells.
-    if (civicGround(x, z)) return
     if (h > 2) {
       const radius = Math.min(6, h * 0.44 + 1)
       for (let i = -1; i <= 1; ++i)
         for (let j = -1; j <= 1; ++j) {
-          const controls = map.controlTiles.get(bucket(x, z) + i + j * 1000)
+          const cell = streetAssets.get(bucket(x, z) + i + j * STRIDE)
+          const controls=cell?.heads
+          if(cell?.faces.some(f=>(f.x-x)**2+(f.z-z)**2<radius**2))return
           if (controls?.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < radius ** 2)) return
         }
     }
@@ -200,33 +337,107 @@ function district(
     if (h > 3 && map.near(x, z).some((s) => s.road.deck && segDist(s, x, z) < s.road.width / 2 + h * 0.48))
       return
     const w = Math.min(kind === 'oak' ? 11.5 : 19, h * (0.84 + random() * 0.3))
-    batch.shape(
-      kind + Math.floor(random() * 2),
-      x,
-      height(x, z) - 0.15,
-      z,
-      w,
-      h,
-      w,
-      random() > 0.5 ? '#fbecf8' : '#c9caec',
-      random() * 6.28,
-    )
+    const model = kind + Math.floor(random() * 2)
+    const tint = random() > 0.5 ? '#fbecf8' : '#c9caec'
+    const turn = random() * 6.28
+    if (key === bucket(-672, 288) && inletTree(x, z)) {
+      block(x, z, .34, .34, 0, false, true)
+      return
+    }
+    if (key !== null && h > 2 && kind !== 'shrub' && abelRoot(x, z)) {
+      block(x, z, 0.34, 0.34, 0, false, true)
+      return
+    }
+    if (key !== null && h > 2 && kind !== 'shrub' && evansDuplicate(x, z)) {
+      block(x, z, .34, .34, 0, false, true)
+      return
+    }
+    // Decorative shrubs and verge trees must not sprout in the access
+    // path. Consume their random draws and retire the trunk as usual.
+    const inDriveway = decor.paving.some((p) => {
+      if (!p.driveway || Math.abs(p.x - x) > 17 || Math.abs(p.z - z) > 17) return false
+      const c = Math.cos(p.yaw), s = Math.sin(p.yaw)
+      return Math.abs((x - p.x) * c + (z - p.z) * s) < p.w / 2 + 0.25 &&
+        Math.abs((z - p.z) * c - (x - p.x) * s) < p.d / 2 + 0.25
+    })
+    if (!inDriveway && key !== null && h > 2 && kind !== 'shrub' && landessCrown(batch, map, x, z)) {
+      block(x, z, 0.34, 0.34)
+      decor.shadows.push([x - h * 0.13, z + 0.1, Math.min(w * 0.44, 4.6)])
+      return
+    }
+    if (inDriveway && (h <= 2 || kind === 'shrub')) return
+    if (key === piperCell && !inDriveway && kind !== 'shrub' && h > 2 && piperTree(batch, map, x, z, turn)) {
+      block(x, z, 0.34, 0.34)
+      decor.shadows.push([x - 0.42, z + 0.1, 1.42])
+      return
+    }
+    if (
+      key !== null && h > 2 && kind !== 'shrub' &&
+      (inDriveway || pinesFront(map, x, z) || curtnerVerge(x, z) || onMainWalk(x, z) || replaced(map, x, z, true) ||
+        // One generated trunk in Mount Olive's low front planting.
+        (Math.abs(x - 984.835) < 0.08 && Math.abs(z + 294.334) < 0.08) ||
+        ashlandFront(map, x, z, true) || hammondVerge(x, z) || starliteGrove(x, z))
+    ) {
+      block(x, z, 0.34, 0.34, 0, false, true)
+      return
+    }
+    if (key !== null && h > 2 && kind !== 'shrub' && montagueVerge(x,z)) {
+      block(x,z,.34,.34,0,false,true)
+      return
+    }
+    if (kind === 'cypress' && dempseyLowPlant(x, z)) {
+      batch.shape('shrub0', x, height(x, z) - .08, z, .51, .85, .51, '#c5c993', turn)
+      block(x, z, .34, .34)
+      decor.shadows.push([x, z, .42])
+      return
+    }
+    if (key !== null && h > 2 && kind !== 'shrub' && yosemiteDuplicate(x, z)) {
+      block(x, z, 0.34, 0.34, 0, false, true)
+      return
+    }
+    const crown = restaurantPalm(x, z) && batch.parts.has('townPalm') ? 'townPalm' : model
+    const local = key === bucket(672, -864) ? kennedyCrown(batch, x, z) : undefined
+    if (key !== bucket(500, 1224) || !olympicCrown(batch, map, x, z, h, turn)) {
+      batch.shape(local ?? crown, x, height(x, z) - 0.15, z, w, h, w, tint, turn)
+    }
     if (h > 2 && kind !== 'shrub') block(x, z, 0.34, 0.34)
     decor.shadows.push([x - h * 0.13, z + 0.1, Math.min(w * 0.44, 4.6)])
   }
-  if (key !== null) {
-    for (const c of map.controlTiles.get(key) ?? []) {
-      drawControl(batch, c, height(c.x, c.z))
-      const width = c.kind === 'stop' ? 0.095 : 0.235
-      block(c.x, c.z, width, width)
-      decor.shadows.push([c.x - 0.16, c.z, width * 3])
+  if (key !== null && map.rail) {
+    for (const [x, z, h] of yardPlanting) {
+      if (bucket(x, z) === key && map.closest(x, z).margin > h * .58 && !map.rail.occupied(x, z, h * .58)) {
+        plant(x, z, h, 'oak')
+      }
+    }
+  }
+  if(localHardware){
+    for(const c of localHardware.heads){
+      drawControl(batch,c,height(c.x,c.z))
+      if(map.closest(c.x,c.z).margin>.12)block(c.x,c.z,.235,.235)
+      decor.shadows.push([c.x-.16,c.z,.7])
+    }
+    for(const f of localHardware.faces){
+      roadPanel(batch,f,height(f.x,f.z))
+      if (f.light) yosemiteExtension(batch, decor, f, height)
+      if(f.shared||f.mount==='arm'||f.mount==='mast')continue
+      if(map.closest(f.x,f.z).margin>.12)block(f.x,f.z,.082,.082)
+      decor.shadows.push([f.x-.09,f.z,.245])
     }
   }
   if (key !== null) freeway?.(batch, decor, block, key)
-  if (key !== null) {
-    architecture(batch, map, lots.buildings, roofs, decor, block, plant)
-    storefronts(batch, map, lots.buildings, decor, block)
+  if (key !== null && map.decks.has(51383539)) {
+    for (const [x, z, h] of calaverasCanopy) {
+      if (bucket(x, z) === key && map.closest(x, z).margin > Math.max(4, h * 0.52)) plant(x, z, h, 'oak')
+    }
   }
+  if (key !== null) {
+    architecture(batch, map, lots.buildings, roofs, decor, block, plant,
+      (m, x, z) => onCanton(m, x, z) || ashlandFront(m, x, z) || curtnerApron(x,z), southMain,
+      (...args) => frontages.push(args))
+    storefronts(batch, map, lots.buildings, decor, block)
+    if (key === piperCell) piper(batch, map)
+  }
+  const detachDriveways = map.driveways.attach(decor.paving)
   if (key !== null)
     for (const [x, z, h] of lots.trees ?? []) {
       const blocked = decor.paving.some((p) => {
@@ -241,12 +452,36 @@ function district(
       if (!blocked) plant(x, z, h, random() < 0.16 ? 'cypress' : 'oak')
     }
   if (key === null) {
+    if (map.decks.has(51383538)) {
+      for (const pier of calaverasPiers) block(pier.x, pier.z, 2 * pier.radius, 2 * pier.radius)
+      // Only the two solid abutment faces below the bridge. Deck traffic
+      // uses the bridge's separate height and lateral limits.
+      for (const side of [-1, 1]) {
+        const a = bridgePoint(-36, side * 21.8),
+          b = bridgePoint(36, side * 21.8)
+        block(
+          (a.x + b.x) * 0.5,
+          (a.z + b.z) * 0.5,
+          0.45,
+          Math.hypot(b.x - a.x, b.z - a.z),
+          -Math.atan2(b.x - a.x, a.z - b.z),
+        )
+      }
+    }
+    berryessa(batch, map, block)
+    milmontDetails(batch, map, block)
     landmarks(batch, map, lots.buildings, decor, block)
+    campuses(batch, map, lots.buildings, roofs, decor, block)
     corners(batch, map, lots.buildings, decor, block)
     retail(batch, map, lots.buildings, decor, block)
+    if (lots.buildings.some((b) => b.osmId === libraryId)) publicLibrary(batch, map, decor, block)
     fuel(batch, map, lots.buildings, decor, block)
-    if (lots.directory) mallBoards(batch, map, decor, block, lots.directory.businesses)
-    if (lots.directory) monuments(batch, map, lots.directory.centers, decor, block)
+    if (lots.directory) {
+      mallBoards(batch, map, decor, block)
+      observedSites(batch, map, lots, decor, block)
+      townFrontages(batch, map, lots, decor, block)
+      dixonLanding(batch, map, lots, decor, block)
+    }
     // Follow every setback in the mall walls. The garage is open below
     // the first deck, with raised floors supported by solid columns.
     for (const b of lots.buildings) {
@@ -256,23 +491,35 @@ function district(
         block((x + u) / 2, (z + v) / 2, Math.hypot(u - x, v - z), 0.16, Math.atan2(z - v, u - x))
       })
     }
+    playerBayModel(batch, bayPoint, bayYaw, bayBase)
+    decor.lights.push([...bayPoint(0, -1), 6])
     for (const [x, z] of garageColumns) block(x, z, 0.8, 0.8, garageYaw)
   } else if (rows && obstructed) {
     for (const row of rows) populate(row, map, batch, decor, block, obstructed)
   }
   const lampPole = '#64576a'
-  function lamp(x: number, z: number, yaw: number, h: number) {
-    if (civicGround(x, z) || map.rail?.occupied(x, z, 1.4)) return
+  function lamp(id: number, x: number, z: number, yaw: number, h: number) {
+    if (civicGround(x, z) || libraryFront(x,z) || corridor(x,z) || map.rail?.occupied(x, z, 1.4)) return
     if (map.parking?.contains(x, z) || collision(x, z, 1.75) || map.closest(x, z).margin < 0.72) return
     if (map.near(x, z).some((s) => s.road.deck && segDist(s, x, z) < s.road.width / 2 + 4.5)) return
-    const y = height(x, z),
-      ux = Math.sin(yaw),
+    if (key !== null && replaced(map, x, z, false)) {
+      block(x, z, 0.16, 0.16, 0, false, true)
+      return
+    }
+    const y = height(x, z)
+    if (mainLight(batch, decor, id, x, y, z, h) || yosemiteLight(batch, decor, id, x, y, z, yaw)) {
+      block(x, z, 0.16, 0.16)
+      return
+    }
+    const ux = Math.sin(yaw),
       uz = Math.cos(yaw),
       add = batch.frame(x, y, z, yaw)
     const u = x + ux * 2.68,
       v = z + uz * 2.68
-    add('cylinder', 0, h * 0.48, 0, 0.158, h + 0.34, 0.158, lampPole)
-    add('cylinder', 0, 0.43, 0, 0.31, 1.02, 0.31, '#6d6678')
+    if (!gadsdenShaft(id)) {
+      add('cylinder', 0, h * 0.48, 0, 0.158, h + 0.34, 0.158, lampPole)
+      add('cylinder', 0, 0.43, 0, 0.31, 1.02, 0.31, '#6d6678')
+    }
     batch.beam([x, y + h - 0.56, z], [x + ux * 1.36, y + h + 0.05, z + uz * 1.36], 0.11, lampPole)
     add('box', 0, h + 0.05, 1.86, 0.125, 0.12, 1.27, lampPole)
     add('box', 0, h + 0.05, 2.68, 0.49, 0.18, 1.16, '#555067')
@@ -287,41 +534,26 @@ function district(
       seg.a[1] + seg.dz * t + offset * Math.sin(seg.heading),
     ]
   }
+  if (key !== null) landessEast(key, batch, map, decor, halo)
   // Space fixtures by distance along each road instead of by OSM node density.
+  // Only surveyed, height-tagged utility lights. No interval-generated poles.
+  for(const [id,x,z,feet,yaw] of localHardware?.lights??[])lamp(id,x,z,yaw,feet*.3048)
+  if (key !== null) gadsdenVerge(key, batch, map)
   const ages = new Map<string, number>()
   for (const seg of key === null ? [] : (map.segmentTiles.get(key) ?? [])) {
     if (seg.road.deck || seg.road.freeway) continue
     const road = seg.road,
       u = ages.get(road.name) ?? 0
     ages.set(road.name, u + seg.l)
-    const hill = road.name === 'Calaveras Road'
-    const interval = hill ? 12 : 16
+    const hill = road.rural || road.name === 'Calaveras Road'
+    const interval = road.rural ? 22 : hill ? 12 : 16
     const k = Math.floor(u / interval)
     if (Math.floor((u + seg.l) / interval) === k) continue
     const t = ((k + 1) * interval - u) / seg.l
-    if (hill) {
-      for (const sign of [-1, 1]) {
-        const [x, z] = side(seg, t, sign * (road.width / 2 + 0.68)),
-          y = height(x, z)
-        if (map.closest(x, z).margin < 0.3) continue
-        const add = batch.frame(x, y, z, -seg.heading)
-        add('box', 0, 0.41, 0, 0.117, 1.15, 0.133, '#c0b19d')
-        add('box', 0, 0.832, 0, 0.125, 0.183, 0.146, '#332944')
-        add('box', 0, 0.848, 0, 0.13, 0.075, 0.162, '#ffbc62', 0, true)
-        const bend = map.segments[map.segments.indexOf(seg) + 3]
-        const delta = bend ? Math.sin(bend.heading - seg.heading) : 0
-        if (k % 2 === 1 && sign === 1 && Math.abs(delta) > 0.074) {
-          const [u, v] = side(seg, t, 8.2)
-          if (map.closest(u, v).margin > 1)
-            signBoard(u, v, -seg.heading, delta > 0 ? '❯' : '❮', '#ffba38', '#292139', 1.21, 1.4)
-        }
-      }
-      continue
-    }
+    if (hill) continue
     if (road.name === 'Ayer Street' && seg.a[0] > -187) continue
     if (Math.hypot(seg.a[0] - 25, seg.a[1] + 45) < 22) continue
     const dir = road.dir ? 1 : k % 2 ? 1 : -1
-    if (k % 3 === 1) lamp(...side(seg, t, dir * (road.width / 2 + 1.58)), -seg.heading - (dir * pi) / 2, 7.65)
     for (const sign of [-1, 1]) {
       if (
         (road.dir && sign === -1) ||
@@ -336,6 +568,7 @@ function district(
       else plant(x, z, 5.6 + random() * 5, 'oak')
     }
   }
+  pinard(batch, map, key)
   // Break up the broad interchange infields with low clumps, leaving
   // room beside ramps and below overpasses for sight lines.
   for (const s of key === null ? [] : (map.segmentTiles.get(key) ?? [])) {
@@ -358,20 +591,17 @@ function district(
     for (let j = 0; j < 4; j++)
       plant(x + random() * 6 - 3, z + random() * 5 - 2.5, 0.82 + random() * 1.32, 'shrub')
   }
-  function signBoard(
-    x: number,
-    z: number,
-    yaw: number,
-    text: string,
-    bg: string,
-    fg: string,
-    w: number,
-    h: number,
-  ) {
-    const y = height(x, z)
-    batch.shape('cylinder', x, y + 1.24, z, 0.091, 2.7, 0.091, '#86768a')
-    sign(batch, x + 0.08 * Math.sin(yaw), y + 2.42, z + 0.08 * Math.cos(yaw), yaw, w, h, text, bg, fg)
+  if (key !== null && map.data.corridor?.id === 'sierra-loop') {
+    felterRidge(batch, map, habitat, key)
+    sierraLandmarks(batch, map, key, decor, block)
+    hollowEdge(batch, map, key)
+    sierraFields(batch, map, key)
+    levin(batch, map, key)
+    riseRoad(batch, map, key)
+    lowerSierra(batch, map, key, decor, halo)
+    piedmont(batch, map, key, decor, halo)
   }
+  if (key !== null) yosemite(key, { batch, map, decor, block })
   // Planted screen along the shopping center and Ayer's residential side.
   if (key === null) {
     const start = map.route('start')[0],
@@ -399,6 +629,7 @@ function district(
       const [x, z] = ayer(t, -11.8)
       if (map.closest(x, z).margin < 1.7) continue
       const add = batch.frame(x, height(x, z), z, pi / 2 - heading)
+      frontages.push([x, z, 3.07, 0.12, pi / 2 - heading])
       add('box', 0, 0.47, 0, 3.07, 1.09, 0.12, '#aa7468')
       add('box', 0, 1.035, 0, 3.1, 0.08, 0.14, '#f9c295')
       add('box', -1.48, 0.51, 0, 0.16, 1.37, 0.2, '#7c5151')
@@ -416,8 +647,6 @@ function district(
       const [x, z] = ayer(1.45 + k * 2.28, 10)
       plant(x, z, 1.3 + random() * 0.51, 'shrub', true)
     }
-    for (const t of [17, 55, 93]) lamp(...ayer(t, 6.59), -heading - pi / 2, 7.5)
-    for (const t of [36, 83]) lamp(...ayer(t, -6.59), -heading + pi / 2, 7.5)
     for (let i = 0; i < 1560; i++) {
       const x = 1130 + random() * 3020,
         z = -1570 + random() * 1490
@@ -425,67 +654,12 @@ function district(
       plant(x, z, 4 + random() * 11, random() < 0.88 ? 'oak' : 'shrub')
     }
   }
-  // Road-facing green name blades. Place each outside all arms.
-  const important = new Set([
-    'Ayer Street',
-    'North Park Victoria Drive',
-    'East Calaveras Boulevard',
-    'Kennedy Drive',
-    'Evans Road',
-    'Calaveras Road',
-  ])
-  for (const j of key === null ? [] : (map.junctionTiles.get(key) ?? [])) {
-    if (j.names.length < 2 || j.arms.every((s) => s.road.freeway)) continue
-    const divided = Math.hypot(j.p[0] - 5, j.p[1] + 8) < 14
-    for (const arm of j.arms) {
-      if (arm.road.freeway || (arm.road.dir && arm.a === j.p)) continue
-      const heading = arm.heading + (arm.a === j.p ? pi : 0)
-      if (divided) {
-        const vx = 5 - j.p[0],
-          vz = -8 - j.p[1]
-        if (vx * Math.sin(heading) - vz * Math.cos(heading) < 0) continue
-      }
-      const name = divided
-        ? arm.road.name.includes('Calaveras')
-          ? 'North Park Victoria Drive'
-          : 'East Calaveras Boulevard'
-        : j.arms.find((s) => !s.road.freeway && s.road.name !== arm.road.name)?.road.name
-      if (!name) continue
-      const major = divided || (important.has(arm.road.name) && important.has(name))
-      if (name === 'Connector' || name === 'Access road' || name === 'Unnamed road') continue
-      if (!major && !important.has(arm.road.name) && arm.road.rank === 0 && j.arms.indexOf(arm) > 0) continue
-      const px = j.p[0],
-        pz = j.p[1],
-        r = arm.road.width / 2,
-        cs = Math.cos(heading),
-        sn = Math.sin(heading)
-      const far = j.radius + 2.5
-      const x = px - sn * far + cs * (r + 1.94),
-        z = pz + cs * far + sn * (r + 1.94)
-      if (map.parking?.contains(x, z) || map.closest(x, z).margin < 0.75) continue
-      const y = height(x, z)
-      // Keep the name blade above the octagon at a shared corner.
-      const pole = major || collision(x, z, 2.5) ? 3.65 : 3.1
-      batch.shape('cylinder', x, y + pole * 0.5, z, 0.108, pole + 0.38, 0.108, '#8a8295')
-      const width = major ? 4.55 : 3.44,
-        high = major ? 0.87 : 0.68
-      batch.shape('box', x, y + pole, z, width, high, 0.103, '#315761', -heading)
-      sign(batch, x - 0.13 * sn, y + pole, z + 0.13 * cs, -heading, width, high, streetName(name), '#12665d')
-    }
-  }
+  if (key === bucket(500, 1224)) olympicWalk(batch, map, decor)
+  if (key === bucket(-1080, -1240)) jacklinWalk(batch, map, decor)
   if (key === null) {
+    if (map.data.padRadius) {
     const p = map.data.pad,
       yaw = map.data.padHeading
-    signBoard(
-      p[0] + 17.8 * Math.sin(yaw),
-      p[1] - 17.8 * Math.cos(yaw),
-      -yaw,
-      'MAP EDGE|GAME TURNAROUND',
-      '#6f354b',
-      '#ffdfa7',
-      6.21,
-      1.96,
-    )
     for (let i = 0; i < 21; i++) {
       const t = yaw - Math.PI / 2 + (i - 10) * 0.251
       const x = p[0] + 16.58 * Math.cos(t),
@@ -503,6 +677,7 @@ function district(
         -pi / 2 - t,
       )
     }
+    }
     // Mark the artificial edge where the bake cuts a through street.
     for (const { arm, p } of map.ends) {
       if (!p[3] || p[3] === map.data.pad[3] || !map.data.boundsCuts.includes(p[3])) continue
@@ -517,33 +692,47 @@ function district(
           for (const v of [-1.35, 1.35]) add('box', u + v, 0.9, 0, 0.17, 0.21, 0.19, '#ffb54d', 0, true)
         }
       }
-      for (const side of [-1, 1]) add('box', side * 1.5, 0.46, 0, 0.16, 1.32, 0.14, '#93535b')
-      add('box', 0, 0.87, 0, 4.5, 0.5, 0.27, '#fa976e')
-      sign(
-        batch,
-        p[0] - 0.16 * Math.sin(heading),
-        y + 0.87,
-        p[1] + 0.16 * Math.cos(heading),
-        -heading,
-        4.4,
-        0.49,
-        'MAP EDGE',
-        '#a94442',
-      )
+
     }
   }
+  if (key === bucket(-672, 288)) berryessaInlet({ batch, map, decor, block })
+  if (key !== null) southAbel(key, { batch, map, decor, block })
+  if (retired.size) {
+    for (const [id, list] of bins) bins.set(id, list.filter((b) => !retired.has(b)))
+    retired.clear()
+  }
+  if (key !== null) sunnyhills(key, { batch, map, decor, block })
+  if (key !== null) canton(key, { batch, map, decor, block })
+  if (key !== null) ashland(key, { batch, map, decor, block })
+  if (key !== null) dempsey(key, batch, map)
+  if (key !== null) starlite(key, { batch, map, decor, block })
+  if (key === bucket(672, -864)) kennedy(batch, map, decor, frontages)
+  if (key !== null) hammond(key, batch, map, decor, block)
+  if (key !== null) curtner(key, { batch, map, decor, block })
+  if (key !== null) northMain(key, { batch, map, decor, block })
+  if (key !== null) pines(key, { batch, map, decor, block })
+  if (key === bucket(535, -1100)) stemelBend({ batch, map, decor, block })
+  if (key !== null) evans(key, { batch, map, decor, block })
+  for (const b of frontages) block(...b)
+  if (key !== null) serraWalk(key, { batch, map, decor, block })
+  if (key === bucket(-87,2515)) montagueCreek({ batch, map, decor, block })
+  if (key === bucket(-3452,2708)) coyoteBank(batch, map)
   batch.finish(scene)
-  return { decor, collision, batch }
+  return { decor, collision, collide, batch, rails, detachDriveways }
 }
 
 export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16Array) {
+  prepareBay(map)
   const freeway = freewayPlan(map, lots.buildings)
+  map.driveways.exclusions = new DrivewayExclusions(map, lots)
   const core = district(scene, map, lots, roofs, null)
   const mobile = document.documentElement.classList.contains('touch-ui')
+  const verges = sierraVerges(scene, map, mobile)
   const detail = mobile ? mobileDetail(core.batch) : null
   const refresh = (batch: Batches, x: number, z: number) => {
     batch.update(x, z)
-    detail?.(batch, x, z)
+    if (detail) detail(batch, x, z)
+    else desktopCrowns(batch, x, z)
   }
   const active = new Map<number, ReturnType<typeof district>>()
   const nearby: ReturnType<typeof district>[] = []
@@ -553,8 +742,9 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
   const suites = new Map<number, import('./commerce').Merchant[]>()
   for (const m of lots.directory?.businesses ?? []) if (m.front && m.building) put(suites, m.building, m)
   for (const lot of lots.buildings) {
-    if (fuelBuildings.has(lot.osmId)) continue
+    if (fuelBuildings.has(lot.osmId) || campusBuildings.has(lot.osmId)) continue
     lot.suites = suites.get(lot.osmId)
+    if (lot.osmId === libraryId) continue
     let x = 0,
       z = 0
     for (const [u, v] of lot.ring) {
@@ -563,6 +753,7 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
     }
     put(buildings, bucket(x / lot.ring.length, z / lot.ring.length), lot)
   }
+  mainStreetAprons(map, lots.buildings)
   const rows = new Map<number, Row[]>()
   // Stream each row once with the cell containing its midpoint.
   for (const row of map.parking?.allRows ?? []) {
@@ -575,22 +766,25 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
     ...buildings.keys(),
     ...trees.keys(),
     ...map.segmentTiles.keys(),
-    ...map.controlTiles.keys(),
+    ...survey(map).keys(),
   ])
+  const half = STRIDE / 2
   const dist = (x: number, z: number, k: number) => {
-    const i = ((((k + 500) % 1000) + 1000) % 1000) - 500,
-      j = (k - i) / 1000
+    const i = ((((k + half) % STRIDE) + STRIDE) % STRIDE) - half,
+      j = (k - i) / STRIDE
     return Math.hypot((i + 0.5) * 192 - x, (j + 0.5) * 192 - z)
   }
   let lastX = 1e6,
     lastZ = 1e6
   function update(x: number, z: number) {
+    verges(x,z)
     if (Math.hypot(lastX - x, lastZ - z) < 16) return
     lastX = x
     lastZ = z
     refresh(core.batch, x, z)
     for (const [key, area] of active) {
       if (dist(x, z, key) > (mobile ? 737 : 802)) {
+        area.detachDriveways()
         area.batch.destroy(scene)
         active.delete(key)
       }
@@ -598,7 +792,7 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
     const home = bucket(x, z)
     for (let j = -4; j <= 4; j++)
       for (let i = -4; i <= 4; i++) {
-        const k = home + i + 1000 * j
+        const k = home + i + STRIDE * j
         if (!keys.has(k) || dist(x, z, k) > 670 || active.has(k)) continue
         active.set(
           k,
@@ -623,9 +817,17 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
     }
   }
   function collision(x: number, z: number, r: number) {
-    if (core.collision(x, z, r)) return true
-    for (const v of nearby) if (v.collision(x, z, r)) return true
+    if (core.collision(x, z, r, true)) return true
+    for (const v of nearby) if (v.collision(x, z, r, true)) return true
     return false
+  }
+  function collide(x: number, z: number, r: number): Contact | null {
+    let best = core.collide(x, z, r, true)
+    for (const v of nearby) {
+      const hit = v.collide(x, z, r, true)
+      if (hit && (!best || hit.depth > best.depth)) best = hit
+    }
+    return best
   }
   function flats(x: number, z: number, size: number): Flat {
     const stat = core.decor
@@ -644,5 +846,8 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
     }
     return result
   }
-  return { collision, flats, update }
+  function collectRails(x: number, z: number, contact: BarrierContact) {
+    for (const v of nearby) v.rails.collect(x, z, contact.candidates)
+  }
+  return { collision, collide, flats, update, collectRails }
 }

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
 const portrait = { width: 390, height: 844 }
@@ -18,6 +18,7 @@ const pads = [
   'resetPad',
   'cameraPad',
   'soundPad',
+  'sizePad',
   'nav',
 ]
 const channel =
@@ -277,12 +278,9 @@ try {
   await waitMap(false)
 
   // Check both 3D views and use the adjoining road to resume driving.
-  const pilot = JSON.parse(readFileSync('dist/data/lots.json', 'utf8')).buildings.find(
-    (b) => b.roof != null && b.omitted !== true,
-  )
-  await load(page, '?test&building=' + pilot.osmId)
+  await load(page, '?test&building=1137095336')
   await page.locator('#preview').waitFor({ state: 'visible' })
-  const buildingStreet = await page.innerText('#viewName')
+  assert.match(await page.innerText('#viewName'), /Lacey Drive/i)
   await tap('viewNow')
   await page.locator('#siteIcon').waitFor({ state: 'visible' })
   await tap('viewMap')
@@ -292,10 +290,10 @@ try {
   await tap('driveNow')
   await controls()
   await start('goPad')
-  const onResidential = await advance(142)
+  const onLacey = await advance(142)
   await end()
-  assert(onResidential.street === buildingStreet && onResidential.speed > 4)
-  console.log('Pinch zoom, pan, building selection, both previews and residential driving passed.')
+  assert(onLacey.street === 'Lacey Drive' && onLacey.speed > 4)
+  console.log('Pinch zoom, pan, building selection, both previews and driving on Lacey Drive passed.')
   await page.close()
 
   const desktop = await open({
@@ -338,7 +336,7 @@ try {
       pausedSeconds: paused.seconds,
       noStuckInputs: true,
       pinchAndPan: true,
-      buildingPreview: onResidential.street,
+      buildingPreview: onLacey.street,
       travels: [horizontal, vertical],
     },
     desktop: { touchControlsHidden: true, keyboardSpeed: keyboard.speed },

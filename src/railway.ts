@@ -1,7 +1,11 @@
+import { storage } from './yardPlan'
+import { yardCarLength } from './yardCars'
 import * as T from 'three'
 import { Batches } from './batch'
 import { bucket, segDist, type Terrain } from './map'
 import { sign } from './signs'
+import { hazeTexture } from './roadster'
+import { yardMasts } from './yardSurface'
 import { offset, section, platformAt, type RailPlan, type Row } from './railPlan'
 import type { RailLine, RailPoint, RailKind } from './railTypes'
 
@@ -100,7 +104,6 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
   const base = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
   const fittings = new Batches()
   const { lines, stations } = plan.data
-  const signals = new Set<string>()
   for (const [i, line] of lines.entries()) {
     const rows = plan.rows[i]
     if (rows.length < 2) continue
@@ -109,6 +112,7 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
       vta = kind === 'vta',
       freight = kind === 'freight'
     const outer = i === 0 ? -1 : 1
+    const cuts = freight ? storage.filter(([way]) => line.ways[0] === way) : []
     const main = line.role === 'main'
     if (!materials.has(kind))
       materials.set(
@@ -139,6 +143,7 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
       ) => {
         track.quad(offset(a, u, h), offset(a, v, k), offset(b, dv, dk), offset(b, du, dh), tint)
       }
+      const shadow = cuts.some(([, start, count]) => m.at > start && m.at < start + count * yardCarLength)
       const terrain = map.height(m.x, m.z),
         rise = m.y - terrain
       const t = platformAt(m.x, m.z)
@@ -159,7 +164,7 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
               offset(a, breadth, y),
               offset(b, breadth, y),
               offset(b, -breadth, y),
-              under ? 0x918995 : station ? 0xb4afb6 : 0xffffff,
+              under ? 0x918995 : station ? 0xb4afb6 : shadow ? 0x8b858d : 0xffffff,
               0.5 - breadth / 4,
               a.at / 5.12,
               0.5 + breadth / 4,
@@ -169,7 +174,7 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
       for (const s of [-1, 1]) {
         const u = s * ((line.gauge || (bart ? 1.676 : 1.435)) + 0.071) * 0.5
         const rail = freight ? 0x77544a : 0x675b60
-        strip(u - 0.042, 0, u + 0.042, 0, under ? 0x9694a0 : 0xd2c9bf)
+        strip(u - 0.042, 0, u + 0.042, 0, under || shadow ? 0x9694a0 : 0xd2c9bf)
         strip(u - 0.042, -0.014, u - 0.042, 0, 0x9b8c84)
         strip(u + 0.042, 0, u + 0.042, -0.014, 0x9b8c84)
         strip(u - 0.014, y, u - 0.014, -0.012, rail)
@@ -341,14 +346,19 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
             add('box', 0, h - 0.085, 0, 6.62, 0.23, 0.42, '#5a5667')
             add('box', outer * 2.06, h - 0.22, 0, 0.9, 0.081, 0.31, '#ffe3ad', 0, true)
           }
-          strip(-3.24, h, -3.24, h + 1.04, 0x918a93)
-          strip(3.24, h, 3.24, h + 1.04, 0x918a93)
+          // At East Calaveras the road is only ~6.1 m above the rails.
+          // Stop the cover at the retaining wall cap, keeping the soffit fixed.
+          const calaveras = a.x > -1680 && a.x < -1640 && a.z > 377 && a.z < 426
+          const top = calaveras ? 5.81 : h + 1.04
+          strip(-3.24, h, -3.24, top, 0x918a93)
+          strip(3.24, h, 3.24, top, 0x918a93)
           if (!rows[j - 2]?.cover || !b.cover || j % 5 === 0) {
+            const end = Math.min(h + 1, top)
             track.quad(
               offset(a, -3.24, h),
               offset(a, 3.24, h),
-              offset(a, 3.24, h + 1),
-              offset(a, -3.24, h + 1),
+              offset(a, 3.24, end),
+              offset(a, -3.24, end),
               0x948a93,
             )
           }
@@ -385,12 +395,9 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
     }
   }
   // Narrow maintenance strips between groups of freight tracks.
-  for (let i = 0; i < 9; i++) {
-    const z = 536 + 76 * i,
-      x = -1671 + (z - 560) * 0.448
-    let u = x
-    while (u > x - 40 && plan.occupied(u, z, 0.9)) u -= 1
-    if (u <= x - 40 || map.closest(u, z, 0).margin < 3) continue
+  const lights: number[] = []
+  for (const [u, z] of yardMasts(map)) {
+    lights.push(u, map.height(u, z) + 13.28, z)
     const add = fittings.frame(u, map.height(u, z), z, 0.418)
     add('box', 0, 0.02, 0, 1.62, 0.39, 2.31, '#867e7d')
     add('cylinder', 0, 6.9, 0, 0.189, 13.94, 0.189, '#807878')
@@ -404,6 +411,27 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
     add('box', 0, 1.67, 0.54, 0.86, 0.11, 0.72, '#b5b2a6')
     add('box', 0, 0.98, 0.886, 0.69, 1.12, 0.03, '#737180')
   }
+  // One small batch of luminous points. The yard lamps share the
+  // existing rail detail distance and never draw through opaque geometry.
+  const lit = !location.search.includes('daylight')
+  const lamps =
+    lit && lights.length
+      ? new T.Points(
+          new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(lights, 3)),
+          new T.PointsMaterial({
+            map: hazeTexture(),
+            size: 9.8,
+            color: 0xffd397,
+            fog: false,
+            blending: T.AdditiveBlending,
+            opacity: 0.85,
+            transparent: true,
+            depthWrite: false,
+            toneMapped: false,
+          }),
+        )
+      : undefined
+  if (lamps) scene.add(lamps)
   for (const stop of stations) {
     if (stop.kind !== 'vta' || Math.hypot(stop.x + 589, stop.z - 2972) < 70) continue
     const add = fittings.frame(stop.x, stop.y, stop.z, Math.PI - stop.yaw)
@@ -431,40 +459,7 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
         '#1b5282',
       )
   }
-  for (const crossing of plan.data.crossings) {
-    if (crossing.type !== 'level') continue
-    const { x, z, way } = crossing
-    const s = map.near(x, z).find((s) => s.road.way === way && segDist(s, x, z) < 0.5)
-    if (!s) continue
-    for (const dir of s.road.dir ? [1] : [1, -1]) {
-      const nx = s.dz / s.l,
-        nz = -s.dx / s.l
-      const u = x - dir * (nx * (s.road.width / 2 + 1.45) + (s.dx / s.l) * 9)
-      const v = z - dir * (nz * (s.road.width / 2 + 1.45) + (s.dz / s.l) * 9)
-      const k = Math.round(u / 8) + ' ' + Math.round(v / 8)
-      if (signals.has(k) || map.closest(u, v).margin < 0.25 || plan.occupied(u, v, 0.1)) continue
-      signals.add(k)
-      const yaw = -s.heading + (dir < 0 ? Math.PI : 0)
-      const add = fittings.frame(u, map.height(u, v), v, yaw)
-      add('cylinder', 0, 2.17, 0, 0.124, 4.48, 0.124, '#b8b2b2')
-      add('box', 0, 2.97, 0, 1.33, 0.12, 0.18, '#48414a')
-      for (const d of [-1, 1]) {
-        add('box', 0.34 * d, 2.94, 0.124, 0.41, 0.4, 0.24, '#221f30')
-        add('box', 0.34 * d, 2.94, 0.255, 0.24, 0.23, 0.04, '#932f33')
-        fittings.beam(
-          [u - 0.65 * Math.cos(yaw), map.height(u, v) + 3.94 + 0.39 * d, v + 0.65 * Math.sin(yaw)],
-          [u + 0.65 * Math.cos(yaw), map.height(u, v) + 3.94 - 0.39 * d, v - 0.65 * Math.sin(yaw)],
-          0.18,
-          '#f4efdc',
-          'box',
-        )
-      }
-      add('box', 0.68, 0.79, 0, 0.4, 1.42, 0.49, '#aaa3a8')
-      if (way !== 393499246)
-        for (let p = 0; p < 12; p++)
-          add('box', 0.68, 1.62 + 0.36 * p, 0, 0.11, 0.361, 0.115, p % 2 ? '#f5eedd' : '#db342d')
-    }
-  }
+  // A track crossing alone does not establish a gate, light or crossbuck.
   const groups: T.Group[] = []
   for (const { track, bed } of cells.values()) {
     const group = new T.Group()
@@ -477,6 +472,7 @@ export function railway(scene: T.Scene, map: Terrain, plan: RailPlan) {
   const bounds = groups.map((g) => new T.Box3().setFromObject(g).getBoundingSphere(new T.Sphere()))
   return (x: number, z: number) => {
     fittings.update(x, z)
+    if (lamps) lamps.visible = Math.hypot(x + 1550, z - 840) < 830
     for (const [i, g] of groups.entries()) {
       const { center, radius } = bounds[i]
       g.visible = Math.hypot(x - center.x, z - center.z) < 610 + radius

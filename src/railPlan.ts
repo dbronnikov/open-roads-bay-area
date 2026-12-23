@@ -1,4 +1,4 @@
-import type { Terrain } from './map.ts'
+import { STRIDE, type Terrain } from './map.ts'
 import type { RailData, RailLine, RailPoint } from './railTypes.ts'
 
 export type Row = {
@@ -14,7 +14,7 @@ export type Row = {
   level: boolean
 }
 type Band = { a: Row; b: Row; line: RailLine; len2: number; dx: number; dz: number }
-const cell = (x: number, z: number) => Math.floor(x / 24) + 1000 * Math.floor(z / 24)
+const cell = (x: number, z: number) => Math.floor(x / 24) + STRIDE * Math.floor(z / 24)
 export const platformAt = (x: number, z: number) => (x + 575.05) * 0.40546 + (z - 2853.54) * 0.91411
 export const stationPoint = (u: number, t: number, y: number): RailPoint => [
   -575.05 + 0.91411 * u + 0.40546 * t,
@@ -102,7 +102,7 @@ export class RailPlan {
         const tileX = Math.floor(a.x / 192),
           tileZ = Math.floor(a.z / 192)
         for (let u = tileX - 2; u <= tileX + 2; u++)
-          for (let v = tileZ - 2; v <= tileZ + 2; v++) this.vicinity.add(u + v * 1000)
+          for (let v = tileZ - 2; v <= tileZ + 2; v++) this.vicinity.add(u + v * STRIDE)
         for (
           let u = Math.floor((Math.min(a.x, b.x) - 13) / 24);
           u <= Math.floor((Math.max(a.x, b.x) + 13) / 24);
@@ -113,7 +113,7 @@ export class RailPlan {
             v <= Math.floor((Math.max(a.z, b.z) + 13) / 24);
             v++
           ) {
-            const k = u + 1000 * v
+            const k = u + STRIDE * v
             if (!this.bands.has(k)) this.bands.set(k, [])
             this.bands.get(k)!.push(band)
           }
@@ -121,7 +121,7 @@ export class RailPlan {
     }
   }
   nearby(x: number, z: number) {
-    return this.vicinity.has(Math.floor(x / 192) + 1000 * Math.floor(z / 192))
+    return this.vicinity.has(Math.floor(x / 192) + STRIDE * Math.floor(z / 192))
   }
   // Horizontal distance to a segment, with a small safety strip beyond
   // each edge. Structures below a VTA viaduct may remain.

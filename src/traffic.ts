@@ -43,7 +43,8 @@ function routes(map: Terrain) {
       while (k + 1 < chain.length && from + chain[k].l < d) from += chain[k++].l
       const s = chain[k],
         t = (d - from) / s.l
-      return { x: s.a[0] + t * s.dx, z: s.a[1] + t * s.dz, road: s.road }
+      const shift = s.clover ? lerp(s.clover[0].shift, s.clover[1].shift, t) : 0
+      return { x: s.a[0] + t * s.dx, z: s.a[1] + t * s.dz, road: s.road, shift }
     })
     const sample = (i: number) => samples[clamp(i, 0, count)]
     const rows = samples.map(({ road }, i) => {
@@ -52,7 +53,7 @@ function routes(map: Terrain) {
         offset = 0
       for (let j = -8; j <= 8; ++j) {
         const point = sample(i + j)
-        if (point.road.lanes % 2 === 0) offset += (1.8 * (9 - Math.abs(j))) / 81
+        offset += ((point.shift + (point.road.lanes % 2 === 0 ? 1.8 : 0)) * (9 - Math.abs(j))) / 81
         const w = Math.max(0, 3 - Math.abs(j)) / 9
         x += w * point.x
         z += w * point.z

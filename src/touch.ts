@@ -1,3 +1,4 @@
+import './touch-pads.css'
 import { el } from './hud'
 import type { Controls } from './drive'
 
@@ -15,6 +16,9 @@ type Actions = {
   reset: (home: boolean) => void
   camera: () => void
   sound: () => void
+  size: () => void
+  restartTrial: () => void
+  exitTrial: () => void
   map: () => void
   ready: () => boolean
 }
@@ -43,16 +47,22 @@ export function touchControls(actions: Actions) {
     presses.clear()
     sync()
   }
-  const tools = [el('nav'), el('resetPad'), el('cameraPad'), el('soundPad')]
+  // Secondary fingers do not reliably produce a click. Use the same
+  // captured-pointer path for timed actions as for the driving controls.
+  const tools = new Map<HTMLElement, (held: number) => void>([
+    [el('nav'), actions.map],
+    [el('resetPad'), (held) => actions.reset(held >= 720)],
+    [el('cameraPad'), actions.camera],
+    [el('soundPad'), actions.sound],
+    [el('sizePad'), actions.size],
+    [el('raceRestart'), actions.restartTrial],
+    [el('raceQuit'), actions.exitTrial],
+  ])
   function action(button: HTMLElement, held: number) {
-    if (!actions.ready()) return
-    if (button === tools[0]) actions.map()
-    else if (button === tools[1]) actions.reset(held >= 720)
-    else if (button === tools[2]) actions.camera()
-    else if (button === tools[3]) actions.sound()
+    if (actions.ready()) tools.get(button)?.(held)
   }
-  for (const button of [...buttons, ...tools]) {
-    const tool = tools.includes(button)
+  for (const button of [...buttons, ...tools.keys()]) {
+    const tool = tools.has(button)
     button.addEventListener('contextmenu', (e) => e.preventDefault())
     button.addEventListener('pointerdown', (e) => {
       if (!enabled() || e.button !== 0) return
@@ -114,4 +124,37 @@ export function touchControls(actions: Actions) {
   }
   window.addEventListener('pagehide', clear)
   return { state, clear }
+}
+
+// Store the preference, not dimensions. CSS fits the same preset to the
+// current viewport, including insets after rotation or browser bar changes.
+export function touchSizePicker(resume: () => void) {
+  const dialog = el('touchSize') as HTMLDialogElement
+  const normal = el('sizeDefault')
+  const large = el('sizeLarge')
+  const key = 'milpitas.touchSize'
+  function select(value: 'default' | 'large', save = true) {
+    document.documentElement.dataset.touchSize = value
+    normal.setAttribute('aria-pressed', String(value === 'default'))
+    large.setAttribute('aria-pressed', String(value === 'large'))
+    if (save) {
+      try {
+        localStorage.setItem(key, value)
+      } catch {
+        // When storage is disabled the selection still lasts for this drive.
+      }
+    }
+  }
+  let saved = null
+  try {
+    saved = localStorage.getItem(key)
+  } catch {
+    // Storage can be unavailable in embedded browsers.
+  }
+  select(saved === 'large' ? 'large' : 'default', false)
+  normal.onclick = () => select('default')
+  large.onclick = () => select('large')
+  el('sizeDone').onclick = () => dialog.close()
+  dialog.addEventListener('close', resume)
+  return dialog
 }

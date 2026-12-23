@@ -1,6 +1,6 @@
 # Contributing
 
-Milpitas After Hours is an open project for a drivable, approximate model of Milpitas. Contributions are welcome in map coverage, environment detail, vehicles, physics, accessibility, tooling, and tests.
+Open Roads: Bay Area is an open project for a drivable, approximate model of the Bay Area (starting with Milpitas). Contributions are welcome in map coverage, environment detail, vehicles, physics, accessibility, tooling, and tests.
 
 ## Before opening a PR
 

@@ -1,0 +1,514 @@
+/* The atlas and its launcher buttons live inside #pause. Keep this palette
+   local so the driving HUD, destination viewers and race dialogs stay independent. */
+#pause:not([hidden]) {
+  --paper: #f6f4ed;
+  --soft: #bcc1c1;
+  --amber: #ffbc52;
+  --edge: #ffffff20;
+  --panel: #1c1f21;
+  --mint: var(--amber);
+  color: var(--paper);
+  background: #101214f5;
+}
+#pause #sheet {
+  width: min(95vw, 1750px);
+  height: 92vh;
+  gap: clamp(10px, 1.6vh, 22px);
+}
+#pause #sheet h1 em,
+#pause #searchline svg,
+#pause #mapTools #locate {
+  color: var(--amber);
+}
+#pause #mapbrand img {
+  filter: sepia(.62) saturate(1.8) hue-rotate(348deg);
+}
+#pause #status {
+  color: var(--soft);
+  letter-spacing: .12em;
+}
+#pause #status i {
+  color: var(--amber);
+  box-shadow: none;
+}
+#pause #topbar button,
+#pause #actions button,
+#pause #selection #viewBuilding:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 8px;
+  padding: 0 14px;
+  background: #272b2e;
+  color: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  font: 700 15px/1.15 Barlow, sans-serif;
+}
+#pause #topbar #mapGarage,
+#pause #topbar #resume {
+  margin-left: 10px;
+}
+#pause #topbar #resume,
+#pause #actions #route:enabled {
+  background: var(--amber);
+  color: #1a1711;
+  border-color: transparent;
+}
+#pause #topbar kbd {
+  color: inherit;
+  border-color: #ffffff45;
+  background: #0002;
+  margin: 0;
+  box-shadow: none;
+}
+#pause #resume kbd {
+  border-color: #16191c55;
+  background: #ffffff40;
+}
+#pause #sheet footer {
+  font-size: 13px;
+  color: var(--soft);
+}
+#pause #mapbody {
+  grid-template-columns: clamp(315px, 25vw, 400px) minmax(0, 1fr);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px #0003;
+}
+#pause #directory {
+  background: var(--panel);
+  border-color: var(--edge);
+}
+#pause #searchline {
+  background: #111416;
+  color: var(--paper);
+  border-color: #ffffff36;
+  min-height: 46px;
+}
+#pause #sheet #search {
+  font-size: 16px;
+  height: 44px;
+  caret-color: var(--amber);
+}
+#pause #search::placeholder {
+  color: #afb3b5;
+}
+#pause #search::-webkit-search-cancel-button {
+  cursor: pointer;
+  padding: 8px;
+}
+#pause #summary {
+  color: var(--soft);
+  margin: 12px 16px 0;
+}
+#pause #summary .categories {
+  gap: 5px;
+  margin-bottom: 0;
+}
+#pause .categories button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 9px 2px;
+  font: 600 13px/1.1 Barlow, sans-serif;
+  background: #292d30;
+  color: var(--paper);
+  border: 1px solid #ffffff0b;
+  border-radius: 8px;
+}
+#pause .categories button svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.7;
+}
+#pause #summary .categories button[aria-pressed=true] {
+  border-color: var(--amber);
+  color: var(--amber);
+  background: #ffbc5215;
+}
+#pause .mapCount,
+#pause #matches h3 {
+  color: var(--soft);
+  margin: 18px 3px 9px;
+  letter-spacing: .12em;
+}
+#pause #matches h3 {
+  margin-inline: 19px;
+}
+#pause #matches {
+  scrollbar-color: #52575a transparent;
+}
+#pause #matches button {
+  padding: 10px 19px;
+  min-height: 48px;
+  gap: 12px;
+  font-size: 16px;
+  border-bottom: 1px solid #ffffff0c;
+  overflow-wrap: anywhere;
+}
+#pause #matches button:before {
+  content: none;
+}
+#pause #matches button:after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid #999f9f;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  flex: none;
+}
+#pause #matches svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.7;
+  color: var(--soft);
+}
+#pause #matches button.landmark svg {
+  color: var(--amber);
+}
+#pause #matches button[data-poi] small,
+#pause #matches p {
+  color: var(--soft);
+  font: 600 14px/1.35 Barlow, sans-serif;
+}
+#pause #matches p {
+  margin: 12px 19px;
+}
+#pause #matches button.active {
+  color: var(--amber);
+  background: #ffbc5217;
+  box-shadow: inset 3px 0 var(--amber);
+}
+#pause #selection {
+  position: relative;
+  background: #24282b;
+  border-color: #ffbc5273;
+  padding: 16px;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#pause #selection #dismiss {
+  width: 44px;
+  height: 44px;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  color: var(--soft) !important;
+  border-radius: 7px;
+}
+#pause #placeName {
+  font-size: 21px;
+  padding-right: 32px;
+  overflow-wrap: anywhere;
+}
+#pause #placeInfo {
+  margin: 6px 0 13px;
+  color: #d2d6d6;
+  font-size: 14px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#pause #buildingInfo {
+  color: var(--soft);
+}
+#pause #placeInfo .in-center {
+  min-height: 44px;
+  color: var(--amber);
+  padding: 0;
+  font-size: 14px;
+}
+#pause #selection #viewBuilding:not([hidden]),
+#pause #actions #travel {
+  background: #353a3e;
+}
+#pause .mapActive {
+  display: none;
+  grid-row: 5;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 9px;
+  background: #25292c;
+  border-top: 1px solid var(--edge);
+  padding: 5px 8px 5px 14px;
+  color: var(--amber);
+}
+#pause:not(.map-search) .mapActive:has(#cancelRoute:not([hidden])) {
+  display: flex;
+}
+#pause .mapActive strong {
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--paper);
+}
+#pause #sheet #cancelRoute {
+  margin: 0 0 0 auto;
+  padding: 0 8px;
+  color: var(--amber);
+  background: transparent;
+  min-height: 44px;
+}
+#pause #atlas #buildingHover {
+  background: #ffbc527f;
+}
+#pause #mapTools {
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid #ffffff38;
+  background: #171a1cf7;
+  box-shadow: 0 3px 10px #0004;
+  gap: 0;
+}
+#pause #mapTools button {
+  width: 46px;
+  height: 46px;
+  background: transparent;
+  color: var(--paper);
+  box-shadow: none;
+  border: none;
+  border-radius: 0;
+}
+#pause #mapTools button + button {
+  border-top: 1px solid var(--edge);
+}
+#pause #mapHint {
+  color: var(--paper);
+  background: #111416ed;
+  box-shadow: 0 2px 8px #0003;
+  border: 1px solid var(--edge);
+}
+#pause #sheet button:focus-visible,
+#pause #searchline:focus-within {
+  outline: 2px solid var(--amber);
+  outline-offset: -3px;
+}
+#pause #topbar #resume:focus-visible,
+#pause #actions #route:focus-visible {
+  outline-color: #16191b;
+  outline-offset: -5px;
+}
+@media (hover: hover) {
+  #pause #sheet :is(#matches, .categories, #mapTools) button:hover,
+  #pause #sheet :is(#dismiss, #cancelRoute):hover {
+    background: #ffffff15;
+  }
+  #pause #sheet :is(#topbar, #actions) button:enabled:hover {
+    filter: brightness(1.18);
+  }
+}
+#pause #mapBrowse {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #pause #sheet button {
+    transition: none;
+  }
+}
+
+@media (max-width: 1120px) {
+  html:not(.touch-ui) #pause #mapHint {
+    left: auto;
+    right: 12px;
+    transform: none;
+    padding: 8px;
+  }
+}
+@media (max-height: 600px) {
+  html:not(.touch-ui) #pause #directory:has(#selection:not([hidden])) #summary {
+    display: none;
+  }
+}
+html.touch-ui #pause:not([hidden]) {
+  background: #111416;
+}
+html.touch-ui #pause #sheet {
+  width: 100%;
+  height: 100%;
+  gap: 4px;
+}
+html.touch-ui #pause #topbar button {
+  min-height: 44px;
+  padding-inline: 10px;
+  gap: 6px;
+}
+html.touch-ui #pause #mapbody {
+  grid-template-columns: clamp(248px, 35vw, 328px) minmax(0, 1fr);
+  border-radius: 11px;
+}
+html.touch-ui #pause #sheet #closeSearch {
+  color: var(--amber);
+  background: #262a2c;
+}
+html.touch-ui #pause #summary {
+  margin: 7px;
+}
+html.touch-ui #pause .categories {
+  gap: 3px;
+}
+html.touch-ui #pause .categories button {
+  padding: 6px 2px;
+}
+html.touch-ui #pause .mapCount {
+  margin: 10px 6px 2px;
+}
+html.touch-ui #pause #matches button {
+  gap: 9px;
+  padding: 9px 14px;
+  font-size: 15px;
+}
+html.touch-ui #pause #selection {
+  padding: 11px 12px;
+  gap: 6px;
+}
+html.touch-ui #pause #placeName {
+  font-size: 18px;
+}
+html.touch-ui #pause #placeInfo {
+  font-size: 14px;
+  margin: 0 0 5px;
+}
+html.touch-ui #pause #actions button,
+html.touch-ui #pause #selection #viewBuilding:not([hidden]) {
+  margin: 0;
+  padding: 4px 2px;
+  font-size: 14px;
+  gap: 4px;
+}
+html.touch-ui #pause #route svg,
+html.touch-ui #pause #mapGarage svg {
+  display: none;
+}
+html.touch-ui #pause #mapTools button {
+  width: 44px;
+  height: 44px;
+}
+@media (max-height: 490px) {
+  html.touch-ui #pause #summary svg,
+  html.touch-ui #pause .mapCount {
+    display: none;
+  }
+  html.touch-ui #pause #selection {
+    padding: 9px;
+    gap: 4px;
+    max-height: none;
+  }
+  html.touch-ui #pause #placeInfo {
+    padding-right: 24px;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  html.touch-ui #pause #placeName {
+    font-size: 17px;
+  }
+  html.touch-ui #pause #sheet #cancelRoute {
+    padding: 4px 8px;
+  }
+}
+@media (max-height: 360px) {
+  html.touch-ui #pause #selection {
+    padding: 4px 8px;
+    gap: 2px;
+  }
+  html.touch-ui #pause #placeInfo {
+    margin-bottom: 0;
+  }
+  html.touch-ui #pause .mapActive {
+    padding-block: 0;
+  }
+}
+@media (min-width: 370px) and (max-width: 555px) {
+  html.touch-ui #pause #mapbrand h1 {
+    display: block;
+    font-size: 20px;
+  }
+  html.touch-ui #pause #mapbrand h1 em {
+    display: none;
+  }
+}
+@media (max-width: 699px) {
+  html.touch-ui #pause #topbar #mapGarage,
+  html.touch-ui #pause #topbar #resume {
+    margin-left: 6px;
+  }
+  html.touch-ui #pause #topbar button {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 539px), (orientation: portrait) and (max-width: 699px) {
+  html.touch-ui #pause #mapbody {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  html.touch-ui #pause #mapBrowse {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    min-height: 44px;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 15px;
+    touch-action: none;
+    color: var(--paper);
+    font-weight: 700;
+    border-top: 1px solid var(--edge);
+  }
+  html.touch-ui #pause #mapBrowse svg {
+    color: var(--amber);
+  }
+  html.touch-ui #pause:not(.map-search, .map-nearby)
+    #directory:has(#selection[hidden]):has(#cancelRoute[hidden]) #mapBrowse {
+    display: flex;
+  }
+  html.touch-ui #pause:not(.map-search, .map-nearby)
+    #directory:has(#selection[hidden]):has(#cancelRoute[hidden]) #matches {
+    display: var(--peek-display, none);
+    grid-row: 5;
+    max-height: var(--peek-height, 48px);
+    padding: 0;
+  }
+  html.touch-ui #pause.map-search:not(.map-keyboard) #mapbody {
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  html.touch-ui #pause.map-search:not(.map-keyboard) #mapBrowse {
+    display: flex;
+    grid-row: 2;
+  }
+  html.touch-ui #pause .mapCount {
+    display: none;
+  }
+  html.touch-ui #pause.map-search #mapBrowse svg {
+    transform: rotate(180deg);
+  }
+  html.touch-ui #pause.map-search:not(.map-keyboard) #summary {
+    grid-row: 3;
+    margin: 0 12px 8px;
+  }
+  html.touch-ui #pause.map-search:not(.map-keyboard) :is(#matches, #atlas) {
+    grid-row: 4;
+  }
+  html.touch-ui #pause #selection {
+    max-height: 45dvh;
+  }
+}
+/* Reveal complete rows on taller phones. The handle stays on smaller screens. */
+@media (min-height: 640px) {
+  #pause #matches { --peek-display: block; }
+}
+@media (min-height: 700px) {
+  #pause #matches { --peek-height: 96px; }
+}
+@media (min-height: 780px) {
+  #pause #matches { --peek-height: 144px; }
+}
+html.touch-ui #pause.map-keyboard #mapbody {
+  grid-template-columns: minmax(0, 1fr) auto;
+}

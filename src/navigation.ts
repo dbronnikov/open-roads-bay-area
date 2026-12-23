@@ -273,7 +273,17 @@ export class RoadIndex {
         offer(-2, cost + distance(goal, points[i]), i, to.road)
       for (const e of this.links.get(i) ?? []) {
         if (e.road.parking && !useLots) continue
-        offer(e.to, cost + e.cost * (e.road.parking ? 2.2 : 1), i, e.road)
+        // Otherwise the chord lengths through Exit 8's curved collectors
+        // can save a few metres on a through trip. Never penalize a loop
+        // movement that stays on the collector or change reported metres.
+        offer(
+          e.to,
+          cost +
+            e.cost * (e.road.parking ? 2.2 : 1) +
+            (e.road.way === 93631297 || e.road.way === 93631330 ? 35 : 0),
+          i,
+          e.road,
+        )
       }
     }
     return null

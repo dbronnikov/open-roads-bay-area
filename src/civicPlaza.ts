@@ -4,12 +4,36 @@ import { arc, at, attach, landing, type CivicModel, type Plan, type Vertex } fro
 import { civicStatue, civicFlag } from './civicArt'
 import { halo } from './signs'
 import type { Flat } from './ground'
+import { treePart } from './streetscape/crowns'
+import { ashlandTree } from './streetscape/ashlandTree'
 
 const pi = Math.PI
 const wall = (x: number) => 29.19 - 0.0138 * x * x
 const concrete = '#ffedd2'
 const clamp = (t: number) => Math.max(0, Math.min(1, t))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * clamp(t)
+
+// April 2020 Santa Clara lidar, tile 15509825. Local u, v, height above
+// grade and approximate spread in metres. Use the upper crown centres
+// rather than a single highest return (the tallest has an off-axis tip).
+// The two groups flank the approach, screening the wings from the road.
+const evergreens = [
+  [-21.3, 33.2, 15.2, 7.6],
+  [-25.7, 26.3, 18.3, 7.3],
+  [-33.2, 23.5, 22.2, 8.2],
+  [22.6, 32.9, 24.1, 11.5],
+  [29.2, 26.7, 18.3, 6.7],
+  [38.8, 20.1, 18.4, 5.8],
+]
+// Lower vegetation returns missed by the citywide class-5 canopy pass.
+// The two on Calaveras stand in sidewalk wells (KartaView 348538585,
+// 348538607). The North Milpitas pair are on the planted slope.
+const streetTrees = [
+  [-34.7, 29, 5.5, 3.4],
+  [-29, 34.9, 5.5, 3.9],
+  [32.9, 31, 5.5, 3.2],
+  [37.9, 26.7, 3.3, 2.2],
+]
 
 // The intensity and height returns distinguish the ramp, reflecting pool,
 // raised terrace, hedge, flag bases, and the arc of the retaining wall.
@@ -57,35 +81,43 @@ export function civicPlaza(m: CivicModel, decor: Flat) {
       barrier(...point(0.5), w, 0.79, angle)
     }
   }
-  function plant(x: number, z: number, h: number, w: number, tree = false) {
+  const spire = treePart(batch, 'spire', 0)
+  for (const [u, v, h, w] of evergreens) {
+    const [x, z] = civicXZ(u, v)
+    // Sink the flared roots into the bank without lowering the tip.
+    // The shared spire runs from -0.01 to 0.99 in local height.
+    const depth = 0.04 * w
+    batch.shape(spire, x, landing + surface(u, v) - depth, z, w, (h + depth) / 0.99, w, '#cededb', u * 0.71)
+    barrier(u, v, 0.52, 0.52)
+    decor.shadows.push([x - h * 0.08, z, w * 0.45])
+  }
+  const canopy = ashlandTree(batch, true)
+  for (const [u, v, h, w] of streetTrees) {
+    const [x, z] = civicXZ(u, v)
+    const base = landing + surface(u, v)
+    // A short clear stem below the fork keeps the smaller crowns at the
+    // measured height even where the sidewalk rises along Calaveras.
+    const stem = h < 4 ? 1.91 : 1.27
+    batch.shape('cylinder', x, base + stem / 2, z, w * 0.055, stem + 0.18, w * 0.055, '#765443')
+    batch.shape(canopy, x, base + stem, z, w, h - stem, w, '#ebefcf', 1.3 * v)
+    barrier(u, v, 0.21, 0.21)
+    decor.shadows.push([x - 0.48, z, w * 0.47])
+  }
+  function plant(x: number, z: number, h: number, w: number) {
     const [a, b] = civicXZ(x, z)
     const y = Math.max(height(x, z), surface(x, z))
     batch.shape(
-      (tree ? 'cypress' : 'shrub') + (Math.floor(Math.abs(x * 18 + z)) % 2),
+      'shrub' + (Math.floor(Math.abs(x * 18 + z)) % 2),
       a,
       landing + y - 0.09,
       b,
       w,
       h,
       w,
-      tree ? '#c3d5ea' : '#deebc2',
+      '#deebc2',
       x * 0.71,
     )
-    if (tree) {
-      barrier(x, z, 0.52, 0.52)
-      decor.shadows.push([a - 1.55, b, 4.1])
-    }
   }
-  for (const [u, v, h, w] of [
-    [-22, 31, 15.45, 32],
-    [-26, 25.6, 18.3, 31],
-    [-34.2, 21.8, 20.9, 37],
-    [22.3, 33, 19.82, 41],
-    [28, 26, 14.6, 31],
-    [36, 20.3, 16, 28],
-  ])
-    plant(u, v, h, w, true)
-
   // Flag walk, clipped hedgerow and inset street number.
   for (const [i, kind] of (['state', 'us', 'city'] as const).entries()) {
     const u = 8.96 + 0.34 * i,
@@ -208,15 +240,12 @@ function paving(m: CivicModel, surface: (x: number, z: number) => number) {
   }
   for (const u of [-24, -17, -8, 1, 8, 16]) patch(u, 18, 9, '#24193087')
   for (const u of [-13, -5, 2]) patch(u, 16, 5, '#ffdc9199')
-  for (const [u, v, r] of [
-    [-23, 30, 8],
-    [-29, 26, 6],
-    [-14, 31, 2.4],
-    [21, 33, 8],
-    [10, 35, 7],
-    [-34, 19, 8],
-  ])
-    patch(u, v, r, '#162032be')
+  for (const [u, v, , w] of evergreens) {
+    patch(u, v, w * 0.88, '#162032be')
+    patch(u, v, w * 0.29, '#281d1be0')
+  }
+  patch(-14, 31, 2.4, '#162032be')
+  patch(10, 35, 7, '#162032be')
   ctx.strokeStyle = '#614944'
   ctx.lineWidth = 0.85
   ctx.stroke(new Path2D('M-11.85 28C-12.2 36 -7.4 39 -6 44 M-7.65 29 Q-7.5 35 -4 36.5 M6.7 30L7.52 41'))
@@ -244,6 +273,19 @@ function paving(m: CivicModel, surface: (x: number, z: number) => number) {
   ctx.lineWidth = 0.59
   ctx.strokeStyle = '#e3d6c1'
   ctx.stroke(walk)
+  for (const [u, v, , w] of streetTrees) {
+    if (u > 0) {
+      ctx.save()
+      ctx.translate(u, v)
+      ctx.rotate(Math.atan(curb(u + 0.5) - curb(u - 0.5)))
+      ctx.fillStyle = '#71655d'
+      ctx.fillRect(-0.61, -0.61, 1.22, 1.22)
+      ctx.fillStyle = '#62483b'
+      ctx.fillRect(-0.54, -0.54, 1.08, 1.08)
+      ctx.restore()
+    }
+    patch(u, v, w * 0.65, '#162032a8')
+  }
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 8

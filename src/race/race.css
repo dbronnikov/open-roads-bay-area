@@ -1,0 +1,852 @@
+#sheet #mapRace {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  min-height: 42px;
+  border-radius: 10px;
+  color: var(--mint);
+  background: #60ffe315;
+}
+#sheet #mapRace:hover {
+  background: #60ffe332;
+}
+#sheet #mapGarage {
+  margin-left: clamp(8px, 1.5vw, 24px);
+}
+@media (max-width: 950px) {
+  #topbar #status {
+    display: none;
+  }
+}
+@media (max-width: 555px) {
+  html.touch-ui #mapbrand h1 {
+    display: none;
+  }
+  html.touch-ui #sheet #mapRace {
+    padding: 0 7px;
+    gap: 5px;
+  }
+}
+@media (max-width: 355px) {
+  html.touch-ui #mapbrand {
+    display: none;
+  }
+  html.touch-ui #sheet #mapRace {
+    margin-left: 0;
+  }
+  html.touch-ui #sheet #mapGarage {
+    margin: auto;
+  }
+}
+
+/* Keep the trial palette and sizing local to its two dialogs and driving overlay. */
+#racePanel,
+#postDialog,
+#raceHud {
+  --race-ink: #faf7ef;
+  --race-amber: #ffb84c;
+  --line: #f8f3e526;
+  --muted: #c2c3bf;
+  color: var(--race-ink);
+  color-scheme: dark;
+  scrollbar-color: #696962 transparent;
+}
+#racePanel {
+  --panel-height: min(94dvh, 100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  width: min(1040px, 95vw);
+  max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height: var(--panel-height);
+  background: #1c1e20;
+  border: 1px solid #ffffff36;
+  box-shadow: 0 22px 80px #0009;
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+}
+#racePanel::backdrop {
+  background: #0a0b0dbd;
+  backdrop-filter: blur(8px) saturate(.45);
+}
+#racePanel button,
+#raceHud button,
+#postDialog button,
+#racePanel select {
+  cursor: pointer;
+  font: 700 15px Barlow, sans-serif;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  padding: 0 10px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+:is(#racePanel, #postDialog, #raceHud) :focus-visible {
+  outline: 3px solid var(--race-amber);
+  outline-offset: -3px;
+}
+#racePanel button:hover,
+#raceHud button:hover,
+#postDialog button:hover {
+  background: #ffffff13;
+}
+:is(#racePanel, #postDialog) :disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.raceBar,
+.raceLine,
+.raceFooter,
+#raceActions,
+#raceTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.raceSheet {
+  --gap: clamp(18px, min(3.2dvh, 3vw), 30px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(var(--panel-height) - 2px);
+}
+.raceBar {
+  padding: 8px var(--gap);
+  border-bottom: 1px solid var(--line);
+  background: #141618;
+}
+.raceBar strong,
+#raceTitle,
+#racePanel h3,
+#racePanel #raceStart,
+#postDialog h2 {
+  margin: 0;
+  font: italic 800 27px/1 'Barlow Condensed', sans-serif;
+  text-transform: uppercase;
+}
+.raceChecks {
+  width: 30px;
+  height: 20px;
+  transform: skewX(-14deg);
+  background: repeating-conic-gradient(var(--race-amber) 0 25%, transparent 0 50%) 0 0 / 10px 10px;
+}
+#raceMode,
+.raceEyebrow,
+#raceStats,
+#raceSplits,
+#raceNext,
+#raceTop {
+  font: 600 13px/1.3 'IBM Plex Mono', monospace;
+  text-transform: uppercase;
+}
+#raceMode {
+  color: var(--race-amber);
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
+  letter-spacing: 0.07em;
+}
+#racePanel #raceBack {
+  margin-left: auto;
+  color: var(--muted);
+  margin-right: -8px;
+}
+#raceBack::before,
+#raceStart::after {
+  content: '';
+  display: inline-block;
+  width: .43em;
+  height: .43em;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(-135deg);
+  margin-right: .45em;
+}
+.raceBody {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.raceLeft,
+.raceRight {
+  min-width: 0;
+  padding: var(--gap);
+}
+.raceLeft {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(125deg, #ffffff06, transparent 75%);
+}
+.raceEyebrow {
+  color: var(--race-amber);
+  letter-spacing: .12em;
+}
+#raceTitle {
+  font-size: clamp(38px, 5.6vw, 64px);
+  margin: 5px 0 14px;
+}
+#raceStats,
+#raceStats > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#raceStats {
+  gap: clamp(10px, 2vw, 24px);
+  flex-wrap: wrap;
+}
+#raceStats svg {
+  width: 20px;
+  height: 20px;
+  stroke: var(--race-amber);
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#raceMap {
+  width: 100%;
+  margin: 21px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+#racePanel p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+#raceRules strong {
+  color: var(--race-ink);
+}
+.raceRight {
+  border-left: 1px solid var(--line);
+  background: #16181a;
+}
+#racePanel .raceLine h3 {
+  margin-right: auto;
+}
+.raceLine {
+  gap: 6px;
+  margin: -5px 0 9px;
+}
+#racePanel h3 {
+  font-size: 25px;
+}
+.boardTabs {
+  display: flex;
+  background: #0d0f10;
+  border-radius: 8px;
+}
+#racePanel .boardTabs button {
+  padding-inline: clamp(12px, 1.65vw, 20px);
+  color: var(--muted);
+}
+#racePanel .boardTabs [aria-pressed=true] {
+  background: #363737;
+  box-shadow: inset 0 -3px var(--race-amber);
+  color: var(--race-ink);
+}
+#racePanel #raceRefresh {
+  width: 44px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+#raceRefresh svg { vertical-align: middle }
+#racePanel #raceRefresh[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.raceFilters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+#racePanel :is(#raceAll, #raceImport, #raceExport, #raceDownload, #racePostSaved),
+#racePanel .worldActions button {
+  color: var(--race-amber);
+}
+#racePanel #raceAll {
+  border: 1px solid #ffb84c70;
+  min-width: 5.1em;
+}
+#racePanel select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #ffffff38;
+  background-color: #232528;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+#raceList,
+#raceWorld {
+  margin: 10px 0;
+  height: clamp(132px, 19dvh, 170px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.raceEmpty {
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  min-height: 100%;
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.4;
+  color: var(--muted);
+  padding: 10px 12%;
+  border-block: 1px solid var(--line);
+}
+.raceEmpty::before {
+  content: '';
+  justify-self: center;
+  width: 35px;
+  height: 20px;
+  background: linear-gradient(#ffffff59 0 0) center top / 9px 100%,
+              linear-gradient(#ffffff59 0 0) left bottom / 9px 67%,
+              linear-gradient(#ffffff59 0 0) right bottom / 9px 44%;
+  background-repeat: no-repeat;
+}
+#racePanel .raceRow,
+.worldRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2em 1fr auto;
+  gap: 0 6px;
+  text-align: left;
+  padding: 6px 8px;
+  align-items: center;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+}
+.raceRow span:first-child,
+.raceRow span:last-child,
+.worldRow > span,
+.worldRow strong {
+  font: 600 14px 'IBM Plex Mono', monospace;
+}
+.raceRow span:first-child,
+.worldRow > span {
+  color: var(--muted);
+}
+.worldRow:first-child > span,
+.raceRow:first-child span:first-child,
+#racePanel .raceRow[aria-pressed='true'],
+.worldRow.myScore {
+  color: var(--race-amber);
+}
+#racePanel .raceRow[aria-pressed='true'],
+.worldRow.myScore {
+  background: #ffb84c10;
+  box-shadow: inset 3px 0 var(--race-amber);
+}
+.raceLatest span:nth-child(2)::after {
+  content: 'Latest';
+  display: inline-block;
+  color: var(--muted);
+  margin-left: 8px;
+  font-size: 12px;
+}
+.worldRow small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+#raceWorld:has(.worldActions) .worldRow {
+  grid-template-columns: auto minmax(0, 1fr) auto 6em;
+  min-height: 58px;
+}
+.worldActions {
+  display: grid;
+}
+#racePanel .worldActions button {
+  padding-inline: 3px;
+  background: #ffffff09;
+  font-size: 14px;
+}
+#racePanel .worldActions button:hover { background: #ffffff1c }
+#racePanel .worldRow.myScore .worldActions button:last-child {
+  color: #ffab94;
+}
+#racePanel #racePostSaved {
+  width: 100%;
+  background: #ffb84c12;
+  margin-bottom: 8px;
+}
+#racePanel #raceScope {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+#racePanel #raceNotice:not(:empty),
+#racePanel #raceNote:not(:empty) {
+  margin: 6px 0;
+  color: var(--race-amber);
+}
+.raceFooter {
+  padding: 14px var(--gap);
+  border-top: 1px solid var(--line);
+  background: #121416;
+  justify-content: space-between;
+}
+#racePanel #raceGarage {
+  margin-left: -8px;
+  text-align: left;
+  font-size: 18px;
+}
+#raceGarage span {
+  display: block;
+}
+#raceGarage span + span {
+  font-size: 14px;
+  color: var(--race-amber);
+  margin-top: 3px;
+}
+#racePanel #raceStart,
+#postDialog #postConfirm {
+  background: var(--race-amber);
+  color: #161616;
+}
+#racePanel #raceStart {
+  width: min(35%, 260px);
+  min-height: 54px;
+  font-size: 25px;
+}
+#raceStart::after {
+  transform: rotate(45deg);
+  margin: 0 0 .07em .55em;
+  border-width: 3px 3px 0 0;
+}
+#racePanel #raceStart:hover,
+#postDialog #postConfirm:hover {
+  background: #ffd18b;
+}
+#racePanel #raceStart:focus-visible,
+#postDialog #postConfirm:focus-visible {
+  outline-color: #151617;
+  outline-offset: -6px;
+}
+
+/* The result and reason for stopping always precede the optional course image. */
+#racePanel:not([data-state=course]) #raceTitle {
+  font-size: clamp(32px, 4vw, 42px);
+  margin-bottom: 6px;
+}
+#raceSplits:empty { display: none }
+#racePanel:is([data-state=stopped], [data-state=practice]) #raceMap {
+  order: 1;
+}
+#raceFinish {
+  font: italic 800 34px/1 'Barlow Condensed', sans-serif;
+  margin: 18px 0 6px;
+  color: #ffab94;
+}
+#racePanel[data-state=finish] #raceFinish {
+  color: var(--race-amber);
+}
+#racePanel:is([data-state=finish], [data-state=practice]) #raceFinish {
+  font: 600 clamp(35px, 5vw, 54px)/1 'IBM Plex Mono', monospace;
+  letter-spacing: -.04em;
+}
+#raceSplits {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(32%, auto);
+  margin-top: 12px;
+  font-size: 15px;
+}
+#raceSplits span {
+  border-top: 1px solid var(--line);
+  padding: 7px 0;
+  text-align: right;
+}
+#raceSplits span:nth-child(3n + 1) {
+  text-align: left;
+}
+#raceSplits span:nth-child(3n) {
+  padding-left: 12px;
+}
+#raceSplits span:nth-child(-n + 3) {
+  color: var(--muted);
+  font-size: 12px;
+}
+#raceSplits span:nth-last-child(-n + 3) {
+  border-top-color: #ffffff54;
+}
+#raceSplits .faster { color: #94e5b6 }
+#raceSplits .slower, #raceDelta.slower { color: #ffab94 }
+#racePanel #racePublish {
+  border: 1px solid var(--line);
+  padding-inline: 16px;
+  margin: 10px 8px 0 0;
+}
+#postDialog {
+  width: min(430px, 94vw);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  padding: clamp(18px, 4vw, 28px);
+  background: #1c1e20;
+  border: 1px solid #ffffff36;
+  border-radius: 14px;
+  font: 600 16px/1.4 Barlow, sans-serif;
+  overscroll-behavior: contain;
+}
+#postDialog::backdrop { background: #090a0cdb }
+#postDialog h2 { margin-bottom: 16px }
+#postSummary { color: var(--race-amber) }
+#postDetails { color: var(--muted); margin: 14px 0 }
+#postOption:not([hidden]) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  cursor: pointer;
+}
+#postGhost { accent-color: var(--race-amber); width: 20px; height: 20px }
+#postGhost:focus-visible { outline-offset: 3px }
+#postDialog > div { display: flex; justify-content: end; gap: 8px }
+#postDialog button { background: #36383a; padding-inline: 16px }
+#postError { color: #ffab94 }
+
+@media (max-width: 860px), (max-height: 720px) {
+  .raceSheet { --gap: 18px }
+  .raceBar { padding-block: 5px }
+  .raceFooter { padding-block: 10px }
+  #racePanel h3 { font-size: 22px }
+  #raceStats { gap: 12px; font-size: 12px }
+  .raceLine { gap: 3px; margin-block: -3px 6px }
+  #racePanel .boardTabs button { padding-inline: 12px }
+  #raceMap { margin: 14px 0 }
+  #racePanel #raceScope { padding-bottom: 9px; margin-bottom: 9px }
+  #racePanel #raceRules, #racePanel #raceScope { font-size: 14px }
+  #raceList, #raceWorld { height: 132px }
+}
+@media (max-width: 740px), (max-height: 520px) {
+  #racePanel {
+    --panel-height: 100dvh;
+    width: 100%;
+    max-width: none;
+    border-radius: 0;
+    border: 0;
+  }
+  .raceSheet {
+    max-height: var(--panel-height);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  .raceBar {
+    gap: 8px;
+    padding-top: max(env(safe-area-inset-top), 5px);
+  }
+  .raceChecks { width: 20px }
+  .raceBar strong { font-size: 23px }
+  #raceMode { font-size: 12px; padding-left: 9px }
+  #racePanel #raceBack { padding: 0 7px }
+  #raceTitle { font-size: clamp(36px, 11.5vw, 54px); margin-bottom: 9px }
+  .raceBody { grid-template-columns: minmax(0, 1fr) }
+  #raceMap { max-width: 480px; align-self: center }
+  .raceRight { border: 0; border-top: 1px solid var(--line) }
+  .raceFooter {
+    gap: 8px;
+    padding-block: 8px max(8px, env(safe-area-inset-bottom));
+  }
+  #racePanel #raceGarage {
+    font-size: 15px;
+    padding-inline: 8px 0;
+  }
+  #racePanel #raceStart {
+    min-width: 118px;
+    white-space: nowrap;
+    font-size: 20px;
+    min-height: 49px;
+  }
+  #racePanel .raceRow, .worldRow { font-size: 14px; padding-inline: 6px }
+  .raceRow span:last-child, .worldRow strong { font-size: 13px }
+  #raceSplits { font-size: 14px }
+  #postDialog button { padding-inline: 12px }
+}
+@media (max-width: 480px) {
+  .raceSheet { height: var(--panel-height) }
+  #raceStart::after { display: none }
+  .raceLeft, .raceRight { padding-block: 12px }
+  #raceMap { margin-block: 10px }
+  #raceList, #raceWorld:has(.raceEmpty) { height: auto; max-height: 145px }
+  .raceEmpty { min-height: 90px; gap: 6px }
+  #raceWorld, #raceList { margin-block: 7px }
+}
+@media (max-width: 375px), (max-height: 520px) {
+  .raceSheet { --gap: 12px }
+  .raceLine { gap: 1px }
+  .raceEyebrow { font-size: 12px }
+  #racePanel h3 { font-size: 20px }
+  #racePanel .raceLine button, #racePanel #raceAll {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  #raceStats > span { gap: 3px }
+  #raceStats svg { width: 16px; height: 16px }
+  #raceStats { gap: 10px; font-size: 11px }
+  #racePanel #raceStart { min-width: 108px }
+  #racePanel #raceBack { font-size: 14px }
+  .raceBar { gap: 6px }
+  .raceBar strong { font-size: 21px }
+  #raceBack::before { display: none }
+  #raceGarage span + span { font-size: 13px }
+  #racePanel #racePublish { padding-inline: 10px }
+  #raceWorld:has(.worldActions) .worldRow { column-gap: 4px }
+  #racePanel .worldActions button { padding-inline: 1px }
+  #raceSplits span { padding-block: 5px }
+  #racePanel .raceRow, .worldRow { grid-template-columns: auto 1fr auto }
+  .worldRow small { font-size: 13px }
+  .worldRow div { overflow-wrap: anywhere }
+  .raceEmpty { padding-inline: 6%; gap: 6px }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) {
+  .raceBody { grid-template-columns: 1fr 1.13fr }
+  .raceRight { border: 0; border-left: 1px solid var(--line) }
+  #raceList { height: auto; max-height: 132px }
+  .raceBar { padding-bottom: 3px }
+  #raceTitle { font-size: 35px; margin: 2px 0 6px }
+  #raceMap { margin: 10px 0 14px }
+  #racePanel #raceStart { min-height: 46px }
+  #racePanel[data-state=finish] #raceStats { display: none }
+  #racePanel:not([data-state=course]) #raceTitle { font-size: 24px; margin-bottom: 3px }
+  #racePanel:is([data-state=finish], [data-state=practice]) #raceFinish {
+    display: inline-block;
+    font-size: 28px;
+    margin: 4px 8px 0 0;
+    vertical-align: middle;
+  }
+  #racePanel #raceMessage { display: inline; font-size: 13px }
+  #raceSplits { font-size: 13px; margin-top: 7px }
+  #raceSplits span { padding-block: 3px }
+  #racePanel #racePublish { margin-top: 6px }
+}
+
+body.racing #hud :is(header, aside, #guide, #openGarage, #resetPad, #cue, #toast),
+body.racing #hud #touchTools #sizePad {
+  display: none;
+}
+#raceHud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#raceClock {
+  position: absolute;
+  left: 50%;
+  top: 3vh;
+  transform: translateX(-50%);
+  color: var(--race-ink);
+  background: #131517f2;
+  padding: 10px 16px;
+  border: 1px solid #ffffff40;
+  box-shadow: 0 4px 18px #0005;
+  border-radius: 10px;
+  width: 325px;
+}
+#raceTop {
+  color: var(--race-amber);
+  justify-content: space-between;
+}
+#raceDelta.practice {
+  font-size: 12px;
+  text-align: right;
+}
+#raceClock:has(.practice) #raceNext {
+  white-space: normal;
+  text-wrap: balance;
+}
+#raceTime {
+  font: 600 29px/1.1 'IBM Plex Mono';
+  color: var(--race-ink);
+}
+#raceNext {
+  font-size: 12px;
+  white-space: pre;
+  text-align: center;
+  color: var(--race-ink);
+}
+.raceMeter {
+  position: relative;
+  height: 5px;
+  background: #666760;
+  overflow: hidden;
+  border-radius: 3px;
+  margin: 8px 0;
+}
+.raceMeter i + i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 3px;
+  background: var(--race-ink);
+  box-shadow: 0 0 0 2px #121416;
+}
+#raceProgress {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: var(--race-amber);
+}
+#raceSignal {
+  position: absolute;
+  top: 29%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font: italic 800 clamp(65px, 13vmin, 145px)/1 'Barlow Condensed';
+  text-shadow:
+    0 3px 0 #171717,
+    0 5px 20px #000b;
+  -webkit-text-stroke: 1px #171717;
+  color: var(--race-amber);
+}
+#raceActions {
+  position: absolute;
+  right: 3vw;
+  top: 3vh;
+  gap: 8px;
+}
+#raceActions button {
+  pointer-events: auto;
+  background: #151719ee;
+  border: 1px solid #ffffff52;
+  min-height: 44px;
+}
+#raceActions kbd {
+  margin-left: 5px;
+  color: var(--race-amber);
+}
+html:not(.touch-ui) body.racing #touchTools {
+  top: 3vh;
+  left: 3vw;
+}
+.touch-ui #raceActions {
+  left: var(--left);
+  right: auto;
+  top: var(--ceiling);
+}
+.touch-ui #raceActions kbd {
+  display: none;
+}
+.touch-ui #raceActions button {
+  min-width: 44px;
+  padding-inline: 10px;
+  touch-action: none;
+}
+.touch-ui #raceActions button.down {
+  color: #141618;
+  background: var(--race-amber);
+}
+.touch-ui #raceClock {
+  padding: 8px;
+  width: min(265px, calc(100vw - var(--map) - var(--left) - var(--right) - 8px));
+}
+.touch-ui #raceTime {
+  font-size: clamp(17px, 5.3vw, 24px);
+}
+.touch-ui #raceDelta,
+.touch-ui #raceNext {
+  font-size: clamp(11px, 2.8vw, 12px);
+  white-space: normal;
+}
+.touch-ui #raceTop {
+  gap: 2px;
+}
+@media (orientation: portrait) {
+  .touch-ui #raceClock {
+    top: calc(var(--ceiling) + var(--utility) + 18px);
+    left: auto;
+    right: var(--right);
+    transform: none;
+  }
+  .touch-ui #raceSignal {
+    top: 34%;
+  }
+}
+@media (orientation: landscape) {
+  .touch-ui #raceActions {
+    top: calc(var(--ceiling) + var(--map) + 10px);
+  }
+  .touch-ui #raceClock {
+    top: var(--ceiling);
+    /* Reserve both utility buttons, their gap and a margin on notched phones. */
+    width: min(270px, 46vw, 100vw - 2 * (var(--right) + 2 * var(--utility) + 18px));
+  }
+  .touch-ui #raceSignal {
+    top: max(35%, 128px);
+    font-size: clamp(48px, 12vmin, 90px);
+  }
+}
+
+/* Keep the native course menu for touch pickers and keyboard typeahead. */
+#raceChooser:not([hidden]) {
+  display: flex;
+  margin-left: auto;
+  background: #252729;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px #ffffff30;
+}
+#racePanel #raceChooser button {
+  width: 44px;
+  color: var(--race-amber);
+  font-size: 27px;
+  line-height: 1;
+  padding-bottom: 4px;
+}
+#raceChooser label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-inline: 12px;
+  font: 600 13px 'IBM Plex Mono', monospace;
+  text-transform: uppercase;
+}
+#raceChooser label::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid var(--race-amber);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#racePanel #raceCourse {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+#raceChooser label:hover { background: #ffffff13 }
+#raceChooser label:has(:focus-visible) { outline: 3px solid var(--race-amber); outline-offset: -3px }
+#racePanel #raceDescription { margin-top: 10px }
+#raceTabs[hidden], #racePanel #raceTabs[hidden] + #raceRefresh { display: none }
+#raceLocalOnly {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #ffb84c17;
+  color: var(--race-amber);
+  font: 600 13px 'IBM Plex Mono', monospace;
+  text-transform: uppercase;
+}
+@media (max-width: 660px) {
+  .raceBar { flex-wrap: wrap; row-gap: 0 }
+  #raceChooser:not([hidden]) {
+    order: 1;
+    flex: 1 0 100%;
+    margin-bottom: 4px;
+  }
+  #raceChooser label { flex: 1 }
+}
+
+#racePanel #raceLock {
+  color: var(--race-amber);
+  font-weight: 700;
+}
+#racePanel.raceLocked #raceStart { min-width: 165px }
+@media (max-width: 480px) {
+  #racePanel.raceLocked #raceStart { min-width: 128px; font-size: 18px }
+}

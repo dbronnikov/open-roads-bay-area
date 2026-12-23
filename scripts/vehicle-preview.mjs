@@ -41,9 +41,10 @@ try {
     ctx.fillRect(0, 0, w, title)
     ctx.fillStyle = '#fff'
     ctx.font = 'italic 800 51px "Barlow Condensed"'
-    ctx.fillText('MILPITAS', 45, 72)
+    ctx.fillText('OPEN ROADS', 45, 72)
+    const offset = ctx.measureText('OPEN ROADS ').width
     ctx.fillStyle = '#ff997e'
-    ctx.fillText('AFTER HOURS', 244, 72)
+    ctx.fillText('BAY AREA', 45 + offset, 72)
     ctx.fillStyle = '#76f6d9'
     ctx.font = '600 23px "IBM Plex Mono"'
     ctx.textAlign = 'right'

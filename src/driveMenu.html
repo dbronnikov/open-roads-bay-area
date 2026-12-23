@@ -1,0 +1,101 @@
+<button id="driveOpen" type="button" title="Pause and controls (P)" aria-label="Pause and controls" aria-haspopup="dialog" aria-controls="driveMenu" aria-keyshortcuts="P">
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg>
+  Pause <kbd>P</kbd>
+</button>
+<button id="driveHelp" type="button" title="Controls and settings" aria-label="Controls and settings" aria-haspopup="dialog" aria-controls="driveMenu">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+  <span>Controls</span>
+</button>
+<dialog id="driveMenu" aria-labelledby="driveTitle">
+  <div class="driveActions">
+    <div class="driveScene">
+      <div class="driveMode">Free roam</div>
+      <h2 id="driveTitle">Paused</h2>
+    </div>
+    <div class="driveDetails">
+      <strong id="driveCar"></strong>
+      <span id="driveStreet"></span>
+    </div>
+    <div class="driveExit">
+      <button id="driveResume" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 3l15 9-15 9z"/></svg>
+        Resume
+      </button>
+      <button id="driveMap">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></svg>
+        Map
+      </button>
+    </div>
+    <button id="driveSound" role="switch" aria-label="Game sound" class="driveSetting">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="driveWaves" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="driveMute" d="m16 9 6 6m0-6-6 6"/></svg>
+      Sound <kbd>F</kbd><span></span><i aria-hidden="true"></i>
+    </button>
+    <button id="driveFeel" role="switch" aria-label="Road camera feel" class="driveSetting" title="Toggle Classic or Road chase camera">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+      Camera feel<span></span><i aria-hidden="true"></i>
+    </button>
+    <button id="driveGarage" class="driveSetting" aria-haspopup="dialog" aria-controls="garage" title="Change car or handling in Garage">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.5"/><path d="M2.3 10c5-2 14.4-2 19.4 0M2 12c5 0 8 4 8 10m12-10c-5 0-8 4-8 10"/></svg>
+      Handling <kbd>G</kbd><span></span><b aria-hidden="true">›</b>
+    </button>
+    <p class="driveNote">In Garage, choose Arcade or Sim and select Drive to save.</p>
+  </div>
+  <div class="driveGuide">
+    <h3>Controls</h3>
+    <div role="tablist" aria-label="Control guides">
+      <button role="tab" id="driveKeys" aria-controls="driveKeyList">Keyboard</button>
+      <button role="tab" id="drivePad" aria-controls="drivePadList">Gamepad</button>
+      <button role="tab" id="driveTouch" aria-controls="driveTouchList">Touch</button>
+    </div>
+    <div class="driveBindings">
+      <div role="tabpanel" id="driveKeyList" aria-labelledby="driveKeys" tabindex="0">
+        <dl>
+          <div><dt>Accelerate</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div>
+          <div><dt>Brake · hold to reverse</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div>
+          <div><dt>Steer</dt><dd><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd></dd></div>
+          <div><dt>Handbrake</dt><dd><kbd>Space</kbd></dd></div>
+          <div><dt>Change camera</dt><dd><kbd>C</kbd></dd></div>
+          <div><dt>Reset on road</dt><dd><kbd>R</kbd></dd></div>
+          <div><dt>Return to Ayer St</dt><dd><kbd>Shift</kbd> + <kbd>R</kbd></dd></div>
+          <div><dt>Show or hide HUD</dt><dd><kbd>H</kbd></dd></div>
+          <div><dt>Time trial / Trains</dt><dd><kbd>B</kbd> / <kbd>T</kbd></dd></div>
+          <div><dt>Map / Pause</dt><dd><kbd>M</kbd> / <kbd>P</kbd></dd></div>
+        </dl>
+      </div>
+      <div role="tabpanel" id="drivePadList" aria-labelledby="drivePad" tabindex="0" hidden>
+        <svg class="driveController" viewBox="0 0 200 112" aria-hidden="true">
+          <path class="driveActive" d="M36 17 40 7Q41 4 54 4t14 3l3 8m58 0 3-8q1-3 14-3t14 3l4 10"/>
+          <path d="M78 18q22 3 44 0c39-11 55-2 61 26l9 47c2 17-15 21-25 11l-26-25H59l-26 25C23 112 6 108 8 91l9-47c6-28 22-37 61-26Z"/>
+          <circle class="driveActive" cx="52" cy="42" r="15"/><circle cx="52" cy="42" r="10"/>
+          <circle cx="119" cy="61" r="12"/><circle cx="119" cy="61" r="8"/>
+          <path d="M77 51h7v7h7v7h-7v7h-7v-7h-7v-7h7Z"/>
+          <circle cx="148" cy="30" r="5"/><circle cx="135" cy="43" r="5"/><circle cx="161" cy="43" r="5"/>
+          <circle class="driveActive" cx="148" cy="56" r="5"/><path d="M84 35h5m22 0h5"/>
+        </svg>
+        <dl>
+          <div><dt>Accelerate</dt><dd>Right trigger <kbd>RT / R2</kbd></dd></div>
+          <div><dt>Brake · hold to reverse</dt><dd>Left trigger <kbd>LT / L2</kbd></dd></div>
+          <div><dt>Steer</dt><dd>Left stick</dd></div>
+          <div><dt>Handbrake</dt><dd>Bottom button <kbd>A / ×</kbd></dd></div>
+        </dl>
+        <p class="driveNote">Press a button on a standard gamepad while the game has focus. Use the keyboard, mouse or touch for menus.</p>
+      </div>
+      <div role="tabpanel" id="driveTouchList" aria-labelledby="driveTouch" tabindex="0" hidden>
+        <dl>
+          <div><dt>Accelerate</dt><dd>Hold Gas</dd></div>
+          <div><dt>Brake · hold to reverse</dt><dd>Brake</dd></div>
+          <div><dt>Steer</dt><dd>Left or right arrow</dd></div>
+          <div><dt>Slide in a turn</dt><dd>Hold Handbrake</dd></div>
+          <div><dt>Change camera</dt><dd>Tap camera</dd></div>
+          <div><dt>Reset on road</dt><dd>Tap reset</dd></div>
+          <div><dt>Return to Ayer St</dt><dd>Hold reset, then release</dd></div>
+        </dl>
+        <button id="driveSize" class="driveSetting" aria-haspopup="dialog" aria-controls="touchSize">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 16h5v-5M4 4l6 6m4 4 6 6M15 4h5v5m0-5-6 6M4 15v5h5m-5 0 6-6"/></svg>
+          Control size <span></span><b aria-hidden="true">›</b>
+        </button>
+        <p class="driveNote">Slide between arrows or pedals without lifting your thumb.</p>
+      </div>
+    </div>
+  </div>
+</dialog>

@@ -1,0 +1,424 @@
+/* Only the two launchers and the free-roam dialog use these styles. */
+#driveOpen, #sheet #driveHelp, #driveMenu {
+  --warm: var(--mah-accent, #ffbc55);
+  --paper: var(--mah-text, #fffaf0);
+  --line: #fff4dc25;
+  color: var(--paper);
+  font: 600 16px/1.25 Barlow, sans-serif;
+}
+#driveOpen, #sheet #driveHelp, #driveMenu button {
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  border: 0;
+  touch-action: manipulation;
+}
+#driveOpen, #sheet #driveHelp {
+  font: 700 15px/1 Barlow, sans-serif;
+  pointer-events: auto;
+  color: var(--paper);
+}
+#driveOpen {
+  position: absolute;
+  top: calc(3.9vh + max(58px, 4.5 * var(--s)) + 14px);
+  right: max(3vw, env(safe-area-inset-right));
+  border: 1px solid #fff4dc42;
+  background: #141618ea;
+  box-shadow: 0 3px 12px #09090930;
+}
+#driveOpen svg {
+  width: 18px;
+  fill: var(--warm);
+}
+#sheet #driveHelp {
+  margin-left: clamp(6px, 1.4vw, 23px);
+}
+#driveMenu svg, #sheet #driveHelp svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+#sheet #driveHelp svg {
+  color: var(--warm);
+}
+.touch-ui #driveOpen {
+  left: calc(var(--left) + var(--map) + 10px);
+  right: auto;
+  top: calc(var(--ceiling) + var(--utility) + 16px);
+  font-size: 14px;
+  gap: 5px;
+  padding: 0 10px;
+}
+@media (orientation: portrait) and (min-height: 450px) {
+  .touch-ui #driveOpen {
+    left: var(--left);
+    top: calc(var(--ceiling) + var(--utility) + var(--map) + 79px);
+    min-width: var(--map);
+  }
+}
+@media (orientation: landscape) {
+  .touch-ui #driveOpen {
+    left: calc(var(--left) + max(86px, var(--map)) + 10px);
+    top: min(calc(var(--ceiling) + max(94px, var(--map)) + 12px),
+             calc(var(--visible-height, 100vh) - var(--floor) - var(--key-height) - 52px));
+  }
+}
+/* Keep both menu buttons in the same column when there is room above
+   the steering pads. Shallow landscape screens share a single row. */
+@media (orientation: landscape) and (min-height: 360px) {
+  .touch-ui #driveOpen {
+    left: var(--left);
+    top: calc(var(--ceiling) + var(--map) + 64px);
+    min-width: max(86px, var(--map));
+  }
+}
+.touch-ui #driveOpen kbd, .touch-ui #driveMenu .driveSetting kbd,
+body:is(.racing, .viewing) #hud #driveOpen, #hud[inert] #driveOpen {
+  display: none;
+}
+@media (max-width: 1090px) {
+  #sheet #driveHelp span { display: none; }
+  #sheet #driveHelp { padding: 0; }
+}
+@media (max-width: 700px) {
+  html.touch-ui #topbar:has(#driveHelp) #mapbrand h1 { display: none; }
+}
+@media (max-width: 380px) {
+  html.touch-ui #topbar:has(#driveHelp) #mapbrand { display: none; }
+  #sheet #driveHelp { margin-left: 0; }
+}
+#driveMenu {
+  --x: clamp(16px, 2vw, 24px);
+  --muted: #c8c6c0;
+  --left-gap: max(12px, env(safe-area-inset-left));
+  --right-gap: max(12px, env(safe-area-inset-right));
+  --top-gap: max(12px, env(safe-area-inset-top));
+  --bottom-gap: max(12px, env(safe-area-inset-bottom));
+  position: fixed;
+  inset: var(--top-gap) var(--right-gap) var(--bottom-gap) var(--left-gap);
+  margin: auto;
+  padding: 0;
+  width: min(828px, 100vw - var(--left-gap) - var(--right-gap));
+  max-width: none;
+  max-height: calc(100dvh - var(--top-gap) - var(--bottom-gap));
+  background: #1d1f21;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 18px 75px #03040788;
+  color-scheme: dark;
+  overscroll-behavior: contain;
+}
+#driveMenu::backdrop {
+  background: #090b0dc2;
+  backdrop-filter: blur(4px);
+}
+#driveMenu[open] {
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+}
+#driveMenu, #driveMenu .driveBindings {
+  scrollbar-width: thin;
+  scrollbar-color: #777674 transparent;
+}
+#driveMenu .driveActions {
+  background: #151719;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 var(--x) 20px;
+  border-right: 1px solid var(--line);
+}
+#driveMenu .driveScene {
+  background: #422f2b url('./driveHills.svg') center/cover;
+  margin: 0 calc(-1 * var(--x));
+  padding: var(--x);
+  display: grid;
+  align-content: center;
+  flex: 1 0 145px;
+  text-shadow: 0 2px 8px #08050690;
+}
+#driveMenu .driveMode {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--warm);
+  font: 600 12px 'IBM Plex Mono', monospace;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+}
+#driveMenu .driveMode::before {
+  content: '';
+  width: 4px;
+  height: 12px;
+  border-inline: 4px solid;
+}
+#driveMenu h2 {
+  margin: 4px 0 0;
+  font: italic 800 clamp(42px, 6.2vw, 60px)/.96 'Barlow Condensed', sans-serif;
+  text-transform: uppercase;
+}
+#driveMenu .driveDetails {
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 3px;
+  margin: 18px 0;
+  color: var(--muted);
+}
+#driveMenu .driveDetails strong {
+  font-size: 21px;
+  color: var(--paper);
+}
+#driveMenu .driveExit {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+#driveMenu .driveExit button {
+  background: #303235;
+  min-height: 48px;
+  font-size: 17px;
+}
+#driveMenu #driveResume {
+  background: var(--warm);
+  color: #181715;
+}
+#driveMenu .driveSetting {
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0 2px;
+  min-height: 50px;
+  width: 100%;
+}
+#driveMenu .driveSetting svg {
+  color: var(--muted);
+}
+#driveMenu .driveSetting span {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--warm);
+}
+#driveMenu .driveSetting b {
+  font-size: 23px;
+  line-height: 1;
+  color: var(--muted);
+}
+#driveMenu .driveSetting i {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  background: #a7a6a1;
+  padding: 3px;
+  border-radius: 14px;
+  width: 36px;
+  height: 22px;
+}
+#driveMenu .driveSetting i::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #151719;
+}
+#driveMenu [aria-checked=true] i {
+  background: var(--warm);
+  justify-content: flex-end;
+}
+#driveMenu [aria-checked=true] .driveMute,
+#driveMenu [aria-checked=false] .driveWaves,
+html:not(.touch-ui) #driveMenu #driveSize {
+  display: none;
+}
+#driveMenu .driveNote {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin: 12px 0 0;
+}
+#driveMenu .driveGuide {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--x);
+}
+#driveMenu h3 {
+  font-size: 23px;
+  margin: 0 0 14px;
+}
+#driveMenu [role=tablist] {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  background: #121416;
+  border-radius: 11px;
+  margin-bottom: 10px;
+}
+#driveMenu [role=tab] {
+  color: var(--muted);
+  font-size: 15px;
+  flex: 1;
+  padding: 0 5px;
+}
+#driveMenu [aria-selected=true] {
+  background: #343434;
+  color: var(--warm);
+  box-shadow: inset 0 0 0 1px #ffbc5555;
+}
+#driveMenu .driveBindings {
+  height: 360px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#driveMenu dl, #driveMenu dd { margin: 0; }
+#driveMenu dl div, #driveMenu dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#driveMenu dl div {
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 4px 2px;
+}
+#driveMenu dl div + div {
+  border-top: 1px solid var(--line);
+}
+#driveMenu dd {
+  font-size: 15px;
+  color: var(--muted);
+  text-align: right;
+}
+#driveMenu kbd, #driveOpen kbd {
+  font: 600 13px/1 'IBM Plex Mono', monospace;
+  color: var(--paper);
+  border: 1px solid #fff4dc47;
+  background: #ffffff0c;
+  border-radius: 5px;
+  height: 25px;
+  min-width: 26px;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #07080861;
+}
+#driveMenu .driveController {
+  width: 100%;
+  height: 109px;
+  margin: 8px auto 16px;
+  color: #aaa8a4;
+}
+#driveMenu .driveActive {
+  stroke: var(--warm);
+  fill: #ffbc5588;
+}
+#driveMenu :is(button, [role=tabpanel]):focus-visible, #sheet #driveHelp:focus-visible,
+#hud #driveOpen:focus-visible {
+  outline: 3px solid var(--paper);
+  outline-offset: -3px;
+}
+#driveMenu #driveResume:focus-visible {
+  outline-color: #151719;
+  box-shadow: 0 0 0 2px var(--warm);
+}
+#driveMenu button:is(:hover,:active), #driveOpen:is(:hover,:active), #sheet #driveHelp:is(:hover,:active) {
+  background-color: #413b30;
+  color: var(--paper);
+}
+#driveMenu #driveResume:is(:hover,:active) { background: #ffd083; }
+
+@media (max-width: 760px), (max-height: 560px) {
+  #driveMenu {
+    --x: 15px;
+    font-size: 15px;
+  }
+  #driveMenu .driveDetails {
+    margin: 10px 0 12px;
+    font-size: 14px;
+  }
+  #driveMenu .driveDetails strong { font-size: 18px; }
+  #driveMenu .driveExit { margin-bottom: 4px; }
+  #driveMenu .driveExit button { padding: 0 6px; min-height: 44px; font-size: 16px; }
+  #driveMenu .driveSetting { min-height: 44px; }
+  #driveMenu .driveActions { padding-bottom: 12px; }
+  #driveMenu .driveNote { font-size: 13px; margin-top: 8px; }
+  #driveMenu .driveGuide { padding-block: 12px; }
+  #driveMenu h3 { margin-bottom: 8px; font-size: 20px; }
+  #driveMenu [role=tab] { font-size: 14px; }
+  #driveMenu dl div { min-height: 33px; }
+  #driveMenu dd { font-size: 14px; gap: 4px; }
+  #driveMenu kbd { min-width: 23px; height: 23px; font-size: 12px; }
+}
+@media (max-width: 619px) and (min-height: 561px), (max-width: 519px) {
+  #driveMenu[open] {
+    width: min(430px, 100vw - var(--left-gap) - var(--right-gap));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #driveMenu .driveActions { border-right: 0; }
+  #driveMenu .driveScene { flex-basis: clamp(85px, 13dvh, 125px); }
+  #driveMenu .driveDetails {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  #driveMenu .driveDetails span { text-align: right; }
+  #driveMenu .driveBindings {
+    height: auto;
+    overflow: visible;
+  }
+}
+@media (max-height: 560px) and (min-width: 520px) {
+  #driveMenu[open] {
+    --x: 12px;
+    grid-template-columns: 39% minmax(0, 1fr);
+    height: min(440px, 100dvh - var(--top-gap) - var(--bottom-gap));
+  }
+  #driveMenu .driveScene {
+    flex-basis: 78px;
+    padding-block: 8px;
+  }
+  #driveMenu h2 { font-size: 38px; }
+  #driveMenu .driveMode { font-size: 11px; }
+  #driveMenu .driveDetails { margin-block: 8px; }
+  #driveMenu .driveGuide, #driveMenu .driveActions {
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #777674 transparent;
+  }
+  #driveMenu .driveBindings { height: auto; }
+  #driveMenu .driveController { height: 69px; margin-block: 4px; }
+  #driveMenu .driveGuide > :not(.driveBindings) { flex-shrink: 0; }
+}
+@media (max-height: 414px) and (min-width: 520px) {
+  #driveMenu h3 { display: none; }
+  #driveMenu [role=tablist] { margin-bottom: 5px; }
+  #driveMenu dl div { min-height: 28px; padding-block: 2px; }
+}
+@media (max-width: 640px) and (max-height: 495px) {
+  #driveMenu .driveScene { flex-basis: 64px; }
+  #driveMenu .driveExit button { font-size: 14px; gap: 4px; }
+  #driveMenu .driveExit button svg { width: 16px; }
+}
+
+@media (min-width: 520px) and (max-height: 345px) {
+  #driveMenu .driveActions .driveNote { display: none; }
+  #driveMenu .driveDetails { gap: 0; margin-block: 5px; }
+  #driveMenu .driveScene { flex-basis: 62px; }
+  #driveMenu .driveGuide, #driveMenu .driveActions { padding-bottom: 6px; }
+  #driveMenu .driveGuide { padding-top: 6px; }
+}

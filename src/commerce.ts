@@ -1,3 +1,4 @@
+import { ledger, exactTenant } from './businessEvidence.ts'
 import { mallEntries } from './mallEntries.ts'
 import { stations } from './stations.ts'
 import { places } from './places.ts'
@@ -189,6 +190,17 @@ export function approach(index: RoadIndex, d: Destination): Place {
       poi: d,
     }
   const m = d.merchant
+  // These restaurants have drive-through lanes on the side nearest the
+  // mapped pin. Start on the existing customer aisle facing the door.
+  const site = m && ledger.find(r => r.aisle && exactTenant(r,m))
+  if(site?.aisle) {
+    const [u,v,doorX,doorZ] = site.aisle
+    const p = index.pick(u,v,map.parking?.roads)
+    if (p && p.road.parking && Math.hypot(p.x-u,p.z-v)<2) {
+      const arrival = {x:p.x,z:p.z,yaw:Math.atan2(doorX-p.x,p.z-doorZ)}
+      return {...p,label:d.name,poi:{...d,arrival}}
+    }
+  }
   // Entry positions are the outdoor thresholds modeled in storefronts.ts.
   const door = m?.door
   const front = d.area?.focus ?? m?.front

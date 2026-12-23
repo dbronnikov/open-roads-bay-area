@@ -311,6 +311,7 @@ export function parkedCar(
   z: number,
   yaw: number,
   seed: number,
+  deliveryColor?: string,
 ) {
   // Hash fractional and sequential seeds alike so a whole row can be
   // regenerated in any order when its tile streams back into view.
@@ -332,8 +333,9 @@ export function parkedCar(
   o.position.set(x, (a + b + e + f) / 4 - 0.008, z)
   o.rotation.set(pitch, -yaw, roll, 'YXZ')
   o.scale.setScalar(1)
-  batch.put(model.name, paints[(hash >>> 8) % paints.length])
+  batch.put(model.name, deliveryColor ?? paints[(hash >>> 8) % paints.length])
   decor.shadows.push([x - 0.18, z + 0.035, model.end + .34, yaw, model.halfWidth])
+  return model
 }
 
 export function parkingLamp(batch: Batches, map: Terrain, decor: Flat, x: number, z: number, yaw: number) {

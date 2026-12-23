@@ -1,7 +1,8 @@
 // US-market inspirations. Dimensions in metres, mass in kg, power in hp.
 // The dynamics are game tunes, including the simulated speed limit in mph.
 export interface Vehicle {
-  id: 'frs' | 's2000' | '135i' | 'e46' | 'e90' | 'r1s' | 'z3m' | 'prius' | 'etron' | 'miata' | 'tundra'
+  id: 'z3m99' | 'frs' | 's2000' | '135i' | 'e46' | 'e90' | 'r1s' | 'z3m' | 'prius' | 'etron' | 'miata' | 'tundra' | 'z06' | 'evo9' | 'crown' | 'sti04' | 'gt310' | 'nsx91'
+  localOnly?: boolean
   make: string
   model: string
   year: number
@@ -132,6 +133,72 @@ export const vehicles: readonly Vehicle[] = [
     launch: 4.94, pull: -0.11, aero: 1.28, brake: 8.05, regen: 0,
     steering: 3.7, understeer: 0.0093, grip: 8.75, rotation: 0.72, roll: 2.55,
   },
+  {
+    id: 'z06', make: 'Chevrolet', model: 'Corvette Z06', year: 2006, color: '#f4bd09',
+    engine: '7.0 L LS7 V8', drive: 'RWD',
+    feel: 'A low stance, strong brakes and enough torque to spin the rear tires.',
+    length: 4.46, width: 1.928, height: 1.245, wheelbase: 2.685, track: 1.613, tireRadius: 0.32485,
+    mass: 1420, power: 505, topSpeed: 198 / mph, turnRadius: 5.94,
+    launch: 7.49, pull: 0.058, aero: 0.63, brake: 12.86, regen: 0,
+    steering: 7.6, understeer: 0.0048, grip: 14.5, rotation: 1.26, roll: 0.81,
+  },
+  {
+    id: 'evo9', make: 'Mitsubishi', model: 'Lancer Evolution IX', year: 2006, color: '#2254c6',
+    engine: '2.0 L turbo four', drive: 'AWD',
+    feel: 'Short gearing and strong traction on exit. Let the turbo build through the bend.',
+    length: 4.534, width: 1.77, height: 1.45, wheelbase: 2.625, track: 1.515, tireRadius: 0.32165,
+    mass: 1485, power: 286, topSpeed: 155 / mph, turnRadius: 5.9,
+    launch: 6.7, pull: 0.15, aero: 0.735, brake: 11.78, regen: 0,
+    steering: 8.21, understeer: 0.0057, grip: 14.15, rotation: 0.86, roll: 0.98,
+  },
+  {
+    id: 'crown', make: 'Ford', model: 'Crown Victoria LX', year: 2011, color: '#bac5ce',
+    engine: '4.6 L V8', drive: 'RWD',
+    feel: 'A long, soft cruiser. Allow for body roll and brake well before the corner.',
+    length: 5.385, width: 1.963, height: 1.443, wheelbase: 2.913, track: 1.61, tireRadius: 0.3509,
+    mass: 1873, power: 239, topSpeed: 110 / mph, turnRadius: 6.14,
+    launch: 4.17, pull: -0.082, aero: 0.76, brake: 9.06, regen: 0,
+    steering: 4.37, understeer: 0.0086, grip: 9.24, rotation: 1.06, roll: 1.94,
+  },
+  {
+    id: 'z3m99', make: 'BMW', model: 'Z3 M Coupe', year: 1999, color: '#2864b5',
+    engine: '3.2 L S52 inline-six', drive: 'RWD',
+    feel: 'Short gearing and a lively rear axle. Softer power delivery than the 2002.',
+    length: 4.025, width: 1.74, height: 1.28, wheelbase: 2.459, track: 1.457, tireRadius: 0.317,
+    mass: 1420, power: 240, topSpeed: 137 / mph, turnRadius: 5.2,
+    launch: 5.37, pull: 0.055, aero: 0.68, brake: 10.97, regen: 0,
+    steering: 7.98, understeer: 0.00555, grip: 10.9, rotation: 1.24, roll: 1.15,
+  },
+  {
+    id: 'sti04', localOnly: true, make: 'Subaru', model: 'Impreza WRX STi', year: 2004, color: '#155cce',
+    engine: '2.5 L turbo flat-four', drive: 'AWD',
+    feel: 'Short gearing and strong midrange. Ease off before turn-in, then use all four tires on exit.',
+    length: 4.415, width: 1.74, height: 1.43, wheelbase: 2.54, track: 1.4875, tireRadius: 0.31715,
+    mass: 1480, power: 300, topSpeed: 145 / mph, turnRadius: 5.4,
+    launch: 5.93, pull: 0.115, aero: 0.729, brake: 11.35, regen: 0,
+    steering: 7.78, understeer: 0.00612, grip: 13.97, rotation: 0.91, roll: 1.04,
+  },
+  {
+    id: 'gt310', localOnly: true, make: 'Porsche', model: '911 GT3 (997.2)', year: 2010, color: '#f3f2ec',
+    engine: '3.8 L flat-six', drive: 'RWD',
+    feel: 'Quick turn-in and strong traction. Brake straight and feed in power as the wheel unwinds.',
+    length: 4.481, width: 1.808, height: 1.28, wheelbase: 2.355, track: 1.5105, tireRadius: 0.32355,
+    mass: 1395, power: 435, topSpeed: 194 / mph, turnRadius: 5.45,
+    launch: 6.65, pull: 0.084, aero: 0.619, brake: 13.22, regen: 0,
+    steering: 8.05, understeer: 0.00491, grip: 14.86, rotation: 1.144, roll: 0.78,
+  },
+  {
+    id: 'nsx91', localOnly: true, make: 'Acura', model: 'NSX', year: 1991, color: '#ed2121',
+    engine: '3.0 L VTEC V6', drive: 'RWD',
+    feel: 'Low, mid-engined coupe. Turn in smoothly and let the V6 rev on exit.',
+    length: 4.405, width: 1.81, height: 1.17, wheelbase: 2.53, track: 1.52, tireRadius: 0.30435,
+    mass: 1365, power: 270, topSpeed: 168 / mph, turnRadius: 5.8,
+    launch: 5.32, pull: 0.106, aero: 0.57, brake: 10.65, regen: 0,
+    steering: 6.98, understeer: 0.0054, grip: 12.65, rotation: 1.15, roll: 0.84,
+  },
 ]
+
+// New cars require explicit ranking approval before local times can be posted.
+export const localOnly = (id: string) => vehicles.some(v => v.id === id && v.localOnly)
 
 export const defaultVehicle = vehicles.find((v) => v.id === 's2000')!

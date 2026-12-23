@@ -1,6 +1,14 @@
+import { montague880, montagueDecks } from './montague880'
 import * as T from 'three'
+import type { BarrierGrid } from './barrier'
+import { calaverasEdges } from './calaverasEdges'
+import { calaverasDeck } from './calaveras'
+import { mainStreetOverhead } from './mainStreetOverhead'
+import { makeCalaverasDeck } from './calaverasDeck'
 import { segDist, type Road, type Terrain } from './map'
+import { dixonOvercrossing, type DixonSide } from './dixonOvercrossing'
 import { vehicleLight, type RoadLights } from './roadLighting'
+import { nimitzWalk } from './nimitzWalks'
 
 type Row = { x: number; y: number; z: number; rx: number; rz: number; at: number }
 type Vertex = [number, number, number]
@@ -47,7 +55,9 @@ function panels() {
   return { face, mesh }
 }
 
-export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
+export type DeckPanels = ReturnType<typeof panels>
+
+export function decks(scene: T.Scene, map: Terrain, lights: RoadLights, rails: BarrierGrid) {
   const ways = new Map<number, Road[]>()
   for (const road of map.data.profiles)
     if (road.deck) {
@@ -55,6 +65,8 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
       ways.get(road.way)!.push(road)
     }
   if (!ways.size) return
+  const hasDixon = ways.has(156651780) && ways.has(156651791)
+  let dixonEast: DixonSide | undefined, dixonWest: DixonSide | undefined
   const grain = new Uint8Array(192 * 192 * 4)
   let seed = 749
   for (let i = 0; i < grain.length; i += 4) {
@@ -82,7 +94,13 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
       )
   }
 
+  const crossing = map.hasCalaveras ? calaverasEdges(map).all.filter(edge => edge.deck) : []
+  if (map.hasCalaveras && ways.has(51383538)) scene.add(makeCalaverasDeck(map, panels(), concrete))
   for (const [way, roads] of ways) {
+    if (map.hasCalaveras && calaverasDeck(way)) {
+      for (const { a, b, width } of crossing) rails.add(a.x, a.z, b.x, b.z, width / 2, way)
+      continue
+    }
     const half = roads[0].width / 2,
       lanes = roads[0].lanes
     const road = roads[0],
@@ -129,6 +147,15 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
       }
     }
     const { face, mesh } = panels()
+    const landing = hasDixon && (way === 156651780 || way === 156651791)
+    if (landing) {
+      const side: DixonSide = {
+        half, length, cuts: rows.map(r => r.at),
+        point: (d, u, h) => vertex(at(d), u, h),
+      }
+      if (way === 156651780) dixonEast = side
+      else dixonWest = side
+    }
     function strip(a: Row, b: Row, u: number, v: number, h: number, k: number, tint: number) {
       face(vertex(a, u, h), vertex(a, v, k), vertex(b, v, k), vertex(b, u, h), tint)
     }
@@ -144,6 +171,11 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
       strip(a, b, u, v, h, h, 0x363246)
     }
 
+    const nimitz = way === 23798206 || way === 28379641
+    const finish = nimitz
+      ? nimitzWalk(scene, map, way, rows.map((r) => r.at), half, (d, u, h) => vertex(at(d), u, h), face, concrete)
+      : concrete
+
     // The Montague interchange branches above ground. Leave both
     // overlapping margins open at the fork until the decks separate.
     function openEdge(row: Row, side: number) {
@@ -151,10 +183,13 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
       if (way === 976213062 || way === 1051001181) return side > 0 && row.at < 22
       return false
     }
+    const overhead = way === 157811615 || way === 157811614
+    if (overhead)
+      mainStreetOverhead(scene, way, rows.map((r) => r.at), half, (d, u, h) => vertex(at(d), u, h), face, concrete)
     for (let i = 1; i < rows.length; i++) {
       const a = rows[i - 1],
         b = rows[i]
-      strip(a, b, -half, half, 0, 0, freeway === 'main' ? 0x5a5e73 : 0x51546d)
+      if (!overhead) strip(a, b, -half, half, 0, 0, freeway === 'main' ? 0x5a5e73 : 0x51546d)
       if (freeway)
         for (let j = 0; j < lanes; j++) {
           const c = 3.6 * j - laneHalf + 1.8
@@ -164,9 +199,16 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
       strip(a, b, -half - 0.38, half + 0.38, -0.43, -0.43, 0x3b374d)
       for (const side of [-1, 1]) {
         const edge = side * half
-        const rim = (u: number, v: number, h: number, k: number, tint: number) =>
+        const rim = (u: number, v: number, h: number, k: number, tint: number) => {
+          // Dixon retains the paint inside the edge. Its own cross section
+          // supplies the concrete and screen from the edge outwards.
+          if (landing && u >= 0) return
           strip(a, b, edge + u * side, edge + v * side, h, k, tint)
+        }
         if (openEdge(a, side)) continue
+        const center = edge + 0.19 * side
+        rails.add(a.x + center * a.rx, a.z + center * a.rz, b.x + center * b.rx, b.z + center * b.rz, 0.19, way)
+        if (overhead) continue
         rim(laneHalf - half, 0, 0.004, 0.004, 0x42455c)
         rim(
           laneHalf - half - 0.09,
@@ -175,6 +217,7 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
           0.01,
           side < 0 && road.dir ? 0xffbd61 : 0xdee0ea,
         )
+        if (nimitz && side > 0) continue
         rim(0, 0.02, 0, 0.15, 0x635e75)
         rim(0.02, 0.13, 0.15, 0.51, 0xa49db0)
         rim(0.13, 0.38, 0.51, 0.51, 0xe5cabb)
@@ -192,6 +235,7 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
         strip(a, b, u + 0.16, u + 0.16, -0.43, -1.03, 0x544b63)
         strip(a, b, u - 0.16, u + 0.16, -1.03, -1.03, 0x322f45)
       }
+      if (overhead) continue
       if (!road.dir) for (const u of [-0.15, 0.15]) strip(a, b, u - 0.06, u + 0.06, 0.012, 0.012, 0xffbc61)
       // Carry dash phase through bends instead of restarting at each point.
       for (let d = Math.floor((a.at + phase) / pitch) * pitch - phase; d < b.at; d += pitch) {
@@ -208,16 +252,26 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
       const u = half + 0.38
       face(vertex(row, -u, 0), vertex(row, u, 0), vertex(row, u, -1), vertex(row, -u, -1), 0x665e71)
     }
-    for (let d = 0.25, j = 0; d < length - 0.25; d += 3.6, j++)
+    if (!overhead) for (let d = 0.25, j = 0; d < length - 0.25; d += 3.6, j++)
       for (const side of [-1, 1]) {
-        if (openEdge(at(d), side)) continue
+        if (landing || openEdge(at(d), side)) continue
         const u = side * (half + 0.2)
+        if (nimitz && side > 0) continue
         block(d, 0.13, u - 0.065, u + 0.065, 0.51, 0.81, 0x79768f)
         if (j % 2 === 0) {
           block(d, 0.16, u - 0.1, u + 0.1, 0.94, 1.09, 0x443d59)
           block(d, 0.17, u - 0.063, u + 0.063, 0.976, 1.062, side < 0 ? 0xffb239 : 0xffefe1)
         }
       }
+    // Keep the original top surfaces, branches and collision rails. Both
+    // directions share one box and one line of median supports at Montague.
+    if (montagueDecks.has(way)) {
+      if (way === 157782105) montague880(scene, face)
+      const bridge = mesh(concrete)
+      bridge.name = 'Deck ' + way
+      scene.add(bridge)
+      continue
+    }
     // Precast facing panels retain the approach fill. Steep cuts can
     // leave very little room beside a lower shoulder, so only install a
     // continuous abutment where its entire footprint clears the pavement.
@@ -306,10 +360,11 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights) {
       }
       block(d, 2.45, -half + 0.42, half - 0.42, -1.84, -1.06, 0x796f83)
       block(d, 2.18, -half + 0.58, half - 0.58, -1.12, -0.91, 0x423d56)
-      block(d, 0.11, -half, half, 0.006, 0.016, 0x36344a)
+      if (!overhead) block(d, 0.11, -half, half, 0.006, 0.016, 0x36344a)
     }
-    const bridge = mesh(concrete)
+    const bridge = mesh(finish)
     bridge.name = 'Deck ' + way
     scene.add(bridge)
   }
+  if (dixonEast && dixonWest) dixonOvercrossing(scene, panels(), concrete, dixonEast, dixonWest)
 }

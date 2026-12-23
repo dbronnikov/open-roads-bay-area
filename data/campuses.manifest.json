@@ -1,0 +1,235 @@
+{
+  "layer": "Public campus and church exteriors",
+  "version": 1,
+  "reviewed": "2026-12-12",
+  "coordinateSystem": "Existing game projection, metres east and south. Heights are in metres above local grade unless stated.",
+  "scope": "Seven selected outlines at four street frontages. Original procedural meshes, surface colors, plantings, lettering and light effects. No interiors, people, logos, photographs, third-party models or external calls in the layer.",
+  "interpretation": "Observed means present in the cited data, public records or dated aerial reference. Illustrations include all inferred siting, translations from descriptions, signs, palette choices and artistic changes. External editorial pages are factual references only. No images or page content from those sources are supplied as assets. No Google or Street View imagery used.",
+  "mapInputs": [
+    {
+      "credit": "© OpenStreetMap contributors via Geofabrik, Northern California 2026-12-11",
+      "subject": "Building polygons, street network, mapped parking and site context from the game snapshot. Way links are for identification. The versioned game data determines the placement.",
+      "notice": "https://www.openstreetmap.org/copyright",
+      "license": "Open Database License 1.0 for OSM and footprint-linked data, including this site crosswalk",
+      "terms": "https://opendatacommons.org/licenses/odbl/1-0/"
+    },
+    {
+      "credit": "Sanborn Map Company, Inc., USGS 3DEP Santa Clara County 2020 and NOAA Office for Coastal Management",
+      "subject": "Existing roof geometry, survey heights and terrain",
+      "url": "https://www.fisheries.noaa.gov/inport/item/64802",
+      "license": "Public domain USGS data. The fitted footprint-linked dataset follows ODbL 1.0."
+    },
+    {
+      "credit": "USDA National Agriculture Imagery Program 2022, served by the California Department of Fish and Wildlife",
+      "subject": "Four 720 × 720 public aerial reference crops for roof shapes, setbacks, walks, shade and paved edges. Original game roof color estimates used at churches. References only, no raster in the patch.",
+      "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer",
+      "license": "USDA NAIP public domain. Credit USDA and CDFW for the service. Footprint-indexed game derivatives under ODbL 1.0.",
+      "terms": "https://data.usgs.gov/datacatalog/data/USGS:EROS5e83a340bf820c39"
+    }
+  ],
+  "upstreamManifests": [
+    "public/data/buildings.manifest.json",
+    "public/data/roads.manifest.json",
+    "public/data/roof-shapes.manifest.json",
+    "public/data/roof-colors.manifest.json",
+    "public/data/lidar.manifest.json",
+    "public/data/elevation.manifest.json"
+  ],
+  "snapshotSHA256": {
+    "public/data/lots.json": "5994d3b32a026d04b79cf140ed9fa7ab223b5f0a7ed7aa84f9c12f93bccbc62a",
+    "public/data/streets.json": "089dc269ffd8a06976ade642489b3e420744315ee31d055f230d631e5d081e7a",
+    "public/data/roofs.bin": "61f3d2c9c042df440034813899c9aa013f73a545a405d42d7ac1d0d5bdcd104e",
+    "public/data/surface.bin": "89c4d5b7fbf868bbfb20a2cce2196e40df4568c9582332fafaebc20a4a7e70b1",
+    "public/data/parking.json": "1bd57da6e1f9a906e565f519f43f5ecb938689023ee29e0feecefde4f6cd57e4"
+  },
+  "sites": [
+    {
+      "site": "Milpitas High School",
+      "address": "1285 Escuela Parkway, Milpitas, CA 95035",
+      "osmWays": [
+        {
+          "id": 1244817798,
+          "url": "https://www.openstreetmap.org/way/1244817798",
+          "vertices": 7,
+          "surveyHeightM": null,
+          "existingRoof": "fallback"
+        },
+        {
+          "id": 1182799131,
+          "url": "https://www.openstreetmap.org/way/1182799131",
+          "vertices": 53,
+          "surveyHeightM": 6.25,
+          "existingRoof": "fitted"
+        },
+        {
+          "id": 1182799130,
+          "url": "https://www.openstreetmap.org/way/1182799130",
+          "vertices": 30,
+          "surveyHeightM": 6.28,
+          "existingRoof": "fitted"
+        }
+      ],
+      "naipReference": {
+        "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-121.9028858%2C37.4506776%2C-121.8997220%2C37.4532004&bboxSR=4326&imageSR=3857&size=720%2C720&adjustAspectRatio=false&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+        "sha256": "c8117fe98a576787962ca9040e128468ce13b72663551850a9662178eb654b9e"
+      },
+      "references": [
+        {
+          "title": "Milpitas High School, MUSD",
+          "url": "https://mhs.musd.org/",
+          "evidence": "Identity and Trojans wordmark context."
+        },
+        {
+          "title": "California CEQAnet, SCH 2022010602",
+          "url": "https://ceqanet.lci.ca.gov/2022010602",
+          "evidence": "District project, address and northeast campus location."
+        },
+        {
+          "title": "MUSD Initial Study, printed pp. 28–31",
+          "url": "https://files.ceqanet.lci.ca.gov/275846-1/attachment/eJBmqE6_2bp6sbRK8VFpefG4uLlg4zn-TWS4P0hdChdUC4yxv4NGHCHlXh6hWQZunmATvF8hppVXZ1rq0#page=36",
+          "evidence": "Public views, existing palette and proposed stepped massing along Escuela Parkway. These are design dimensions."
+        },
+        {
+          "title": "The Milpitas Beat, March 20, 2026",
+          "url": "https://milpitasbeat.com/the-new-milpitas-performing-arts-center-inspires-awe-at-ribbon-cutting/",
+          "evidence": "Opening corroborated after the 2022 aerial."
+        },
+        {
+          "title": "Bahn Mi, Milpitas High School billboard, CC BY-SA 2.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Milpitas_High_School_billboard.jpg",
+          "evidence": "Historical reference to a freestanding school sign only. No image or sign artwork reproduced."
+        },
+        {
+          "title": "Homes.com, Milpitas High School",
+          "url": "https://www.homes.com/school/milpitas-ca/milpitas-high-school/ptj3bjetfrthg/",
+          "evidence": "Indexed exterior descriptions only, blue and gold sign cues."
+        }
+      ],
+      "observed": [
+        "District plans place the theater at the northeast corner, with a 54 ft maximum and a lower stepped wing to the south. They describe pale finishes, gray trim and blue and yellow accents.",
+        "The 2022 aerial shows parking and planted frontage before the new theater. The mapped one-story wings and older lidar correspond to existing campus buildings."
+      ],
+      "illustrated": [
+        "Assigning the unnamed way 1244817798 to the performing arts center is an inference. It lacks a survey height. Inset the northern end to clear the existing game parking aisle and fit a 16.45 m fly tower and 4.93 to 8.68 m wing. This is not an as-built survey.",
+        "The glazed lobby, metal fins, entry canopy, lettering, office location, low wing parapets at 4.87 m, window bays, roof units, hedges and railings are original approximations. Two small areas of obsolete sampled trees are suppressed near the theater and the marquee."
+      ]
+    },
+    {
+      "site": "Joseph Weller Elementary School",
+      "address": "345 Boulder Street, Milpitas, CA 95035",
+      "osmWays": [
+        {
+          "id": 886825055,
+          "url": "https://www.openstreetmap.org/way/886825055",
+          "vertices": 32,
+          "surveyHeightM": 7.89,
+          "existingRoof": "fallback"
+        }
+      ],
+      "naipReference": {
+        "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-121.9070665%2C37.4568946%2C-121.9048067%2C37.4586966&bboxSR=4326&imageSR=3857&size=720%2C720&adjustAspectRatio=false&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+        "sha256": "a8f5e9d919c81b97879b73ccef8c2ee2cc03b761470d52cd63fccf98ef9a06f8"
+      },
+      "references": [
+        {
+          "title": "Weller Elementary School, MUSD",
+          "url": "https://weller.musd.org/",
+          "evidence": "School name, Boulder Street address and Mustang identity."
+        },
+        {
+          "title": "Homes.com, Joseph Weller Elementary School",
+          "url": "https://www.homes.com/school/milpitas-ca/joseph-weller-elementary-school/dk1yvw9kkrg46/",
+          "evidence": "Indexed exterior descriptions only. Low beige building, blue entry and stone sign informed the interpretation."
+        }
+      ],
+      "observed": [
+        "The 2022 aerial shows a light roof with many notches and a broad setback behind the curved Boulder Street pickup loop. The game has one large school outline and a single 7.89 m survey summary."
+      ],
+      "illustrated": [
+        "Emphasize a one-story entry at 4.78 m with a raised rear section near 5.8 m. The blue covered approach, flag, name stone, Mustang marquee, decorative parking bays, rails, shrubs and glazing are estimated. The existing loop stays drivable."
+      ]
+    },
+    {
+      "site": "St. John the Baptist Catholic Church",
+      "address": "279 South Main Street, Milpitas, CA 95035",
+      "osmWays": [
+        {
+          "id": 1445305788,
+          "url": "https://www.openstreetmap.org/way/1445305788",
+          "vertices": 14,
+          "surveyHeightM": 11.45,
+          "existingRoof": "fitted"
+        }
+      ],
+      "naipReference": {
+        "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-121.9069535%2C37.4260888%2C-121.9055976%2C37.4271701&bboxSR=4326&imageSR=3857&size=720%2C720&adjustAspectRatio=false&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+        "sha256": "7ee9668d7b518f24b0ae18bd7d9646a5f3a006f5afb828ad29ed2be621a6dd21"
+      },
+      "references": [
+        {
+          "title": "St. John the Baptist parish history",
+          "url": "https://www.sjbparish.org/parish-history",
+          "evidence": "Identifies the current 1971 church, distinguishing it from older buildings."
+        },
+        {
+          "title": "Parish bulletin, November 2, 2025, pp. 1–2",
+          "url": "https://irp.cdn-website.com/48a57ad4/files/uploaded/20251102B.pdf#page=2",
+          "evidence": "Street address and indirect indexed exterior description."
+        },
+        {
+          "title": "Portuguese Historical Museum, Milpitas parish",
+          "url": "https://portuguesemuseum.org/?category=3&event=311&page_id=1808",
+          "evidence": "Additional church identification and historical context."
+        }
+      ],
+      "observed": [
+        "The church lies on the west side of Main. The 2022 aerial shows an east entry apron, a warm pitched roof and a row of small roof lights. The game supplies a broken roof profile fitted to 2020 lidar, with an 11.45 m survey height."
+      ],
+      "illustrated": [
+        "Retain the existing fitted roof and sampled color. The glazed gable, cross, double doors, masonry treatment, skylight dimensions, lawn sign, paving, trees and planters are illustrated. The approach faces west on Sunflower Lane across South Main."
+      ]
+    },
+    {
+      "site": "Park Victoria Baptist Church",
+      "address": "875 South Park Victoria Drive, Milpitas, CA 95035",
+      "osmWays": [
+        {
+          "id": 550364983,
+          "url": "https://www.openstreetmap.org/way/550364983",
+          "vertices": 17,
+          "surveyHeightM": 9.24,
+          "existingRoof": "fitted"
+        },
+        {
+          "id": 550364984,
+          "url": "https://www.openstreetmap.org/way/550364984",
+          "vertices": 6,
+          "surveyHeightM": 5.38,
+          "existingRoof": "fitted"
+        }
+      ],
+      "naipReference": {
+        "url": "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage?bbox=-121.8785359%2C37.4225208%2C-121.8771800%2C37.4236020&bboxSR=4326&imageSR=3857&size=720%2C720&adjustAspectRatio=false&interpolation=RSP_BilinearInterpolation&format=jpg&compressionQuality=96&pixelType=U8&f=image",
+        "sha256": "1a8e2c99406e85dde38d49a2d59bc869cdfc30fbc17b82a4d7a5182e9c68f1cd"
+      },
+      "references": [
+        {
+          "title": "Park Victoria Baptist Church, Our History",
+          "url": "https://www.parkvictoria.org/our-history",
+          "evidence": "Address, two-story education building and 1978 worship center."
+        },
+        {
+          "title": "Park Victoria Baptist Church",
+          "url": "https://www.parkvictoria.org/",
+          "evidence": "Indexed exterior descriptions informed the pale open tower, red trim and cross, and stone welcome sign. No photographic textures used."
+        }
+      ],
+      "observed": [
+        "The 2022 aerial and footprints show the clipped south building, its projecting entrance, a separate long north building, open lawn, paved southern edge and connecting path. Game roof meshes and gray colors are retained."
+      ],
+      "illustrated": [
+        "The tower is an added interpretation about 17.7 m high including the cross. Its position, pier openings, red stripes, entrance, glazing, sign, landscaping, dark apron and parking marks are estimates. The game survey heights belong to the underlying roofs, excluding the illustrated tower."
+      ]
+    }
+  ]
+}

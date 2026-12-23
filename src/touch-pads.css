@@ -1,0 +1,202 @@
+/* The saved preset stays on <html>. Keep the v15 dial clearance, safe edges,
+   driving gaps and pointer targets in mobile.css, including in race mode. */
+.touch-ui {
+  --pad-amber: #ffc261;
+  --pad-ink: #201a12;
+  --pad-light: #fff9ec;
+  --pad-radius: clamp(14px, var(--pad) * 0.23, 23px);
+  --hand-height: clamp(52px, 14vmin, 66px);
+  --hand-label: clamp(12px, 3.8vw, 19px);
+}
+.touch-ui[data-touch-size='large'] {
+  --hand-height: clamp(64px, 17.5vmin, 84px);
+}
+
+@media (orientation: portrait) {
+  /* Count the home indicator towards the thumb margin on tall phones. */
+  .touch-ui {
+    --floor: max(calc(32px + var(--bottom)), clamp(36px, 6.4vh, 68px));
+  }
+}
+@media (orientation: landscape) {
+  .touch-ui {
+    --preferred-pad: clamp(60px, 18.5vmin, 90px);
+    --hand-label: clamp(14px, var(--pad) * 0.235, 21px);
+    --hand-share: 0.42;
+    --gas-share: 0.54;
+  }
+  .touch-ui[data-touch-size='large'] {
+    --preferred-pad: clamp(72px, 23vmin, 108px);
+    --hand-share: 0.44;
+    --gas-share: 0.56;
+  }
+  /* --pedal-room excludes the whole toolbar, both insets and the gaps.
+     On short screens reserve a little extra growth for each Large target. */
+  .touch-ui[data-touch-size] {
+    --hand-height: min(var(--pad) * 1.12, 114px, var(--pedal-room) * var(--hand-share));
+    --gas-height: min(var(--pad) * 1.43, var(--pedal-room) * var(--gas-share));
+  }
+}
+
+/* In compact landscape the 80px trial clock can extend above Handbrake.
+   Reserve the same space in free drive so the pads stay put at race start. */
+@media (orientation: landscape) and (max-width: 740px) {
+  .touch-ui {
+    --pedal-room: max(105px, var(--visible-height, 100vh) - var(--floor) - var(--ceiling) - 100px);
+  }
+}
+
+/* Leave the map, a 10px gap, the 44px garage or race buttons and 8px
+   clearance above the steering pair when the browser bars are visible. */
+@media (orientation: landscape) and (max-height: 315px) {
+  .touch-ui {
+    --steering-room: calc(var(--visible-height, 100vh) - var(--floor) - var(--ceiling) - var(--map) - 62px);
+    --key-height: min(var(--pad) * 1.12, var(--pedal-room) * 0.5, var(--steering-room) - 4px);
+  }
+  .touch-ui[data-touch-size='large'] {
+    --key-height: min(var(--pad) * 1.22, var(--pedal-room) * 0.54, var(--steering-room));
+  }
+}
+
+/* Keep a multi-line turn clear of the taller pedal stack. */
+@media (orientation: landscape) and (min-height: 391px) and (max-height: 480px) {
+  .touch-ui #cue:not([hidden]) {
+    right: calc(var(--right) + 2 * var(--pad) + var(--gap) + 8px);
+    max-width: 26vw;
+  }
+  .touch-ui #hud:has(#cue:not([hidden])) aside {
+    max-width: calc(var(--available) - var(--map) - 26vw - 2 * var(--pad) - var(--gap) - 26px);
+  }
+}
+
+/* Solid rims and a dark face keep the thumb targets readable against the
+   sky and lane markings. Press feedback never moves or shrinks a hit area. */
+.touch-ui #hud :is(#steering, #pedals, #touchTools) button {
+  border: 1px solid #fff6e865;
+  background: linear-gradient(#353638ed, #17191cf2);
+  box-shadow: 0 3px 9px #05060945, inset 0 1px #ffffff17, inset 0 -3px #08090a47;
+  border-radius: var(--pad-radius);
+  color: var(--pad-light);
+  transition: none;
+}
+.touch-ui #hud #pedals button {
+  font: 700 clamp(13px, var(--pad) * 0.215, 18px)/1 Barlow, sans-serif;
+  letter-spacing: 0.045em;
+}
+.touch-ui #hud #pedals #goPad {
+  background: linear-gradient(#ffd58a, #ffb546);
+  color: var(--pad-ink);
+  border-color: #ffe4af;
+  box-shadow: 0 3px 9px #05060945, inset 0 -4px #9b560445;
+}
+.touch-ui #hud #pedals #brakePad {
+  background: linear-gradient(#f9f7ef, #d8d5cb);
+  color: #212124;
+  border-color: #fffdf6;
+  box-shadow: 0 3px 9px #05060945, inset 0 -4px #29282735;
+}
+.touch-ui #hud #pedals #driftPad {
+  color: var(--pad-light);
+  border-color: #ffc261ba;
+  border-radius: var(--pad-radius);
+  text-transform: none;
+  font-size: var(--hand-label);
+  letter-spacing: 0;
+  gap: clamp(4px, 1.4vmin, 9px);
+}
+.touch-ui #driftPad svg {
+  color: var(--pad-amber);
+  width: 21%;
+  max-width: 38px;
+  stroke-width: 2.2;
+}
+.touch-ui #hud #touchTools button,
+.touch-ui #hud #touchTools #sizePad {
+  background: #16181be6;
+  border: 1px solid #fff6e84a;
+  border-radius: 14px;
+  box-shadow: 0 2px 6px #0003;
+}
+.touch-ui[data-touch-size='large'] #hud #touchTools #sizePad,
+.touch-ui #hud #touchTools button[aria-pressed='true'],
+.touch-ui #hud #touchTools button#cameraPad:not([data-view='Chase']) {
+  color: var(--pad-amber);
+  border-color: #ffc261ad;
+}
+.touch-ui #hud #touchTools button.down {
+  transform: none;
+  color: var(--pad-light);
+  background: #49433b;
+  box-shadow: inset 0 0 0 2px var(--pad-amber);
+}
+.touch-ui #hud #steering button.down,
+.touch-ui #hud #pedals button:is(#driftPad, #goPad, #brakePad).down {
+  background: var(--pad-amber);
+  color: var(--pad-ink);
+  border-color: #fff7db;
+  box-shadow: inset 0 0 0 2px #fff7dbc4, 0 0 14px #ffaf3d80;
+}
+.touch-ui #hud #pedals button#goPad.down {
+  background: #fff5d9;
+  box-shadow: inset 0 0 0 3px #ffb339, 0 0 14px #ffaf3d80;
+}
+.touch-ui #driftPad.down svg {
+  color: inherit;
+}
+.touch-ui #hud :is(#steering, #pedals, #touchTools) button:focus-visible,
+.touch-ui #touchSize button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px #121315;
+}
+
+.touch-ui #touchSize {
+  inset-block: var(--top) var(--bottom);
+  border-color: #fff8e64a;
+  border-radius: 18px;
+  background: #1b1d20;
+  color: var(--pad-light);
+  box-shadow: 0 12px 40px #0006;
+}
+.touch-ui #touchSize::backdrop {
+  background: #08090b59;
+}
+.touch-ui #sizeTitle {
+  font: 700 24px/1.1 Barlow, sans-serif;
+  text-transform: none;
+  letter-spacing: -0.025em;
+}
+.touch-ui #sizeHelp {
+  color: #cfccc5;
+}
+.touch-ui #touchSize button {
+  border-radius: 12px;
+  color: var(--pad-light);
+  background: #292b2f;
+  border-color: #ffffff47;
+}
+.touch-ui #touchSize button[aria-pressed='true'] {
+  background: #403427;
+  border-color: var(--pad-amber);
+  color: var(--pad-amber);
+}
+.touch-ui #touchSize #sizeDone {
+  background: var(--pad-amber);
+  color: var(--pad-ink);
+}
+.touch-ui #touchSize button:active {
+  transform: none;
+  filter: brightness(1.14);
+}
+
+@media (orientation: landscape) and (max-height: 270px) {
+  .touch-ui #touchSize {
+    padding-block: 12px;
+  }
+  .touch-ui #sizeHelp {
+    margin: 4px 0 8px;
+  }
+  .touch-ui #touchSize #sizeDone {
+    margin-top: 10px;
+  }
+}

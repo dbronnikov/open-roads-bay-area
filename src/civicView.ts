@@ -22,10 +22,7 @@ export function civicView(camera: T.PerspectiveCamera, refresh: () => void) {
     turn = tilt = 0
     zoom = 1
     drag = undefined
-    if (current >= 0) {
-      el('viewNow').textContent = views[(current + 1) % views.length].name
-      el('viewInfo').textContent = current === 2 ? 'Drag to orbit' : '455 E Calaveras Blvd'
-    }
+    if (current >= 0) el('viewInfo').textContent = current === 2 ? 'Drag to orbit' : '455 E Calaveras Blvd'
   }
   scene.addEventListener('pointerdown', (e) => {
     if (current < 0 || drag) return
@@ -86,6 +83,8 @@ export function civicView(camera: T.PerspectiveCamera, refresh: () => void) {
     camera.updateMatrixWorld()
   }
   return {
+    names: views.map(v => v.name),
+    index: () => current,
     active: () => current >= 0,
     open: () => reset(0),
     leave: () => reset(-1),

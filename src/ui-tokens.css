@@ -1,0 +1,71 @@
+/* Shared defaults. Unlayered screen styles take precedence. */
+@layer mah {
+  :root {
+    --mah-ink: #101215;
+    --mah-surface: #1c1f23;
+    --mah-text: #f8f5ec;
+    --mah-muted: #bfc1c5;
+    --mah-accent: #ffbf58;
+    --mah-line: #f8f5ec33;
+    --mah-radius: 10px;
+    --mah-target: 44px;
+    --mah-transition: 120ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --mah-transition: 0ms;
+    }
+  }
+
+  .mah-panel {
+    background: var(--mah-surface);
+    color: var(--mah-text);
+    border: 1px solid var(--mah-line);
+    border-radius: var(--mah-radius);
+  }
+
+  .mah-feedback {
+    margin-block: clamp(8px, 3vh, 20px);
+    max-inline-size: 90vw;
+    text-wrap: balance;
+  }
+
+  .mah-action {
+    min-width: var(--mah-target);
+    min-height: var(--mah-target);
+    padding: 0.6em 1.25em;
+    border: 1px solid transparent;
+    border-radius: var(--mah-radius);
+    background: var(--mah-accent);
+    color: var(--mah-ink);
+    font: 700 16px/1.2 Barlow, sans-serif;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color var(--mah-transition);
+  }
+
+  @media (hover: hover) {
+    .mah-action:enabled:hover {
+      background: #ffd28a;
+    }
+  }
+
+  .mah-action:enabled:active {
+    background: #efa539;
+  }
+
+  .mah-action:disabled {
+    background: var(--mah-surface);
+    color: var(--mah-muted);
+    border-color: var(--mah-line);
+    cursor: default;
+  }
+
+  /* Keep a dark edge against bright scenery. Preserve native form controls. */
+  .mah-shell :where(button, a[href], select, input[type='range'], input[type='checkbox']):focus-visible {
+    outline: 3px solid var(--mah-accent);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 2px var(--mah-ink);
+  }
+}

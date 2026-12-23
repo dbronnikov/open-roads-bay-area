@@ -40,7 +40,7 @@ try {
   const ids = await page
     .locator('[data-vehicle]')
     .evaluateAll((buttons) => buttons.map((b) => b.dataset.vehicle))
-  const fleet = ['frs', 's2000', '135i', 'e46', 'e90', 'r1s', 'z3m', 'prius', 'etron', 'miata', 'tundra']
+  const fleet = ['frs', 's2000', '135i', 'e46', 'e90', 'r1s', 'z3m', 'prius', 'etron', 'miata', 'tundra', 'z06', 'evo9', 'crown', 'z3m99', 'sti04', 'gt310', 'nsx91']
   assert.deepEqual([...ids].sort(), [...fleet].sort())
   assert.equal(await preview(), initial.vehicle)
   await key('ArrowRight')
@@ -132,7 +132,7 @@ try {
   }
   await phone.close()
   assert.deepEqual(errors, [])
-  console.log('Garage keyboard, map, persistence, all 11 launches, and both touch layouts passed.')
+  console.log('Garage keyboard, map, persistence, all launches, and both touch layouts passed.')
 } finally {
   if (errors.length) console.error(errors)
   await browser?.close()

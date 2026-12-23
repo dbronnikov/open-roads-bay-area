@@ -1,13 +1,15 @@
 import * as T from 'three'
+import { milpitasYard } from './yardPlan.ts'
+import { yardCars } from './yardCars.ts'
 import type { RailLine } from './railTypes.ts'
-import { trainFinish, coach, truck, articulation, autoRack, locomotive } from './trainModels.ts'
+import { trainFinish, coach, truck, articulation, locomotive } from './trainModels.ts'
 
 const clamp = (x: number) => Math.min(1, Math.max(x, 0))
 const mod = (x: number, n: number) => x - n * Math.floor(x / n)
 
 // Each route has its own distance coordinate, increasing in its operating
 // direction. Wheel contacts and the camera read exactly the same rail path.
-function track(line: RailLine, reverse = false) {
+export function track(line: RailLine, reverse = false) {
   const p = reverse ? [...line.points].reverse() : line.points
   let length = 0
   const station = p.map(([x, y, z], i) => {
@@ -111,12 +113,8 @@ export function trains(scene: T.Scene, lines: RailLine[]) {
     vta = main('vta')
   const marks = bart.map((path) => path.project(-575.055, 2853.562))
   const timetable = vta.map(lightRail)
-  // Long parallel tracks in the Milpitas yard. Keep both consists clear
-  // of their approach switches and never dispatch them over road crossings.
-  const yard = [792733917, 792733912].flatMap((id) => {
-    const line = lines.find((l) => l.kind === 'freight' && l.role === 'yard' && l.ways.includes(id))
-    return line ? [track(line)] : []
-  })
+  const yard = milpitasYard(lines, track)
+  const updateRacks = yardCars(scene, yard.cars)
   const material = trainFinish()
   const batches: T.InstancedMesh[] = []
   function batch(name: string, geo: T.BufferGeometry, capacity: number) {
@@ -141,11 +139,7 @@ export function trains(scene: T.Scene, lines: RailLine[]) {
   const bellows = batch('VTA · articulation', articulation(5.16), 24)
   const standard = batch('VTA · trucks', truck(1.435, 0.33, 0.95), 72)
   const diesel = batch('Union Pacific · locomotive', locomotive(), 2)
-  const racks = [
-    batch('Auto rack · gold', autoRack('#d49a39'), 32),
-    batch('Auto rack · red', autoRack('#ae4f36'), 32),
-  ]
-  const heavy = batch('Freight · trucks', truck(1.435, 0.449, 0.91), 68)
+  const heavy = batch('Freight · trucks', truck(1.435, 0.449, 0.91), 4)
   const pose = new T.Object3D(),
     a = new T.Vector3(),
     b = new T.Vector3(),
@@ -242,16 +236,12 @@ export function trains(scene: T.Scene, lines: RailLine[]) {
         }
       }
     }
-    for (const [idx, path] of yard.entries()) {
-      const lead = path.length * 0.825
-      for (let i = 0; i <= 15; i++) {
-        const s = lead - (i > 0 ? 23 + (i - 1) * 27.16 : 0)
-        if (!near(path, s, 15)) continue
-        const pivot = i > 0 ? 10.04 : 5.57
-        align(path, s, pivot)
-        put(i === 0 ? diesel : racks[(i + idx) % 4 === 0 ? 1 : 0])
-        for (const sign of [-1, 1]) bogie(heavy, path, s + sign * pivot, 0.91)
-      }
+    updateRacks(camera)
+    for (const { path, s, reverse } of yard.engines) {
+      if (!near(path, s, 11)) continue
+      align(path, s, 5.57, reverse)
+      put(diesel)
+      for (const sign of [-1, 1]) bogie(heavy, path, s + sign * 5.57, 0.91)
     }
     for (const mesh of batches) {
       mesh.visible = mesh.count > 0

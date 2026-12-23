@@ -1,0 +1,218 @@
+/* The rail cameras share the preview shell. Keep these controls local to exteriors. */
+#preview .exteriorOnly,
+.exterior #hud {
+  display: none;
+}
+.exterior #preview {
+  --amber: #ffbc58;
+  --paper: #fffaf0;
+  --edge: clamp(14px, 3vw, 58px);
+  --top: calc(env(safe-area-inset-top) + clamp(12px, 4vh, 46px));
+  --left-edge: calc(env(safe-area-inset-left) + var(--edge));
+  --right-edge: calc(env(safe-area-inset-right) + var(--edge));
+  --control: clamp(48px, 5.8vh, 62px);
+  container: exterior / inline-size;
+  padding-inline: var(--left-edge) var(--right-edge);
+  color: var(--paper);
+  outline: none;
+  background: linear-gradient(#0c0e11ed, transparent max(148px, 22%)),
+    linear-gradient(to top, #0c0e11f5, transparent max(170px, 24%));
+  -webkit-text-size-adjust: 100%;
+}
+.exterior #preview .location {
+  top: var(--top);
+  left: calc(var(--left-edge) + 152px);
+  right: var(--right-edge);
+  max-width: none;
+  text-align: right;
+  text-shadow: 0 2px 5px #000b;
+  filter: none;
+  text-wrap: balance;
+}
+.exterior #viewName {
+  font-size: clamp(26px, 2.55vw, 48px);
+  letter-spacing: .005em;
+  line-height: 1.04;
+  overflow-wrap: anywhere;
+  margin-bottom: 5px;
+}
+.exterior #viewInfo {
+  font: 600 clamp(14px, 1.08vw, 19px)/1.25 Barlow, sans-serif;
+  color: #f5e8d5;
+  letter-spacing: .02em;
+  text-transform: none;
+}
+.exterior #siteIcon path { fill: var(--amber); stroke: #181a1d }
+.exterior #siteIcon circle { fill: #181a1d }
+.exterior #viewTools {
+  pointer-events: none;
+  justify-content: flex-start;
+  left: var(--left-edge);
+  right: var(--right-edge);
+  bottom: calc(env(safe-area-inset-bottom) + clamp(34px, 6vh, 78px));
+  gap: 8px;
+  font: 700 clamp(16px, 1.15vw, 20px)/1.1 Barlow, sans-serif;
+  align-items: center;
+}
+.exterior #viewTools button:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6em;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  height: var(--control);
+  padding: 0 1em;
+  background: #191c20f5;
+  border: 1px solid #ffffff42;
+  border-radius: 10px;
+  color: var(--paper);
+  box-shadow: 0 3px 12px #06070955;
+  filter: none;
+}
+.exterior #viewTools svg {
+  display: block;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.exterior #viewTools #viewMap {
+  position: fixed;
+  top: var(--top);
+  left: var(--left-edge);
+  padding: 0 .9em;
+}
+.exterior #viewMap kbd {
+  background: transparent;
+  border-color: #ffffff40;
+  color: #f4e7d3;
+  font-size: .76em;
+  box-shadow: none;
+}
+.exterior #viewTools #viewShot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 9px;
+  min-width: 11.6em;
+  text-shadow: 0 2px 5px #000d;
+}
+.exterior #viewShot svg {
+  color: var(--amber);
+  grid-row: 1 / 3;
+  width: 1.6em;
+  height: 1.6em;
+  stroke-width: 1.7;
+}
+.exterior #shotName { font-size: 1.24em }
+.exterior #shotCount {
+  color: var(--amber);
+  font: 600 .77em/1.5 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+}
+.exterior #viewTools #viewPrev {
+  flex: none;
+  width: var(--control);
+  padding: 0;
+}
+.exterior #viewTools #viewNow {
+  justify-content: space-between;
+  width: 10.7em;
+}
+.exterior #viewNow::after {
+  content: '';
+  flex: none;
+  width: .48em;
+  height: .48em;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.exterior #viewTools #driveNow {
+  margin-left: auto;
+  background: var(--amber);
+  color: #171819;
+  border-color: #ffcc7c;
+  padding: 0 1.35em;
+}
+.exterior #driveNow::before {
+  content: '';
+  width: 1.38em;
+  height: 1.38em;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23171819' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9.6'/%3E%3Cpath d='M3 10Q12 7 21 10M3 12Q10 12 10 21M21 12Q14 12 14 21'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/svg%3E");
+}
+@media (hover: hover) {
+  .exterior #viewTools button:not([hidden]):hover { background-color: #34383e }
+  .exterior #viewTools #driveNow:hover { background-color: #ffcf82 }
+}
+.exterior #viewTools button:not([hidden]):active { filter: brightness(.81) }
+.exterior #viewTools button:focus-visible,
+.exterior #credit a:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #141619;
+}
+.exterior #credit {
+  bottom: calc(env(safe-area-inset-bottom) + clamp(6px, 1.6vh, 20px));
+  color: #ede9df;
+  text-shadow: 0 1px 3px black;
+}
+
+@media (max-width: 800px), (max-height: 520px) {
+  .exterior #preview {
+    --control: 46px;
+    --edge: 14px;
+  }
+  .exterior #preview .location { left: calc(var(--left-edge) + 100px) }
+  .exterior #viewMap kbd { display: none }
+  .exterior #viewTools { font-size: 15px; bottom: calc(30px + env(safe-area-inset-bottom)) }
+  .exterior #viewName { font-size: 24px; margin-bottom: 3px }
+  .exterior #viewInfo { font-size: 13px }
+  .exterior #viewTools #driveNow { padding: 0 12px }
+  .exterior #viewTools #viewNow { width: 10.2em; padding: 0 12px; gap: 5px }
+}
+@media (max-width: 650px) {
+  .exterior #preview {
+    --control: 48px;
+    --edge: 12px;
+    --top: calc(env(safe-area-inset-top) + 18px);
+    background: linear-gradient(#0c0e11ec var(--top), transparent calc(var(--top) + 148px)),
+      linear-gradient(to top, #0c0e11ef calc(env(safe-area-inset-bottom) + 24px),
+        transparent calc(196px + env(safe-area-inset-bottom)));
+  }
+  .exterior #viewTools #viewMap { gap: 4px; padding: 0 10px }
+  .exterior #preview .location { left: calc(var(--left-edge) + 86px) }
+  .exterior #viewName { font-size: clamp(20px, 6.1vw, 26px) }
+}
+/* Use the available width after notches, including a phone turned sideways. */
+@container exterior (max-width: 560px) {
+  .exterior #viewTools {
+    gap: 6px;
+    bottom: calc(36px + env(safe-area-inset-bottom));
+  }
+  .exterior #viewTools #viewShot {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    display: flex;
+    width: 100%;
+    gap: 8px;
+  }
+  .exterior #shotCount { margin-left: auto; font-size: 13px }
+  .exterior #viewShot svg { width: 21px; height: 21px }
+  .exterior #viewTools #viewNow {
+    width: auto;
+    padding: 0 10px;
+    flex: 1;
+    white-space: normal;
+    text-align: left;
+  }
+}
+@container exterior (max-width: 360px) {
+  .exterior #driveNow::before { display: none }
+  .exterior #viewTools { font-size: 14px }
+}

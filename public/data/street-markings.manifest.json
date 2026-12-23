@@ -1,0 +1,47 @@
+{
+  "title": "Street markings at East Calaveras Boulevard and Park Victoria Drive, Milpitas",
+  "reviewed": "2026-12-12",
+  "scope": "Four named crossing footways, each divided into two painted spans. The atlas uses these four paths only. No other signal, sign or road class is evidence of a marked crossing.",
+  "attribution": "Street geometry and tags © OpenStreetMap contributors, ODbL 1.0. USDA NAIP 2022 via California Department of Fish and Wildlife. City-hosted reports contributed facts only. All stencils and map symbols are original.",
+  "sources": {
+    "osm": {
+      "credit": "https://www.openstreetmap.org/copyright",
+      "dataLicense": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "snapshot": "2026-12-11 Geofabrik Northern California, matching roads.manifest.json",
+      "xmlCropSha256": "769fc4abd8ac253bb47f28d023d9bda7f1a2fbd0e1c6ec4da327662a14d1897d",
+      "approaches": "https://api.openstreetmap.org/api/0.6/ways.json?ways=552402359,416991754,416991877,1072948910",
+      "crossings": "https://api.openstreetmap.org/api/0.6/ways.json?ways=899339471,899339472,899339473,899339475",
+      "facts": "Each footway=crossing joins two highway=crossing nodes tagged crossing=traffic_signals. The road data provides one-way directions, lane counts and partial indications. No crossing stripe pattern or stop line is specified by these tags."
+    },
+    "markedCrossings": {
+      "url": "https://static1.squarespace.com/static/57277b461d07c02f9c2f5c2c/t/5c50b0752b6a28d97e0902e8/1548791967538/Milpitas-LU-Alts-Report-Final_1_23_19.pdf#page=74",
+      "facts": "Milpitas General Plan Update, Land Use Alternatives Report (2019), p. 2-60, Opportunity Area 9. Marked crossings reported on all four legs."
+    },
+    "laneDiagram": {
+      "url": "https://www.milpitas.gov/DocumentCenter/View/1360/Appendix-G---Traffic-Data-PDF#page=70",
+      "facts": "City of Milpitas, Appendix G Traffic Data, 1000 Gibraltar Industrial Project (2020), PDF p. 70, diagram 21. Driver-relative lane movements and schematic separators. No artwork reproduced."
+    },
+    "aerial": {
+      "url": "https://data.ca.gov/@california-department-of-fish-and-wildlife/naip-2022-60cm-california",
+      "license": "Creative Commons Attribution per California Open Data",
+      "credit": "USDA National Agriculture Imagery Program 2022 natural color, California Department of Fish and Wildlife",
+      "exportSha256": "459b5ce17a5e9d4fd39bcae2fcfaba0b6cb6ab9227ecc24856948e9cb73c448d",
+      "method": "Matched the project's roof-colors.manifest.json export by digest. Sampled median RGB across each mapped path at offsets from -4.5 to +4.5 m. Broad paired bands about 3.5 m apart on the north, east and west legs support transverse lines. The south leg is less clear. Pixel size about 0.6 m. No imagery embedded."
+    },
+    "proposalsOnly": {
+      "url": "https://www.milpitas.gov/DocumentCenter/View/5665/Milpitas-Final-Citywide-Travel-Safety-Plan-PDF#page=56",
+      "facts": "2024 Citywide Travel Safety Plan, p. 49, proposes continental crossings and advance stop bars. Installation was not verified. Subsequent construction may have changed these historical layouts."
+    }
+  },
+  "evidence": {
+    "documented": "Crossing presence on all four legs, OSM node pairs, approach lane count and movement indications from the city diagram. Lane arrays read from the driver's left. The first eastbound lane also has a reverse indication in OSM. Only the documented left movement is drawn there.",
+    "modeled": "Paired lines on each leg including the less certain south leg, exact pigment and dimensions, all four separate bar placements, all stencil shapes and stations, guide line patterns and lengths, wear and map symbols. No exact present-day paint survey.",
+    "construction": "Project each paired crossing onto the existing road profile in the game's WGS84 local metre grid. Leave the median clear. Lines are 3.44 m apart. The illustrative inbound bar is 3.1 m upstream from the mapped crossing center and turn stencils are centered 10.8 m upstream. Paint and asphalt use one texture and elevation surface. Atlas symbols appear at 1.6 CSS pixels per metre or closer."
+  },
+  "legs": [
+    {"side":"north","footway":899339471,"roadNodes":[8356250176,8356250175],"inboundWay":552402359,"outboundWay":416991794,"direction":"southbound","movements":["left","through","through","right"],"solidAfterLane":[1,3]},
+    {"side":"west","footway":899339472,"roadNodes":[8356250178,8356250177],"inboundWay":416991754,"outboundWay":4336096,"direction":"eastbound","movements":["left","left","through","through","right"],"solidAfterLane":[2,4]},
+    {"side":"south","footway":899339473,"roadNodes":[8356250181,8356250180],"inboundWay":416991877,"outboundWay":552402358,"direction":"northbound","movements":["left","left+through","through+right"],"solidAfterLane":[1]},
+    {"side":"east","footway":899339475,"roadNodes":[8356250174,8356250179],"inboundWay":1072948910,"outboundWay":899339470,"direction":"westbound","movements":["left","through","through+right"],"solidAfterLane":[1]}
+  ]
+}

@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Batches } from './batch'
 import type { Terrain } from './map'
 import type { Flat } from './ground'
+import { greatMallEntry } from './greatMall'
 import { mallEntries } from './mallEntries'
 import { halo, sign } from './signs'
 
@@ -216,6 +217,7 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
       count: number,
       doors: number[] = [Math.floor(count / 2)],
       bays = [6, 4, 7, 5],
+      overhang = true,
     ) {
       block(...pos(0, sidewalk / 2), w, sidewalk, yaw)
       // Step the footway with the terrain. Keep the red fire lane edge out of
@@ -255,6 +257,7 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
           }
         }
       }
+      if (!overhang) return
       add('box', 0, 3.79, 1.01, w + 0.15, 0.27, 2.33, ink)
       add('box', 0, 3.74, 2.2, w + 0.15, 0.075, 0.09, '#f5bc79', 0, true)
     }
@@ -269,20 +272,19 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
       add('box', u, h, 0.57, w + 0.42, rise + 0.34, 1.4, ink)
       face(u, h, 1.29, w, rise, text, bg, fg)
     }
-    function arcade(w: number, labels: string[], tone = tile) {
-      const pitch = w / labels.length
+    function arcade(w: number, count: number, tone = tile) {
+      const pitch = w / count
       const bays = Math.max(1, Math.round(pitch / 7))
       windows(
         w,
-        bays * labels.length,
-        labels.map((_, i) => i * bays + Math.floor(bays / 2)),
+        bays * count,
+        Array.from({ length: count }, (_, i) => i * bays + Math.floor(bays / 2)),
       )
       add('box', 0, 4.96, 1.04, w, 2.12, 2.28, tone)
       add('box', 0, 6.02, 1.05, w + 0.17, 0.18, 2.56, trim)
-      for (let i = 0; i <= labels.length; i++) {
+      for (let i = 0; i <= count; i++) {
         const u = -w / 2 + i * pitch
         pillar(u, 3.8)
-        if (i < labels.length) face(u + pitch / 2, 4.93, 2.21, pitch - 0.42, 1.64, labels[i], tone)
       }
     }
     // Extrude the actual arch profile, with separate head and underside edges.
@@ -344,33 +346,23 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
           add('box', a, 8.09, 0.66, 1.19, 0.12, 0.52, warm, 0, true)
         }
       }
-      if (foodCourt) highSign('DINING  PAVILION', 19.6, 2.26, 6.21, accent, '#fff1cb', u)
     }
     return { add, face, light, pillar, highSign, windows, arcade, arch, carts, wing }
   }
 
-  // Ocean's broad, curved former supermarket roof and two-color channel letters.
+  // The surveyed roof and the lettering on the north bay live in parkVictoria.ts.
   const ocean = front(82.41, 26.49, -1.2982, 2.38)
   ocean.windows(49, 9, [3, 5], [2, 0, 7, 3, 1, 3, 2, 6, 0])
-  ocean.add('box', 0, 5.51, 0.82, 49.5, 3.2, 2.01, '#91a9ac')
-  ocean.add('box', 0, 4.12, 1.28, 49.8, 0.45, 2.12, aqua)
-  ocean.arch(0, 4.36, 1.83, 49.6, 4.15, 2.39, trim)
-  ocean.arch(0, 6.75, 1.89, 49.75, 4.15, 0.22, aqua)
-  ocean.add('box', 0, 6.8, 1.64, 28, 4.93, 1.1, '#ead4b8')
-  ocean.face(0, 7.88, 2.22, 27.9, 2.72, '海洋   O C E A N', '#fff1cf', '#164d8b')
-  ocean.face(0, 5.47, 2.22, 27.9, 2.12, 'S U P E R M A R K E T', '#fff1cf', red)
   for (const k of [-1, 1]) {
-    ocean.pillar(k * 24, 6.72, 1.18, 0.76)
-    ocean.pillar(k * 13.61, 3.85)
-    ocean.carts(k * 17.6 - 1, aqua)
+    ocean.carts(k * 17.6 - 1, '#315ba3')
     ocean.light(k * 8.7, 4.02, 2.34)
   }
   front(98.39, 73.1, -1.2982).arcade(
     48.1,
-    ['KIM LEE', 'VICTORIA LIQUORS', 'Y-LINH SANDWICHES', 'PURE WATER'],
+    4,
     aqua,
   )
-  front(124.17, 91.3, 0.2702).arcade(38.6, ['TRUE CUTS', 'VICTORIA LAUNDRY'], blue)
+  front(124.17, 91.3, 0.2702).arcade(38.6, 2, blue)
 
   // Beresford Square. The former Marina Grocery and CVS share an offset retail strip and brown roof.
   const marina = front(-1490.11, 268.86, 1.943, 2.24)
@@ -382,8 +374,6 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
   }
   marina.add('box', 0, 6.86, 1, 33, 4.67, 2.64, '#c6a484')
   marina.add('hip', 0, 9.18, 0, 34.5, 1.08, 5.6, '#795051')
-  marina.face(0, 7.93, 2.36, 32.9, 2.11, 'H A S H I   M A R K E T', '#ffedcd', red)
-  marina.face(0, 5.75, 2.36, 32.9, 2.27, 'J A P A N E S E   G R O C E R Y', '#ffedcd', red)
   for (const k of [-1, 1]) {
     for (const u of [3.2, 9.6, 16, 22.4, 28.55]) marina.pillar(k * u, 3.79)
     marina.carts(k * 18.5 - 1, red)
@@ -395,10 +385,10 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
       marina.add('box', u, 0.74, 1.54, 0.42, 0.17, 0.04, '#ffefc2')
     }
   }
-  front(-1519.38, 199.91, 1.9856).arcade(51.7, ['CHASE', 'CVS pharmacy'], '#a5263c')
-  front(-1543.48, 154.88, 1.9886).arcade(48.6, ['HANGSANG TOFU', 'CLEANERS', 'MOUNTAIN MIKE’S'], '#764d40')
-  front(-1508.11, 234.42, 1.9981).arcade(18.8, ['SIMPLE HAIR'], '#635161')
-  front(-1467.64, 316.91, 1.9871).arcade(18.8, ['SHERWIN-WILLIAMS'], '#275284')
+  front(-1519.38, 199.91, 1.9856).arcade(51.7, 2, '#a5263c')
+  front(-1543.48, 154.88, 1.9886).arcade(48.6, 3, '#764d40')
+  front(-1508.11, 234.42, 1.9981).arcade(18.8, 1, '#635161')
+  front(-1467.64, 316.91, 1.9871).arcade(18.8, 1, '#275284')
 
   // Milpitas Town Center. Arches, hipped tile towers and a raised central parapet.
   const safe = front(-1182.63, 73.39, 1.0442, 1.14)
@@ -411,9 +401,6 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
   safe.add('box', 0, 8.97, 0, 28, 5.92, 4.45, '#e9c59a')
   safe.add('box', 0, 11.84, 0, 28.7, 0.29, 4.92, trim)
   safe.add('box', 0, 11.38, 0, 28.32, 0.18, 4.76, '#b98666')
-  safe.face(0, 9.25, 2.25, 26.6, 3.61, 'S A F E W A Y', '#f4d4aa', red)
-  safe.face(-28, 6.35, 1.32, 12, 1.68, 'PHARMACY', '#f4d4aa', red)
-  safe.face(28, 6.35, 1.32, 12, 1.68, 'BAKERY', '#f4d4aa', red)
   for (const k of [-1, 1]) {
     const u = k * 19.3
     safe.add('box', u, 7.72, 0, 9.2, 7.57, 3.28, plaster)
@@ -443,6 +430,7 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
     [12, 47],
   ]
   mallEntries.forEach(([x, z, yaw, color], i) => {
+    if (i === 3) return greatMallEntry(batch, map, decor, block)
     const f = front(x, z, yaw)
     f.windows(29.2, 5, [1, 2, 3], [6, 3, 3, 3, 7])
     f.wing(-1, wingSpans[i][0], color, i === 3)
@@ -458,9 +446,7 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
     f.add('box', 0, 4.11, 2.03, 30.1, 0.38, 4.31, ink)
     f.add('box', 0, 4.42, 2.04, 30.2, 0.3, 4.4, color)
     f.add('box', 0, 4.27, 4.27, 30.2, 0.08, 0.08, warm, 0, true)
-    f.face(0, 10.69, 2.28, 25.6, 3.83, 'G R E A T  M A L L', '#f2d4b4', '#222338')
     f.add('box', 0, 6.21, 1.63, 12.5, 2.73, 0.96, ink)
-    f.face(0, 6.21, 2.13, 12.28, 2.53, 'ENTRY   ' + (i + 1), color)
     for (const k of [-1, 1]) {
       f.pillar(k * 15.25, 13.76, 0.83, 1.68, trim)
       f.add('box', k * 15.25, 7.41, 1.72, 0.89, 12.1, 0.17, color)
@@ -468,22 +454,20 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
       f.light(k * 12.53, 4.58, 3.83)
     }
   })
-  // The large anchors break up long runs of solid precast wall. Their store
-  // names are drawn with the game's lettering, independent of any logo art.
+  // Keep the mapped bays. Tenant marks require an exterior survey.
   const anchors = [
-    [-1353.91, 2087.98, -1.1538, 54, 'KOHL’S', '#374345'],
-    [-1303.26, 2297.52, -1.1505, 38, 'DICK’S SPORTING GOODS', '#285449'],
-    [-942.26, 2320.37, 0.4145, 38, 'BURLINGTON', '#ae3243'],
-    [-947.47, 2456.67, 0.4106, 49, 'MARSHALLS', '#2a517d'],
-    [-1008.79, 2514.25, 0.409, 34, 'OLIVE GARDEN', '#375846'],
-    [-1225.85, 1902.17, -2.7288, 45, 'DAVE & BUSTER’S', '#b04a26'],
+    [-1353.91, 2087.98, -1.1538, 54, '#374345'],
+    [-1303.26, 2297.52, -1.1505, 38, '#285449'],
+    [-942.26, 2320.37, 0.4145, 38, '#ae3243'],
+    [-947.47, 2456.67, 0.4106, 49, '#2a517d'],
+    [-1008.79, 2514.25, 0.409, 34, '#375846'],
+    [-1225.85, 1902.17, -2.7288, 45, '#b04a26'],
   ] as const
-  for (const [x, z, yaw, w, name, color] of anchors) {
+  for (const [x, z, yaw, w, color] of anchors) {
     const f = front(x, z, yaw)
     f.windows(w, 7)
     f.add('box', 0, 6.6, 0.27, w, 5.25, 0.85, '#e3c6a4')
     f.add('box', 0, 9.33, 0.42, w + 0.35, 0.32, 1.22, color)
-    f.highSign(name, Math.min(w - 6, 12 + name.length * 1.19), 3.35, 6.85, color)
     for (const k of [-1, 1]) {
       f.pillar(k * (w / 2 - 0.56), 9.45, 0.89, 0.9, trim)
     }
@@ -491,20 +475,15 @@ export function storefronts(batch: Batches, map: Terrain, decor: Flat, block: Bl
   const cinema = front(-1294.21, 1960.79, 0.416)
   cinema.windows(24, 5, [1, 2, 3])
   cinema.add('box', 0, 7, 0, 24.5, 6.2, 1.64, '#42334e')
-  cinema.highSign('CENTURY  20', 22.5, 3.41, 7.81, '#842649')
   cinema.add('box', 0, 4.91, 1.18, 25, 1.96, 3.53, ink)
-  cinema.face(0, 4.91, 2.97, 23.9, 1.17, 'N O W   S H O W I N G    •    X D', warm, ink)
   for (let i = -25; i <= 25; i++) {
     for (const h of [4.18, 5.66]) cinema.add('box', i * 0.47, h, 2.98, 0.18, 0.18, 0.14, warm, 0, true)
   }
   const ranch = front(-2890.25, 1420.88, -1.1432)
-  ranch.windows(60, 9, [3, 5], [7, 2, 0, 3, 1, 3, 6, 1, 0])
-  ranch.add('box', 0, 5.31, 0.34, 61, 2.77, 1.54, aqua)
-  ranch.add('hip', 0, 6.64, 0.02, 62, 1.65, 4.48, '#306454')
-  ranch.highSign('99 RANCH MARKET', 24, 2.48, 5.26, '#a72b3f')
+  ranch.windows(60, 9, [3, 5], [7, 2, 0, 3, 1, 3, 6, 1, 0], false)
+  // milpitasSquare.ts supplies the measured gable and the arcade over these doors.
   for (const k of [-1, 1]) {
-    ranch.pillar(k * 14.5, 6.62, 1.23, 0.53)
+    ranch.pillar(k * 14.5, 3.65, 1.23, 0.53)
     ranch.carts(k * 19 - 1, red)
-    ranch.face(k * 21.1, 5.26, 1.29, 10.7, 2.04, '大 華 超 市', aqua)
   }
 }

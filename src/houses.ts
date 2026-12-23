@@ -1,8 +1,24 @@
+import { mountOlive, oliveId } from './mountOlive.ts'
+import { serraSite } from './serraFronts.ts'
+import { apronDepth } from './driveways.ts'
+import { fieldsFace, fieldsFront } from './fieldsFront.ts'
+import { jacklinFacade } from './jacklinBuildings.ts'
+import { bellewHotel } from './bellew.ts'
+import { yardIndustry, yardIndustryIds } from './yardIndustry.ts'
+import { dempseyHouse } from './streetscape/dempseyHouse'
+import { housingWall, paint, residence } from './multifamily.ts'
 import * as T from 'three'
+import { milpitasOffice } from './milpitasOffice.ts'
 import type { Batches, Plant } from './batch'
+import { isMilmontWorks, milmontWall } from './milmontWorks.ts'
 import type { Terrain, Lot } from './map'
 import type { Flat } from './ground'
-import { decodeRoof, type Vertex } from './roof'
+import { communityCenters } from './communityCenters.ts'
+import { tasmanOffice } from './tasmanOffice.ts'
+import { decodeRoof, type Vertex } from './roof.ts'
+import { higuera } from './higuera.ts'
+import { mattosFront } from './mattos.ts'
+import { cadillacWall } from './cadillac.ts'
 
 // Each streamed cell gets a single opaque shell mesh and one unlit
 // mesh for glazing. Preserve the hard ridges, gables and vertical steps.
@@ -65,12 +81,20 @@ export function buildings(
   decor: Flat,
   block: Block,
   plant: Grow,
+  hasFrontageSurvey?: (map: Terrain, x: number, z: number) => boolean,
+  southMain?: typeof import('./southMain').southMain,
+  frontageBlock: Block = block,
 ) {
   const shell = new Surface(),
     lit = new Surface()
   for (const b of lots) {
-    if (b.custom || b.omitted) continue
-    const { points, indices, perimeter: n } = decodeRoof(b, data)
+    // Open solar carport beside the Sports Center pool, drawn by sportsSolar.
+    if (b.custom || b.omitted || b.osmId === 1137135239) continue
+    if (b.osmId === 557157950) {
+      higuera(batch, map, b, shell, decor, block, plant)
+      continue
+    }
+    const { points, indices: bakedIndices, perimeter: n } = decodeRoof(b, data)
     const plan = b.plan ?? b.ring
     // Neighboring OSM ways are often numbered consecutively. Mix the
     // bits before the first material draw to avoid blocks of identical paint.
@@ -80,23 +104,45 @@ export function buildings(
     seed ^= seed >>> 16
     const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
     const pick = <T>(items: T[]) => items[Math.floor(rnd() * items.length)]
+    const site = residence(b)
     const home = !!b.home && !b.suites
     const [plaster, accent, trim, door, garage] = pick(finishes)
-    const wall = tone(home ? plaster : pick(commercial))
+    const wall = tone(site ? paint(site).wall : home ? plaster : pick(commercial))
     const soot = wall.clone().multiplyScalar(0.5)
-    const cap = tone(home ? trim : '#887787')
+    const cap = tone(site ? paint(site).trim : home ? trim : '#887787')
     const roof = new C(b.rgb ?? (rnd() < 0.33 ? 0x864e4a : 0x635d68))
     const y = b.base!
     const x = plan.reduce((a, p) => a + p[0], 0) / plan.length
     const z = plan.reduce((a, p) => a + p[1], 0) / plan.length
     const foot = Math.min(y, ...plan.map(([u, v]) => map.height(u, v))) - 1.5
+    const fields = b.osmId === 978665113 ? fieldsFront(b, batch, map, shell, lit, points, foot) : undefined
+    const indices = fields ?? bakedIndices
     const area =
       plan.reduce(
         (a, [u, v], i) => a + u * plan[(i + 1) % plan.length][1] - v * plan[(i + 1) % plan.length][0],
         0,
       ) / 2
+    if (b.osmId === 41949312) {
+      bellewHotel(batch, map, b, shell, lit, decor, foot)
+      // Same contacts and shadow as the streamed single-plane building.
+      decor.shadows.push([x - 0.65, z, Math.min(22, Math.sqrt(Math.abs(area)) * 0.76)])
+      plan.forEach(([a, p], i) => {
+        const [q, r] = plan[(i + 1) % plan.length]
+        const width = Math.hypot(q - a, r - p)
+        const d = width * Math.sign(area)
+        if (width > 0.1) block((q + a) / 2, (p + r) / 2, width, 0.13, Math.atan2((r - p) / d, (a - q) / d))
+      })
+      continue
+    }
+    // Keep the surveyed perimeter contacts even where the public roof
+    // has distinct heights that the single fallback plane obscures.
+    const bhawan = b.osmId === 743777611 && southMain?.(batch, map, b, decor, frontageBlock)
+    const centerWall = communityCenters(b, batch, shell, lit, frontageBlock, points, foot, roof)
+    const industrial = yardIndustryIds.has(b.osmId)
+    const tasman = tasmanOffice(b, shell, lit, foot)
+    const genericShell = !industrial && !bhawan && b.osmId !== oliveId && !tasman
     // Plane intersections can include vertical faces for a stepped roof.
-    for (let i = 0; i < indices.length; i += 3) {
+    if (genericShell && !centerWall) for (let i = 0; i < indices.length; i += 3) {
       const a = points[indices[i]],
         p = points[indices[i + 1]],
         q = points[indices[i + 2]]
@@ -107,7 +153,11 @@ export function buildings(
     }
     // Perimeter runs include measured peaks and duplicate horizontal
     // positions at height steps. Build fascia along the slope of each run.
-    const wing = home ? 0.31 : 0.1
+    const serra = serraSite(b)
+    // Open the two porch walls under the cross gables. Keep all four
+    // OSM perimeter contacts and the fitted roof, including its steps.
+    const porchFace = (s: number, c: number) => serra === 'corner' && (s > .94 || c < -.94)
+    const wing = site || home ? 0.31 : 0.1
     const eave: Vertex[] = []
     for (let i = 0; i < n; i++) {
       const a = points[i]
@@ -129,12 +179,19 @@ export function buildings(
       eave.push([a[0] + k * dx, a[1] - 0.065, a[2] + k * dz])
     }
     const lower = ([u, h, v]: Vertex, d: number): Vertex => [u, h - d, v]
-    for (let i = 0; i < n; i++) {
+    if (genericShell) for (let i = 0; i < n; i++) {
+      if (centerWall?.owns(i)) continue
       const j = (i + 1) % n,
         a = points[i],
         p = points[j]
       if (Math.hypot(a[0] - p[0], a[2] - p[2]) < 0.01) continue
-      shell.quad([p[0], foot, p[2]], [a[0], foot, a[2]], a, p, soot, wall)
+      if (fields && fieldsFace((a[0] + p[0]) / 2, (a[2] + p[2]) / 2)) continue
+      let bottom = foot
+      if (serra === 'corner') {
+        const d = Math.hypot(p[0] - a[0], p[2] - a[2])
+        if (porchFace((p[2] - a[2]) / d, (a[0] - p[0]) / d)) bottom = y + 3
+      }
+      shell.quad([p[0], bottom, p[2]], [a[0], bottom, a[2]], a, p, soot, wall)
       const u = eave[i],
         v = eave[j]
       shell.quad(a, p, v, u, roof)
@@ -159,21 +216,38 @@ export function buildings(
         const score = projection / Math.max(0.01, Math.hypot(toward.x - mx, toward.z - mz))
         const yaw = Math.atan2(s, c)
         if (width > 0.1) block(mx, mz, width, 0.13, yaw)
-        return { mx, mz, width, s, c, yaw, score, projection }
+        return { mx, mz, width, s, c, yaw, score, projection, i }
       })
       .filter((e) => e.width >= 1.9)
+    if (centerWall?.complete || tasman) continue
+    if (industrial && yardIndustry(b, shell, points, indices, n, foot)) continue
+    if (b.osmId === oliveId) {
+      mountOlive(batch, map, decor, shell, lit, y, frontageBlock)
+      continue
+    }
+    if (bhawan || southMain?.(batch, map, b, decor, block)) continue
     const fronts = edges
       .filter((e) => e.score > 0.48 && e.width > 3.5)
       .sort((a, b) => a.projection - b.projection)
     const front = fronts.find((e) => e.width >= 5.2) ?? fronts[0]
     const porch = front && front.width >= 9 ? front : (fronts.find((e) => e !== front) ?? front)
+    const works = isMilmontWorks(b)
+    const jacklin = jacklinFacade(batch, b, y, shell)
+    const mattos = b.osmId === 1217462013 || b.osmId === 1217462014
+      ? mattosFront(b, batch, map, shell, lit) : undefined
     for (const e of edges) {
       const { mx, mz, width: w, c, s, yaw } = e
+      if (jacklin && c < -.92) continue
+      if (porchFace(s, c) || (serra === 'store' && s > .94)) continue
       const half = w * 0.5
       const loc = (u: number, t: number): Point2 => [mx + u * c + t * s, mz - u * s + t * c]
       const pos = (u: number, h: number, t: number): Vertex => [mx + u * c + t * s, y + h, mz - u * s + t * c]
-      const add = batch.frame(mx, y, mz, yaw)
+      // Keep consuming the same seeded window choices on replaced faces,
+      // so the existing rear elevation at the City Hall garden is unchanged.
+      const replaced = centerWall?.owns(e.i) || mattos?.(e.i, w, pos, yaw)
+      const add = replaced ? () => {} : batch.frame(mx, y, mz, yaw)
       const yard = map.closest(mx, mz, 0).margin
+      if (b.osmId === 157809662 && milpitasOffice(e, y, map, batch, shell, lit)) continue
       const main = home && e === front && yard > 1.5 && yard < 25
       const entry = home && e === porch && yard > 1.45 && yard < 27
       // Bound each detail by the lowest measured eave directly above
@@ -201,6 +275,8 @@ export function buildings(
         }
         return low === Infinity ? 0 : low
       }
+      const onDempsey = home && b.osmId >= 1201054574 && b.osmId <= 1201054581
+      if (onDempsey) dempseyHouse(batch, add, pos, runs, w, trim, accent)
       const panel = (
         u: number,
         h: number,
@@ -211,6 +287,7 @@ export function buildings(
         light = false,
         shade = 1,
       ) => {
+        if (replaced) return
         const surface = light ? lit : shell,
           l = u - width / 2,
           r = u + width / 2,
@@ -226,12 +303,23 @@ export function buildings(
           col,
         )
       }
-      const pave = (u: number, width: number, col: string) => {
+      if (b.osmId === 297377647 || b.osmId === 297377648) {
+        if (cadillacWall(b, { w, c, s, map, batch, decor, add, loc, panel })) continue
+      }
+      if (site) {
+        housingWall(site, {
+          w, c, s, y, yaw, yard, map, batch, decor, add, pos, loc, panel, headroom, runs, rnd, plant, block,
+        })
+        continue
+      }
+      const pave = (u: number, width: number, col: string, garage = false) => {
         const [a, b] = loc(u, 0),
-          span = map.closest(a, b, 0).margin + 0.65
-        if (span < 1 || span > 27) return
+          gap = map.closest(a, b, 0).margin
+        if (gap < 0.35 || gap > 26.35) return
+        const depth = garage ? apronDepth(map, a, b, s, c, width, gap) : undefined
+        const span = depth ?? gap + 0.65
         const [x, z] = loc(u, span * 0.5)
-        decor.paving.push({ x, z, w: width, d: span + 0.3, yaw: -yaw, color: col })
+        decor.paving.push({ x, z, w: width, d: span + 0.3, yaw: -yaw, color: col, driveway: !!depth })
       }
       let left = -half + 0.28,
         right = half - 0.28
@@ -276,7 +364,7 @@ export function buildings(
           add('box', gx, high + 0.105, 0.105, gw + 0.34, 0.15, 0.34, trim)
           for (const k of [-1, 1])
             add('box', gx + k * (gw / 2 + 0.18), high - 0.28, 0.14, 0.125, 0.28, 0.19, '#ffd09c', 0, true)
-          pave(gx, gw + 0.42, '#8b8490')
+          pave(gx, gw + 0.42, '#8b8490', true)
           if (side === 1) left = -half + gw + 0.86
           else right = half - gw - 0.86
         }
@@ -287,6 +375,7 @@ export function buildings(
         const h = Math.min(2.64, headroom(px, pw) - 0.22)
         if (h > 2.15) {
           const span = Math.min(yard - 1.1, 1.26)
+          frontageBlock(...loc(px, span / 2), pw, span + 0.09, yaw)
           add('box', px, -0.36, span / 2, pw, 0.99, span + 0.09, '#978493')
           panel(px, 1.2, 0.04, pw - 0.08, 2.52, '#695261', false, 0.48)
           panel(px, 1.18, 0.09, 1.19, 2.21, ink)
@@ -302,6 +391,8 @@ export function buildings(
           else right -= pw + 0.14
         }
       }
+      const parkway = fields && fieldsFace(mx, mz)
+      const refaced = works && milmontWall(b, batch, map, shell, { mx, mz, w, add, pos, panel })
       const face = e.score > 0.42 && yard < 31
       const commercialFront = !home && face && w > 6
       const floors = home ? 3 : Math.min(12, Math.ceil((b.survey ?? b.height ?? (b.levels ?? 2) * 3.3) / 3))
@@ -327,9 +418,17 @@ export function buildings(
           if (headroom(u, width + 0.15) < cy + h * 0.5 + 0.18) continue
           const bright = rnd() < (face ? 0.46 : 0.24)
           const tint = pick(bright ? warm : cool)
+          if (parkway) continue // Consume the usual random choices for unchanged rear walls.
+          // Consume the original draws so the rear wall keeps its window lights.
+          if (refaced) continue
           panel(u, cy, 0.048, width + 0.18, h + 0.18, ink)
           panel(u, cy, 0.075, width, h, tint, true, bright ? 0.54 : 0.63)
           panel(u, cy, 0.096, 0.07, h + 0.05, bright ? ink : trim)
+          if (onDempsey && !face && yard < 16) {
+            add('box', u, cy - h / 2 - .08, .11, width + .32, .12, .23, trim)
+            for (const sign of [-1, 1])
+              add('box', u + sign * (width / 2 + .11), cy, .083, .105, h + .14, .12, trim)
+          }
           if (face || commercialFront) {
             panel(u, cy + h * 0.22, 0.101, width, 0.052, ink)
             add('box', u, cy - h / 2 - 0.09, 0.12, width + 0.27, 0.112, 0.26, trim)
@@ -338,7 +437,7 @@ export function buildings(
             }
           }
         }
-        if (floor > 0 && span > 4 && headroom(0, span) > cy + 0.4) {
+        if (!parkway && !refaced && floor > 0 && span > 4 && headroom(0, span) > cy + 0.4) {
           if (home && face && (b.osmId & 2) === 0) {
             const lines = Math.min(12, Math.floor((headroom(0, span) - cy + 1.05) / 0.214))
             for (let i = 1; i < lines; i++) panel(0, cy - 1.29 + i * 0.214, 0.022, w, 0.016, accent)
@@ -346,7 +445,7 @@ export function buildings(
           panel(0, cy - 1.29, 0.074, w, 0.135, home ? trim : accent)
         }
       }
-      if (!b.suites && commercialFront && headroom(0, w) > 3.69 && yard > 1.85) {
+      if (!parkway && !b.suites && commercialFront && headroom(0, w) > 3.69 && yard > 1.85) {
         add('box', 0, 3.24, 0.54, w - 0.09, 0.36, 1.38, accent)
         add('box', 0, 3.23, 1.24, w - 0.09, 0.085, 0.06, '#f6bc88', 0, true)
         for (let i = 1; i < w - 0.5; i += 7.75) add('box', i - half, 1.15, 0.92, 0.23, 3.92, 0.25, trim)
@@ -365,10 +464,24 @@ export function buildings(
       }
       if (!main || yard < 4) continue
       const fence = side * (half - 0.09)
-      const length = Math.min(9.5, yard - 2.12)
-      if (length > 1.1 && rnd() < 0.72 && map.closest(...loc(fence, length)).margin > 1.4) {
+      let length = Math.min(9.5, yard - 2.12)
+      if (
+        length > 1.1 &&
+        rnd() < 0.72 &&
+        map.closest(...loc(fence, length)).margin > 1.4 &&
+        !hasFrontageSurvey?.(map, ...loc(fence, length))
+      ) {
+        // Keep the old random choices, but end these low dividers behind
+        // the wider, separated walk on the east Yosemite frontage.
+        const [fx, fz] = loc(fence, length)
+        if (fx > 732 && fx < 1780 && Math.abs(fz + fx * .28 - 939) < 22) {
+          const hit = map.closest(fx, fz)
+          if (hit.seg.road.name === 'Yosemite Drive' && hit.d < 10.2)
+            length = Math.max(.6, length - (10.35 - hit.d))
+        }
         const [u, v] = loc(fence, length * 0.5)
         const h = map.height(u, v)
+        frontageBlock(u, v, 0.12, length, yaw)
         batch.shape('box', u, h + 0.39, v, 0.12, 1.27, length, '#a17c74', yaw)
         batch.shape('box', u, h + 1.03, v, 0.17, 0.085, length + 0.1, '#dcbda5', yaw)
       }

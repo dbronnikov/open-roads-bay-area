@@ -4,26 +4,26 @@
     <meta charset="utf-8" />
     <title>Open Roads: Bay Area</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Choose from 11 cars and drive through the Bay Area. Explore public roads, neighborhoods, landmarks, and open-world routes with touch controls or a keyboard." />
+    <meta name="description" content="Choose from 18 cars and drive through the Bay Area starting in Milpitas at dusk. Explore the city, climb Calaveras Road and race 8 time-trial courses. Play with touch controls, gamepad or keyboard." />
     <meta name="robots" content="noindex" />
     <meta property="og:title" content="Open Roads: Bay Area" />
     <meta property="og:type" content="website" />
-    <meta property="og:description" content="An open-world 3D driving game built from public Bay Area data." />
+    <meta property="og:description" content="An open-world 3D drive through the Bay Area starting in Milpitas at dusk. Play on your phone or computer." />
     <meta name="theme-color" content="#211d44" />
     <link rel="icon" href="./sunset.svg" />
   </head>
-  <body>
+  <body class="mah-shell">
     <canvas id="scene" aria-label="3D driving game"></canvas>
     <div id="loading" role="status">
       <img src="./sunset.svg" alt="" />
-      <div>MILPITAS <em>AFTER HOURS</em></div>
+      <div>OPEN ROADS <em>BAY AREA</em></div>
       <progress aria-label="Loading game" id="loadProgress" max="100" value="0"></progress>
-      <span id="loadStatus">Loading Milpitas</span>
+      <span id="loadStatus">Loading Bay Area</span>
     </div>
-    <div id="hud">
+    <div id="hud" inert>
       <header>
         <img alt="" src="./sunset.svg" />
-        <div>MILPITAS<span>AFTER HOURS</span></div>
+        <div>OPEN ROADS<span>BAY AREA</span></div>
       </header>
       <button id="openGarage" type="button" aria-label="Open garage" aria-haspopup="dialog" title="Choose a car (G)">
         <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M3 10 6 4q.5-1 2-1h12q1.5 0 2 1l3 6M3 10h22l1 2v6H2v-6ZM5 18v3m18-3v3M6 14h2m12 0h2M2 8l2 1m22-1-2 1"/></svg>
@@ -58,6 +58,12 @@
         ><span><kbd>C</kbd> Camera</span><span><kbd>R</kbd> Reset</span><span><kbd>M</kbd> Map</span>
       </div>
       <div id="touchTools" role="group" aria-label="Driving options">
+        <button id="sizePad" aria-label="Touch control size" aria-haspopup="dialog" aria-controls="touchSize">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V4h5m6 16h5v-5M4 4l6 6m4 4 6 6M15 4h5v5m0-5-6 6M4 15v5h5m-5 0 6-6"/>
+          </svg>
+          <span>Size</span>
+        </button>
         <button id="soundPad" aria-label="Mute sound" aria-pressed="false">
           <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/>
           <path class="on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
@@ -79,11 +85,12 @@
         </button>
       </div>
       <div id="pedals" role="group" aria-label="Pedals">
-        <button id="driftPad" aria-label="Handbrake to drift">
-          <svg viewBox="0 0 30 26">
-            <g transform="rotate(-10 15 11)"><path d="m6 9 2-5q.3-1 2-1h10q1.7 0 2 1l2 5M5 14V9h20v5Zm2 1v1m16-1v1M8 11.5h2m10 0h2"/></g>
-            <path d="M9 19c-9 1 4 3-5 6m17-7c-10 2 5 3-6 7"/>
-          </svg>Drift
+        <button id="driftPad" aria-label="Handbrake" aria-keyshortcuts="Space">
+          <svg viewBox="0 0 30 26" aria-hidden="true">
+            <circle cx="15" cy="13" r="9"/>
+            <path d="M5.5 4a13 13 0 0 0 0 18m19-18a13 13 0 0 1 0 18M13 17V9h3a2.5 2.5 0 0 1 0 5h-3"/>
+          </svg>
+          <span>Handbrake</span>
         </button>
         <button id="brakePad" aria-label="Brake, hold to reverse">
           <svg viewBox="0 0 40 28"><rect x="3" y="4" width="34" height="20" rx="5"/><path d="m11 10-2 8m8-8-2 8m8-8-2 8m8-8-2 8"/></svg>
@@ -96,11 +103,20 @@
       </div>
       <div id="toast" role="status"></div>
     </div>
-    <div id="credit">
+    <dialog id="touchSize" aria-labelledby="sizeTitle" aria-describedby="sizeHelp">
+      <h2 id="sizeTitle">Touch control size</h2>
+      <p id="sizeHelp">Steering, pedals and handbrake</p>
+      <div role="group" aria-labelledby="sizeTitle">
+        <button id="sizeDefault" aria-pressed="true">Default</button>
+        <button id="sizeLarge" aria-pressed="false">Large</button>
+      </div>
+      <button id="sizeDone">Done</button>
+    </dialog>
+    <div id="credit" inert>
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
       &nbsp; · &nbsp; <a href="./credits.html" target="_blank" rel="noopener">Data &amp; credits</a>
     </div>
-    <section id="preview" hidden aria-label="Building view">
+    <section id="preview" hidden tabindex="-1" aria-label="Building view" aria-describedby="viewName viewInfo">
       <div class="location">
         <h2 id="viewName"></h2>
         <div><i id="viewColor"></i><span id="viewInfo"></span></div>
@@ -117,19 +133,32 @@
         </svg>
       </div>
       <div id="viewTools">
-        <button id="viewMap">Map <kbd>M</kbd></button>
-        <button id="viewNow">See the block</button>
+        <button id="viewMap">
+          <svg class="exteriorOnly" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Map <kbd>M</kbd>
+        </button>
+        <div id="viewShot" class="exteriorOnly" role="status" aria-atomic="true">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span id="shotName"></span><span id="shotCount"></span>
+        </div>
+        <button id="viewPrev" hidden aria-keyshortcuts="ArrowLeft" aria-label="Previous view" title="Previous view (←)">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <button id="viewNow" aria-keyshortcuts="ArrowRight C" title="Next view (→ or C)">See the block</button>
         <button id="driveNow">Drive from here</button>
       </div>
     </section>
     <div id="pause" hidden>
-      <section id="sheet" aria-label="Milpitas street map">
+      <section id="sheet" aria-label="Open Roads street map">
         <div id="topbar">
           <div id="mapbrand">
             <img src="./sunset.svg" alt="" />
-            <h1>Milpitas <em>After Hours</em></h1>
+            <h1>Open Roads <em>Bay Area</em></h1>
           </div>
           <div id="status"><i></i> FREE DRIVE</div>
+          <button id="mapRace" aria-haspopup="dialog" title="Time trial (B)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V3h16v12H4"/><path fill="currentColor" stroke="none" d="M4 3h4v4H4zm8 0h4v4h-4zm-4 4h4v4H8zm8 0h4v4h-4zM4 11h4v4H4zm8 0h4v4h-4z"/></svg>
+            Racing <kbd>B</kbd>
+          </button>
           <button id="mapGarage" aria-haspopup="dialog">Garage <kbd>G</kbd></button>
           <button id="resume">Resume <kbd>Esc</kbd></button>
         </div>
@@ -187,12 +216,120 @@
         </footer>
       </section>
     </div>
+    <div id="raceHud" hidden>
+      <div id="raceClock">
+        <div id="raceTop"><b id="raceTime"></b><span id="raceDelta"></span></div>
+        <div class="raceMeter"><i id="raceProgress"></i></div>
+        <div id="raceNext"></div>
+      </div>
+      <div id="raceActions">
+        <button id="raceRestart">Restart <kbd>R</kbd></button>
+        <button id="raceQuit">Exit <kbd>Esc</kbd></button>
+      </div>
+      <div id="raceSignal" role="status"></div>
+    </div>
+    <dialog id="racePanel" aria-labelledby="raceTitle">
+      <div class="raceSheet">
+        <div class="raceBar">
+          <span class="raceChecks" aria-hidden="true"></span>
+          <strong>Time trial</strong>
+          <span id="raceMode"></span>
+          <div id="raceChooser" hidden>
+            <button id="racePrevious" aria-label="Previous course">‹</button>
+            <label>
+              <span id="raceIndex" aria-hidden="true"></span>
+              <select id="raceCourse" aria-label="Choose course" aria-describedby="raceDescription raceLock"></select>
+            </label>
+            <button id="raceNextCourse" aria-label="Next course">›</button>
+          </div>
+          <button id="raceBack">Back to map</button>
+        </div>
+        <div class="raceBody">
+          <div class="raceLeft">
+            <div class="raceEyebrow" id="raceTag"></div>
+            <h2 id="raceTitle" aria-live="polite"></h2>
+            <div id="raceStats">
+              <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16V8m16 8V8M4 12h16M8 9l-3 3 3 3m8-6 3 3-3 3"/></svg><span id="raceLength"></span></span>
+              <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 19 6-10 3 5 5-10 6 15Z"/></svg><span id="raceRise"></span></span>
+              <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V4h16v10H4m6-10v10m5-10v10"/></svg><span id="raceGates"></span></span>
+            </div>
+            <p id="raceDescription"></p>
+            <canvas id="raceMap" aria-label="Route from start to finish with numbered checkpoints"></canvas>
+            <div id="raceResult" hidden>
+              <div id="raceFinish"></div>
+              <p id="raceMessage" role="status"></p>
+              <div id="raceSplits"></div>
+              <button id="racePublish" hidden>Post time</button>
+              <button id="raceExport">Export this ghost</button>
+            </div>
+            <p id="raceLock" hidden></p>
+            <p id="raceRules"><strong>Hold gas during the countdown.</strong> Pass gates in order. If you go off course or miss a gate, you can finish for practice only. Pausing or switching tabs ends the run.</p>
+          </div>
+          <div class="raceRight">
+            <div class="raceLine">
+              <h3>Leaderboard</h3>
+              <span id="raceLocalOnly" hidden>Local only</span>
+              <div class="boardTabs" id="raceTabs" role="group" aria-label="Leaderboard">
+                <button id="racePublic" aria-pressed="true" aria-controls="raceWorld">Public</button>
+                <button id="raceLocal" aria-pressed="false" aria-controls="raceList">Local</button>
+              </div>
+              <button id="raceRefresh" aria-label="Refresh public times" title="Refresh public times">
+                <svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10a8 8 0 1 0 .2 4M20 4v6h-6"/></svg>
+              </button>
+            </div>
+            <div class="raceFilters">
+              <select id="raceCar" aria-label="Filter times by car"></select>
+              <button id="raceAll" aria-controls="raceCar">All cars</button>
+            </div>
+            <div id="raceWorld" role="region" aria-label="Public times" tabindex="0"></div>
+            <div id="raceList" hidden role="region" aria-label="Saved runs"></div>
+            <button id="racePostSaved" hidden></button>
+            <p id="raceNotice" role="status"></p>
+            <p id="raceScope"></p>
+            <div class="raceLine">
+              <h3>Ghost</h3>
+              <button id="raceDownload" hidden>Export</button>
+              <button id="raceImport">Import file</button>
+              <input type="file" id="raceFile" accept=".json,application/json" hidden />
+            </div>
+            <select id="raceGhost" aria-label="Race against"></select>
+            <p id="raceNote" role="status"></p>
+          </div>
+        </div>
+        <div class="raceFooter">
+          <button id="raceGarage" aria-haspopup="dialog"><span id="raceVehicle"></span><span>Change car or handling ›</span></button>
+          <button id="raceStart" autofocus>Start trial</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="postDialog" aria-labelledby="postTitle" aria-describedby="postSummary postDetails">
+      <h2 id="postTitle"></h2>
+      <strong id="postSummary"></strong>
+      <p id="postDetails"></p>
+      <label id="postOption"><input type="checkbox" id="postGhost" /> Share a playable ghost</label>
+      <p id="postError" role="status"></p>
+      <div>
+        <button id="postCancel">Cancel</button>
+        <button id="postConfirm">Post publicly</button>
+      </div>
+    </dialog>
     <dialog id="garage" aria-labelledby="garageTitle">
       <div class="garageLayout">
         <div class="garageBar">
           <img src="./sunset.svg" alt="" />
           <h2 id="garageTitle">Garage</h2>
           <span id="garageCount"></span>
+          <div id="garageHandling" role="radiogroup" aria-label="Handling">
+            <span>Handling</span>
+            <label title="Quick steering and forgiving slides">
+              <input type="radio" name="handling" id="handlingArcade" value="arcade" checked />
+              <span>Arcade</span>
+            </label>
+            <label title="Progressive steering, weight transfer and tire slip">
+              <input type="radio" name="handling" id="handlingSim" value="sim" />
+              <span>Sim</span>
+            </label>
+          </div>
           <button id="garageBack">Back <kbd>Esc</kbd></button>
         </div>
         <div id="fleet" role="group" aria-label="Choose a vehicle"></div>

@@ -1,4 +1,8 @@
 import * as T from 'three'
+import { garageFront, islandRoof, eastPlaza } from './transitPlaza'
+import { transitHall } from './transitHall'
+import { montagueCrossing } from './transitMontague'
+import { capitolApproach } from './transitCapitol'
 import type { Terrain } from './map'
 import type { RailLine } from './railTypes'
 
@@ -64,11 +68,13 @@ function model(scene: T.Scene, x: number, z: number, rotation: number, compact =
     idx: [] as number[],
   }))
   const tint = new T.Color()
-  function quad(a: V, b: V, c: V, d: V, color: number, mode = 0, uv = [0, 0, 1, 1]) {
+  function quad(a: V, b: V, c: V, d: V, color: number | [number,number,number,number], mode = 0, uv = [0, 0, 1, 1]) {
     const g = sets[mode],
       start = g.pos.length / 3
-    tint.setHex(color)
+    let i = 0
+    if (typeof color === 'number') tint.setHex(color)
     for (const p of [a, b, c, d]) {
+      if (typeof color !== 'number') tint.setHex(color[i++])
       g.pos.push(...p)
       g.colors.push(tint.r, tint.g, tint.b)
     }
@@ -186,6 +192,7 @@ function model(scene: T.Scene, x: number, z: number, rotation: number, compact =
   return { box, bar, quad, label, pattern, foliage, finish }
 }
 type Kit = ReturnType<typeof model>
+export type StationKit = Kit
 
 // OSM way 394227414, sampled along the station axis. The roof swells over
 // the fare lobby and narrows toward the equipment block at the north end.
@@ -203,127 +210,10 @@ const outline = [
   [2, -20, 20.1],
   [17, -14.68, 15.38],
 ]
-function extent(t: number, i: number) {
-  const n = outline.findIndex((p) => p[0] >= t)
-  if (n <= 0) return outline[n === 0 ? 0 : outline.length - 1][i]
-  const a = outline[n - 1],
-    b = outline[n]
-  return a[i] + ((b[i] - a[i]) * (t - a[0])) / (b[0] - a[0])
-}
 function crown(u: number, t: number) {
   const arch = 3.7 * Math.exp(-(((t + 26) / 24) ** 2)) + 1.28 * Math.exp(-(((t + 79) / 17) ** 2))
   return hall + 8.8 + arch - 0.0031 * u * u
 }
-function canopy({ bar, box, quad, label }: Kit) {
-  const lights = [
-    [-83, 6.8],
-    [-54, 8.9],
-    [-25, 11.2],
-  ]
-  const samples = new Set(outline.map((p) => p[0]))
-  for (let t = -116; t <= 17; t += 2) samples.add(t)
-  for (const [t, r] of lights) for (let i = 0; i <= 30; i++) samples.add(t + r * Math.cos((i * pi) / 30))
-  const rows = [...samples].sort((a, b) => a - b)
-  const hole = (t: number) => Math.sqrt(Math.max(0, ...lights.map(([m, r]) => r * r - (t - m) ** 2)))
-  for (const dir of [-1, 1]) {
-    const edge = (t: number) => extent(t, dir === -1 ? 1 : 2)
-    function p(t: number, f: number, down = 0): V {
-      const u = dir * hole(t) * (1 - f) + edge(t) * f
-      return [u, crown(u, t) - down, t]
-    }
-    for (let i = 1; i < rows.length; i++) {
-      const a = rows[i - 1],
-        b = rows[i]
-      for (let n = 0; n < 8; n++) {
-        const f = n / 8,
-          g = (n + 1) / 8
-        quad(p(a, f), p(b, f), p(b, g), p(a, g), n % 2 ? 0x8cae9d : 0x90b3a7)
-        quad(p(a, f, 0.51), p(b, f, 0.51), p(b, g, 0.51), p(a, g, 0.51), 0xc0b7ad)
-      }
-      for (const f of [0, 1]) quad(p(a, f), p(b, f), p(b, f, 0.51), p(a, f, 0.51), 0xe6e2dc)
-      bar(p(a, 1, 0.53), p(b, 1, 0.53), 0.136, silver)
-      if (hole(a) + hole(b) > 0.01) bar(p(a, 0), p(b, 0), 0.29, ivory)
-    }
-    for (let t = -96; t < 14; t += 4) {
-      const u = edge(t),
-        inside = dir * hole(t)
-      for (let i = 0; i < 5; i++) {
-        const a = inside + ((u - inside) * i) / 5,
-          b = inside + ((u - inside) * (i + 1)) / 5
-        bar([a, crown(a, t) + 0.022, t], [b, crown(b, t) + 0.022, t], 0.063, 0x7a9b90)
-      }
-    }
-    // The entrances are on the east plaza and the bus-bay side.
-    for (let t = -95; t < 14; t += 2) {
-      const u = edge(t) - dir * 3.45,
-        v = edge(t + 2) - dir * 3.45
-      const top = crown(u, t) - 0.54,
-        upper = crown(v, t + 2) - 0.54
-      const gate = Math.abs(t + 26) < 8
-      const sill = gate ? hall + 4.5 : hall + 0.15
-      box(u, (top + hall) / 2, t, 0.17, top - hall, 0.17, silver)
-      const hues = [0x10789b, 0x73b4c0, 0x319fb3, 0x8fc4af, 0xedb767, 0x57a99a]
-      quad([u, sill, t], [v, sill, t + 2], [v, upper, t + 2], [u, top, t], hues[Math.abs(t) % hues.length], 1)
-      bar([u, sill, t], [v, sill, t + 2], 0.125, steel)
-      bar([u, top - 1.52, t], [v, upper - 1.52, t + 2], 0.097, silver)
-      if (!gate) bar([u, hall + 3, t], [v, hall + 3, t + 2], 0.092, ivory)
-    }
-    for (let t = -92; t < 10; t += 8) {
-      const u = edge(t) - dir * 2.85,
-        h = crown(u, t) - hall - 0.49
-      box(u, hall + h * 0.5, t, 0.51, h, 0.51, ivory, 0, true)
-      bar([u, hall + h * 0.63, t], [u + dir * 1.5, hall + h - 0.23, t + 2.6], 0.24, ivory, true)
-    }
-    const u = dir > 0 ? 22.09 : -25.22
-    box(u, hall + 5.72, -26, 1.4, 2.53, 21.6, silver)
-    box(u, hall + 4.38, -26, 4.3, 0.32, 21.9, ivory)
-    label(u + dir * 0.76, hall + 5.74, -26, 15.75, 2.36, (dir * pi) / 2, 'M I L P I T A S', '#e8eff2', '#0c55a6')
-    for (const t of [-35.38, -16.62])
-      label(u + dir * 0.76, hall + 5.74, t, 2.38, 2.32, (dir * pi) / 2, 'BART', '#f0f4f2', '#182233')
-  }
-  // True roof openings with translucent lenses and radial mullions.
-  for (const [t, r] of lights) {
-    const lens = (i: number, k: number): V => {
-      const a = (i * 2 * pi) / 60,
-        x = k * r * Math.sin(a),
-        z = t + k * r * Math.cos(a)
-      return [x, crown(x, z) + 1.1 * (1 - k * k), z]
-    }
-    for (let i = 0; i < 60; i++) {
-      for (const k of [0.33, 0.66, 1]) {
-        quad(
-          lens(i, k),
-          lens(i + 1, k),
-          lens(i + 1, Math.max(0, k - 0.34)),
-          lens(i, Math.max(0, k - 0.34)),
-          0x90d6de,
-          1,
-        )
-        bar(lens(i, k), lens(i + 1, k), k === 1 ? 0.23 : 0.085, ivory)
-        if (i % 5 === 0) bar(lens(i, k), lens(i, Math.max(0, k - 0.34)), 0.115, silver)
-      }
-    }
-  }
-  for (let t = -114; t <= 16; t += 6) {
-    for (const dir of [-1, 1]) {
-      const edge = extent(t, dir < 0 ? 1 : 2)
-      for (let j = 0; j < 4; j++) {
-        const a = dir * hole(t) + ((edge - dir * hole(t)) * j) / 4,
-          b = a + (edge - dir * hole(t)) / 4
-        bar([a, crown(a, t) - 0.68, t], [b, crown(b, t) - 0.68, t], 0.32, ivory)
-      }
-    }
-  }
-  box(0, hall + 4, -105, 21.8, 8, 20, steel)
-  for (let u = -12; u <= 12; u += 2) {
-    const h = crown(u, 14) - hall - 0.52
-    box(u, hall + h / 2, 14, 0.15, h, 0.15, silver)
-    quad([u, hall, 14], [u + 2, hall, 14], [u + 2, hall + h, 14], [u, hall + h, 14], u % 4 ? 0x68abbd : 0x3c789a, 1)
-  }
-  box(0, hall + 4.82, 14.26, 17, 2, 0.4, silver)
-  label(0, hall + 4.82, 14.5, 16.96, 1.98, 0, 'M I L P I T A S', '#d9e3ec', '#134d93')
-}
-
 // Twenty glazed tile pillars, with original bands based on the warm
 // yellows and oranges of the station's Ikat-inspired public art.
 function stationLevel({ box, bar, quad, pattern, label }: Kit) {
@@ -656,7 +546,8 @@ function concourse(k: Kit) {
 // The Orange Line is on a second axis above East Capitol. Its footbridge
 // lands one level lower than the island and turns at OSM way 593355324.
 function lightRail(scene: T.Scene) {
-  const { box, bar, quad, label, finish } = model(scene, -588.715, 2971.98, Math.atan2(0.85753, 0.51444), true)
+  const kit = model(scene, -588.715, 2971.98, Math.atan2(0.85753, 0.51444), true)
+  const { box, bar, quad, label, finish } = kit
   const y = 28.56,
     mezz = 22.42
   box(0, y - 0.74, 0, 7.3, 1.46, 81.71, 0xaca198)
@@ -674,11 +565,11 @@ function lightRail(scene: T.Scene) {
     }
     for (const s of [-1, 1]) {
       quad(
-        [0, y + 3.79, z - 8.75],
+        [0, y + 4.54, z - 8.75],
         [s * 1.75, y + 3.2, z - 8.75],
         [s * 1.75, y + 3.2, z + 8.75],
-        [0, y + 3.79, z + 8.75],
-        0x6c9ba4,
+        [0, y + 4.54, z + 8.75],
+        0xc4c5c4,
       )
       box(s * 1.75, y + 3.11, z, 0.13, 0.28, 17.5, ivory)
       box(s * 0.47, y + 0.49, z, 0.59, 0.12, 10.5, steel)
@@ -774,9 +665,9 @@ function lightRail(scene: T.Scene) {
   // Glazed bicycle storage and walk-up, next to the BART doors.
   for (let x = 35; x < 66; x += 4) {
     const z = -77 + 0.48 * (x - 35)
-    box(x, 20.44, z, 4.51, 9.84, 8.9, 0x758c98, -0.446)
-    box(x, 25.4, z, 5.16, 0.31, 9.72, ivory, -0.446)
-    for (const s of [-1, 1]) box(x + s * 1.95, 19.56, z - s * 4.09, 4.57, 4.26, 0.17, windowBlue, -0.446)
+    box(x, 17.56, z, 4.51, 4.32, 8.9, 0x758c98, -0.446)
+    box(x, 19.82, z, 5.16, 0.31, 9.72, ivory, -0.446)
+    for (const s of [-1, 1]) box(x + s * 1.95, 17.74, z - s * 4.09, 4.57, 3.76, 0.17, windowBlue, -0.446)
   }
   for (let i = 0; i < 35; i++) {
     const f = i / 34
@@ -786,24 +677,24 @@ function lightRail(scene: T.Scene) {
     bar([87 + d, mezz + 1, -63.5 + d * 0.69], [97 + d, 17.4, -77.5 + d * 0.69], 0.138, steel)
     bar([87 + d, mezz - 0.27, -63.5 + d * 0.69], [97 + d, 16.1, -77.5 + d * 0.69], 0.42, silver)
   }
+  capitolApproach(kit)
   finish()
 }
 
-function garage({ box, label, bar }: Kit) {
+function garage({ box, bar }: Kit) {
   const y = 16.33
-  // OSM 394227415. Six open parking levels, contrasting cores, perforated
-  // facade screens and a rooftop array over the aisles.
+  // OSM 394227415. Six open parking levels, stair cores and rooftop array.
   for (let i = 0; i < 6; i++) {
     const h = y + i * 3.48
     box(95.4, h - 0.21, -53.3, 76.3, 0.41, 75.63, 0x968d8c)
     for (const dir of [-1, 1]) {
-      box(95.4, h + 0.27, -53.3 + dir * 37.8, 76.55, 1.24, 0.41, 0xd7beaa)
-      box(95.4 + dir * 38.16, h + 0.27, -53.3, 0.42, 1.24, 75.63, 0xd7beaa)
+      box(95.4, h + 0.27, -53.3 + dir * 37.8, 76.55, 1.24, 0.41, 0xc2bdb5)
+      box(95.4 + dir * 38.16, h + 0.27, -53.3, 0.42, 1.24, 75.63, 0xc2bdb5)
       for (let j = 0; j < 10; j++) {
         const x = 60.55 + j * 7.69,
           z = -87.37 + j * 7.6
-        box(x, h + 1.25, -53.3 + dir * 36.96, 0.69, 3.5, 0.84, 0xb79780)
-        box(95.4 + dir * 37.38, h + 1.25, z, 0.84, 3.5, 0.69, 0xb79780)
+        box(x, h + 1.25, -53.3 + dir * 36.96, 0.69, 3.5, 0.84, 0xa39e99)
+        box(95.4 + dir * 37.38, h + 1.25, z, 0.84, 3.5, 0.69, 0xa39e99)
         if (i < 5) {
           box(x, h + 2.83, -53.3 + dir * 31.96, 2.81, 0.114, 0.22, white)
           box(95.4 + dir * 31.86, h + 2.83, z, 0.22, 0.114, 2.81, white)
@@ -813,48 +704,24 @@ function garage({ box, label, bar }: Kit) {
   }
   for (const x of [76, 95, 114]) for (const z of [-83, -62, -40, -22]) box(x, 27, z, 0.84, 22, 0.96, silver)
   for (const [x, z, w, d] of [
-    [74, -13.2, 19.2, 14.4],
     [64, -90, 4.64, 9.37],
     [125, -90, 4.67, 9.4],
     [57, -51.68, 5.22, 6.63],
   ]) {
-    box(x, 27.71, z, w, 23.23, d, 0xcdac96)
+    box(x, 27.71, z, w, 23.23, d, 0xb2aaa4)
     box(x, 39.4, z, w + 0.69, 0.34, d + 0.69, ivory)
     box(x, 27.74, z + d / 2, Math.min(4, w * 0.7), 20, 0.17, windowBlue)
   }
-  for (const dir of [-1, 1])
-    for (let i = 0; i < 45; i++) {
-      const p = i * 1.59 - 35
-      const h = 10.1 + 3.4 * Math.cos(p * 0.21) + 1.27 * Math.cos(p * 1.7)
-      const c = [0x56828c, 0x76a8a6, 0x94b6b8, 0xd0d8c6, 0xa6c0c1][i % 5]
-      if (Math.abs(p + 22) > 10) box(95.4 + p, 34.37 - h / 2, -53.3 + dir * 38.13, 1.32, h, 0.17, c)
-      if (Math.abs(p) > 4) box(95.4 + dir * 38.45, 34.37 - h / 2, -53.3 + p, 0.14, h, 1.35, c)
+  // Three separate, inset PV racks are visible in NAIP and Watry’s roof view.
+  for (const x of [75.4, 95.4, 115.4]) {
+    for (let z = -74; z < -28; z += 10) {
+      bar([x, 33.72, z], [x, 37.76, z], 0.22, 0x7dac93)
+      bar([x - 7, 37.68, z], [x + 7, 37.68, z], 0.24, 0x97c7af)
     }
-  label(73.74, 35.8, -5.93, 15.94, 2.74, 0, 'P    MILPITAS', '#1a5782')
-  label(64.24, 34, -13.52, 8.48, 2.19, -pi / 2, 'P   PARKING', '#1a5782')
-  for (const x of [65.6, 85.24, 105.46, 125.33]) {
-    for (let z = -82; z < -18; z += 10) {
-      bar([x, 33.72, z], [x, 37.76, z], 0.22, steel)
-      bar([x - 6, 37.68, z], [x + 6, 37.68, z], 0.24, silver)
-    }
-    for (let i = 0; i < 5; i++)
-      for (let j = 0; j < 17; j++) box(x + (i - 2) * 2.36, 37.87, -85 + j * 3.92, 2.29, 0.17, 3.82, 0x354963)
+    box(x, 37.7, -53.3, 14.32, .18, 51.18, 0x9bc0ac)
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 13; j++) box(x + (i - 2.5) * 2.36, 37.87, -76.82 + j * 3.92, 2.29, 0.17, 3.82, 0x354963)
   }
-  // Bridge over Montague Expressway, from the garage to the north plaza.
-  const d = 76.75,
-    r = -0.043
-  box(68.4, 23.9, -129.64, 4.11, 0.74, d, silver, r)
-  for (const s of [-1, 1]) {
-    box(68.4 + s * 1.94, 25.62, -129.64, 0.17, 2.79, d, 0x809aa5, r)
-    box(68.4 + s * 1.94, 27.04, -129.64, 0.28, 0.27, d, ivory, r)
-  }
-  for (let i = 0; i <= 15; i++) {
-    const z = -167.46 + 5.02 * i,
-      x = 68.4 - 0.043 * (z + 129.64)
-    for (const s of [-1, 1]) box(x + s * 1.94, 25.45, z, 0.19, 3, 0.21, ivory)
-  }
-  box(70.02, 21.42, -167.38, 5.48, 11.26, 5.42, windowBlue)
-  box(70.02, 27.11, -167.38, 6.1, 0.34, 6.14, ivory)
 }
 
 function transitCenter(k: Kit, map: Terrain) {
@@ -892,6 +759,7 @@ function transitCenter(k: Kit, map: Terrain) {
   pave(-32, -106, -13, 10, 0xbbaea6, 0.126)
   pave(14, -97, 28, 10, 0xc7b59f, 0.119)
   pave(41, -94, 55, -8, 0xc1aca0, 0.116)
+  eastPlaza(k, ground)
   // Contrasting paving bands, directional markings and crossing bars.
   for (const t of [-103, -94, -85, -76, -67, -58, -49, -40, -31, -22, -13, -4, 5]) {
     pave(-31.94, t, -18, t + 0.4, 0x978f91, 0.151)
@@ -914,6 +782,7 @@ function transitCenter(k: Kit, map: Terrain) {
         pave(x + (d < 0 ? -4 : 0), t, x + (d > 0 ? 4 : 0), t + 0.16, 0xf1ece1, 0.103)
       }
     }
+    islandRoof(k, u, ground)
     // OSM passenger islands 743108421 and 743108422.
     pave(u - 3.23, -106.7, u + 3.23, -19.83, 0xd0c2b4, 0.197)
     for (const s of [-1, 1]) pave(u + s * 3.08 - 0.08, -106.7, u + s * 3.08 + 0.08, -19.83, gold, 0.22)
@@ -922,9 +791,6 @@ function transitCenter(k: Kit, map: Terrain) {
         y = ground(u, t) + 0.21
       const index = (u < -60 ? 5 : 0) + j + 1
       pave(u - 2.77, t - 4.91, u + 2.05, t + 5.36, 0x958784, 0.228)
-      box(u, y + 3.03, t, 5.22, 0.19, 10.27, 0x779ca7)
-      for (let i = -4; i <= 4; i += 2) box(u, y + 3.24, t + i, 5.42, 0.085, 0.087, 0x787f89)
-      box(u, y + 3.17, t, 5.37, 0.115, 10.59, ivory)
       for (const s of [-1, 1]) {
         box(u, y + 1.52, t + s * 4.27, 0.16, 3.04, 0.16, steel)
         box(u + s * 0.48, y + 0.51, t, 0.49, 0.14, 3.5, silver)
@@ -976,19 +842,11 @@ function transitCenter(k: Kit, map: Terrain) {
       box(x, y + 0.63, t, 0.24, 1.04, 0.24, steel, 0, true)
       box(x, y + 1.13, t, 0.248, 0.1, 0.248, ivory, 0, true)
     }
-    for (const t of [-43, -11]) {
-      const y = ground(x, t)
-      box(x, y + 2.67, t, 0.24, 5.63, 0.24, steel)
-      box(x, y + 5.49, t, 1.54, 1.54, 1.54, ivory)
-      for (let j = 0; j < 4; j++) {
-        const r = (j * pi) / 2
-        label(x + 0.78 * Math.sin(r), y + 5.49, t + 0.78 * Math.cos(r), 1.48, 1.48, r, 'BART', '#fbfaf5', '#132032')
-      }
-    }
   }
   for (const t of [-99, -85, -71, -57, -45, -8, 4]) {
     planter(-30.04, t, true)
-    planter(50.53, t, true)
+    // Keep the whole crown off the outer drop-off lane.
+    planter(52.4, t, true)
   }
   for (const t of [-100, -83, -65, -49, -29, -8]) planter(-92.63, t, true)
   for (const t of [-84, -55, -24, 3]) {
@@ -1017,8 +875,10 @@ export function railStation(scene: T.Scene, map: Terrain, lines: RailLine[]): vo
   const kit = model(scene, bart[0], bart[1], yaw)
   stationLevel(kit)
   concourse(kit)
-  canopy(kit)
+  transitHall(kit, outline, hall)
   garage(kit)
+  garageFront(kit)
+  montagueCrossing(kit)
   transitCenter(kit, map)
   kit.finish()
   if (lines.some((l) => l.kind === 'vta')) lightRail(scene)

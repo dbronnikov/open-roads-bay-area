@@ -1,20 +1,16 @@
 # Open Roads: Bay Area
 
-Open Roads: Bay Area is an open-world driving game built from public Bay Area data.
-
-This project is open to contributions. See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR workflow, [AGENTS.md](AGENTS.md) for the map/data pipeline and privacy rules, and [LICENSE-DATA.md](LICENSE-DATA.md) for source-specific licensing. The original software code is MIT-licensed.
-
-Drive freely from Ayer Street near Park Victoria and East Calaveras. There are no mandatory turns, laps or timers. Press **M** to [see the whole city](city-map.png).
+Drive freely through the Bay Area starting from Ayer Street near Park Victoria and East Calaveras in Milpitas. There are no mandatory turns, laps or timers in free roam, plus 8 time-trial courses when you press **B**. Press **M** to [see the whole city](city-map.png).
 
 ## Play
 
-From the project folder, run this command and open the printed localhost URL.
+From the project folder, install dependencies, build, and start the local server, then open the printed localhost URL.
 
 ```sh
-npm start
+npm ci && npm run build && npm start
 ```
 
-The local server needs Node with npm. The game needs a WebGL 2 browser with gzip decompression support. Tested on macOS with Node 25 and Chrome. No install, build, account or data download is needed to play. The server uses only Node built-ins, binds to 127.0.0.1 and tries port 4173 first. Stop it with Control-C.
+For local development with hot reload, run `npm run dev` instead. The build and server need Node 24+ with npm, and the game needs a WebGL 2 browser with gzip decompression support. Tested on macOS with Node 24/25 and Chrome. Once built, `npm start` uses only Node built-ins with no account or data download needed, binds to 127.0.0.1 and tries port 4173 first. Stop it with Control-C.
 
 ### Milpitas City Hall
 
@@ -40,20 +36,11 @@ Track and platform outlines use [OpenStreetMap](https://www.openstreetmap.org/co
 
 ### Stop signs and traffic lights
 
-Look for the [stop sign on Ayer Street](stop-ayer.png), then head north on Park Victoria. At East Calaveras, watch the lights change from [green](signal-green.png) to [yellow](signal-yellow.png) to [red](signal-red.png). Continue to the [all-way stop at Kennedy](stop-kennedy.png). The lights pause when you open the map. You decide when to brake.
+The [gameplay inventory](public/data/controls.manifest.json) retains 1,235 stop approaches inside Milpitas and 1,347 in the playable area. Physical signs require a separate installation record. The [sign inventory](public/data/sign-survey.json) includes 217 STOP assemblies, 239 speed limits, 78 street names and 384 other regulatory, warning and ramp records. The city survey omits some roads and many records have no usable legend. Signs can be missing or out of date.
 
-| Modeled feature | Inside Milpitas | Including the playable buffer |
-|---|---:|---:|
-| Stop signs | 1,235 | 1,347 |
-| ALL WAY plaques | 116 | 121 |
-| Signalized intersections and crossings | 106 | 116 |
-| Incoming approaches with signals | 359 | 407 |
-| Signal heads, including pole-mounted repeaters | 1,104 | 1,257 |
-| Separate ramp meter sites | 5 | 7 |
+The visible signals use 106 located supports at 41 ordinary intersections and crossings. One head represents each documented mast. Open the map to pause them. Each ordinary phase keeps 21.5 seconds of green, 3.5 seconds of yellow and 2 seconds of all red. The [21 ramp meter sites](public/data/ramp-survey.json) use a separate simulation. Each enabled metered lane gets a brief green every six seconds. Look for the overhead “1 CAR PER GREEN / EACH LANE” panel between the northbound heads at I-680 and East Calaveras. The player controls braking.
 
-The [coverage report](data/controls-check.json) separates the sources. Inside Milpitas, 233 stop signs use OpenStreetMap tags and two use city records. Another 181 rely on aerial pavement markings and 819 are estimates based on the road layout. Faded paint, shadows and parked cars can obscure markings. Some signs may be missing or misplaced.
-
-The [signal inventory](public/data/controls.manifest.json) matches all 72 signal entries in the [June 2026 City Council project list](https://cities-index.com/milpitas/2026-06-16-city-council/agenda-packet-part-8.html), Exhibit A, Table 1. Some driveway names, the repeated Ranch label and the Barber Lane crossing required approximate matches. Other sites come from mapped signals, signalized crossings and aerial review. Where a Ranch Drive exit had conflicting stop and signal tags, the game uses the signal. The number of heads, pole positions and timing are simulated. Each phase includes yellow and a two-second interval with all lights red. Ramp meters alternate red and green.
+Records are point observations, with nominal drawing sizes and estimated aiming. The [City inventory](https://www.arcgis.com/home/item.html?id=aa3a0a0661544c46b12b5907121cc67e), county aerials, OpenStreetMap, Caltrans and historical KartaView observations do not establish today's full sign inventory, exact dimensions or live signal timing. Run `node scripts/signs-check.mjs` for the hardware audit and `node scripts/signs-smoke.mjs` after the build for Chrome drives.
 
 ### Freeway drives
 
@@ -63,7 +50,7 @@ Press **M**, search for one of these places and choose **Start here**. Each link
 
 | Start | What to try |
 |---|---|
-| [I-880 North](http://127.0.0.1:4173/?place=I-880+North) | Set a route to Ayer Street and follow the overhead signs toward exit 8B. [View](freeway-880.png) |
+| [I-880 North](http://127.0.0.1:4173/?place=I-880+North) | Set a route to Ayer Street and follow the route toward exit 8B. [View](freeway-880.png) |
 | [I-880 Flyover](http://127.0.0.1:4173/?place=I-880+Flyover) | Follow the elevated connector over the interchange toward westbound CA-237. [View](freeway-flyover.png) |
 | [Calaveras Loop Ramp](http://127.0.0.1:4173/?place=Calaveras+Loop+Ramp) | Take the tight loop onto southbound I-880. |
 | [I-680 South](http://127.0.0.1:4173/?place=I-680+South) | Drive past the foothills and take Jacklin Road back into town. |
@@ -71,25 +58,27 @@ Press **M**, search for one of these places and choose **Start here**. Each link
 
 The map also lists **I-680 North**, **I-880 South** and **CA-237 West**. Four mainline ends at the map edge reset you on the opposite carriageway. Directions follow the one-way network and never use these resets. The western map boundary cuts off the next CA-237 interchange, so you can't route from Ayer Street to the eastbound start or back to town from the westbound start or flyover.
 
-The map includes 28.75 km of freeway carriageways and 39.01 km of ramps. Directions, lane counts and destinations come from OpenStreetMap where available. Travel lanes use a nominal width of 3.6 m. Bridge heights follow reconstructed approaches. Paint, signs, structures and lighting are approximations. Passing traffic slows behind your car and has no collision physics.
+The map includes 28.75 km of freeway carriageways and 39.01 km of ramps. Directions, lane counts and destinations come from OpenStreetMap where available. Travel lanes use a nominal width of 3.6 m. Bridge heights follow reconstructed approaches. Paint, structures and lighting are approximations. Passing traffic slows behind your car and has no collision physics.
 
 ### Choose a car
 
 Press **G** or tap **Garage** from the road or map. Pick a car with the arrows or the list and drag the preview to rotate it. **Enter** or **Drive** confirms. **Esc** or **Back** cancels. Switching cars stops you in place and keeps your route. The game starts with the S2000 and remembers your last choice when browser storage is available.
 
-The [garage](garage.png) includes the Scion FR-S, Honda S2000, BMW 135i Convertible, E46 M3, E90 M3, 2026 Rivian R1S Quad Motor, BMW Z3 M Coupe, Toyota Prius, Audi e-tron SUV, Mazda MX-5 Miata and Toyota Tundra CrewMax.
+The garage has 18 cars, including the Scion FR-S, Honda S2000, BMW 135i Convertible, E46 M3, E90 M3, 2026 Rivian R1S Quad Motor, 1999 & 2002 BMW Z3 M Coupe, Toyota Prius, Audi e-tron SUV, Mazda MX-5 Miata, Toyota Tundra CrewMax, Chevrolet Corvette Z06, Mitsubishi Lancer Evolution IX, and Ford Crown Victoria LX. Press **B** to try any of the 8 time-trial courses.
 
-The [front and rear gallery](lineup.png) shows the models used in both the garage and the chase camera. After a build, run `node scripts/vehicle-preview.mjs` to regenerate the gallery in Chrome. The [body profiles](src/cars/shape.ts), [wheels](src/cars/wheels.ts) and [finishes](src/cars/finish.ts) can be adjusted independently of the handling settings.
+Press **C** or tap the camera button to cycle through chase, wide chase, hood and cockpit. The [model gallery](../review.html) shows the refreshed cars. The [body profiles](src/cars/shape.ts), [wheels](src/cars/wheels.ts) and [finishes](src/cars/finish.ts) can be adjusted independently of the handling settings.
 
 Try a U-turn in the Miata and the Tundra, then accelerate and lift off in the Prius and the R1S. The [vehicle settings](src/vehicles.ts) control power, drag, braking, weight, grip, steering and body roll. Models and tuning are stylized approximations. The garage times 0–60 mph with the game's physics on flat pavement. Turning radius refers to the outside front tire at full lock.
 
+The Garage supports **Arcade** and **Sim** handling (defaulting to **Sim**). Press **Drive** to save your choice in browser storage. Press **X** during driving to toggle driving assists (Sport / Off), and press **Space** or hold **Handbrake** in either mode. Open **Pause (P)** to switch **Camera feel** between **Classic** and **Road** (or pass `?feel=road` / `?feel=classic` in the URL).
+
 ### Touch controls
 
-Open [Milpitas After Hours](https://milpitas-after-hours.neighborlyfolio130.chatgpt.site/) on a phone or tablet in either orientation. Use a browser with WebGL 2 and gzip decompression support.
+Open the local server URL on a phone or tablet in either orientation. Use a browser with WebGL 2 and gzip decompression support.
 
-- Steer with the left arrows. Hold **Gas** on the right. Slide a thumb between buttons to switch direction or pedal. Hold **Brake** after stopping to reverse. Tap **Drift** while turning to slide.
+- Steer with the left arrows. Hold **Gas** on the right. Slide a thumb between buttons to switch direction or pedal. Hold **Brake** after stopping to reverse. Hold **Handbrake** while turning to slide. Release it to regain grip.
 - Tap **Map** to pause. Drag, pinch to zoom and tap a road or building. Search for a street or store, then choose **Set route** for directions or **Start here** to move there.
-- Use the speaker and camera buttons to mute and change the chase view. Tap the circular arrow to reset on the current road or hold it for a second and release to return to Ayer Street.
+- Use the speaker and camera buttons to mute and change the driving view. Tap the circular arrow to reset on the current road or hold it for a second and release to return to Ayer Street.
 
 ### Keyboard controls
 
@@ -100,9 +89,12 @@ Open [Milpitas After Hours](https://milpitas-after-hours.neighborlyfolio130.chat
 | G | Open the garage |
 | Space | Handbrake. Release and countersteer to recover a slide. |
 | R / Shift-R | Reset on the current road / return to Ayer Street |
-| C / H / F | Chase distance / driving HUD / sound |
+| C / H / F / X | Cycle driving views / driving HUD / sound / driving assists |
+| B | Open time trials (8 courses) |
 | T | Visit Milpitas Station or switch train cameras |
-| M or Esc | Open the map or resume. Esc also exits while typing. |
+| M / P or Esc | Open the map / pause & camera feel toggle / resume. Esc also exits while typing. |
+
+Standard gamepads are also supported (left stick steer, RT gas, LT brake/reverse, A/B handbrake, Y camera, LB/Select reset, RB assists, Start map).
 
 Click the minimap or press **M**. Drag to pan, scroll to zoom and click any road, including unnamed stretches. Search by street, shopping center or store name. **Start here** moves the car there. **Set route** keeps you where you are and adds directions. Use **Clear active route** to go back to free driving. Zoom in for one-way arrows and building outlines.
 
@@ -120,13 +112,26 @@ Follow the arrows, turn into an empty stall, brake to a stop and hold **S** or *
 
 There are 17 curated shopping destinations with in-lot starts, including **99 Ranch Market**, **Target**, **Seafood City**, **The Home Depot**, **Walmart Supercenter** and **Best Buy**. To start in a lot when loading the game, append `?place=Great%20Mall` or `?place=Ocean%20Supermarket` to the server URL.
 
+### Neighborhood parking and street views
+
+- **Residential driveways.** From Map, search for Poplarwood Way and choose Start here. Look for concrete with a curb cut. Park fully inside the slab to see **Parked · Driveway** and reverse out with S or Brake. These approaches are generated from housing geometry. Obstructions, grade and length can limit which cars fit. Garage doors stay closed.
+- **Sierra Vista.** Start at [Sierra Road Summit](?place=Sierra%20Road%20Summit&view=hood&daylight). Use the west entrance, follow the aisle east and stop inside a free angled bay to see **Parked · Sierra Vista**. Back out and rejoin Sierra Road at the east exit. The map routes to the aisle when you search for Sierra Vista parking.
+- **Park Victoria.** Visit [Ocean](?place=Ocean%20Supermarket&view=cockpit), [76](?place=gas-27&daylight) and [Marathon](?place=gas-12&daylight). The location markers are game labels. The market entrance follows a photographed west facade. The historic pylon text, globe lettering and unconfirmed station artwork are omitted. The pump layouts and finishes are estimates.
+- **Stratford.** Search for Stratford and choose **View building** to see [Beresford Square](?building=39041853&daylight) or [Great Mall Parkway](?building=157809688&daylight) from two public road views. [Beresford sources](data/stratford-beresford.json) and [Great Mall sources](data/stratford-greatmall.json) explain the estimates. The map labels identify the two exteriors. Sign positions are unverified.
+
 ### See a building
 
 Click a teal outline on the [zoomed map](building-map.png) and choose **View building**. The swatch shows the estimated roof color before dusk lighting. **See the block** switches to an elevated view. **M** returns to the map nearby. **Drive from here** or W starts driving on the adjoining street. Selecting a preview moves the car and clears the current route.
 
-Try **McCarthy Boulevard** for a drive over West Calaveras, **East Tasman Drive** via Great Mall Parkway, or **Ed Levin County Park** for the foothills. The uphill road continues past Downing to a signed, fictional turnaround. Press R there to face downhill.
+Try the [Lacey Drive house](http://127.0.0.1:4173/?building=1137095336). If npm printed a different port, append `?building=1137095336` to the printed URL. [Street screenshot](Lacey-Drive.png) · [Block screenshot](Lacey-Drive-block.png)
 
-## Coverage and limits
+Try **McCarthy Boulevard** for a drive over West Calaveras, **East Tasman Drive** via Great Mall Parkway, or **Ed Levin County Park** for the foothills. For the 24.78 km **Sierra Vista Loop**, press **M**, search for the loop and choose **Start here**. Follow East Calaveras uphill to Felter, cross the Sierra Road crest near the preserve and turn north onto Piedmont to return. **Sierra Road Summit** places you on the through road.
+
+## Sierra Vista Loop region
+
+The [corridor manifest](public/data/regions/sierra-loop.manifest.json) records the real road joins, high point and source data. The map distinguishes Milpitas, San José and unincorporated county land. This expansion includes only the through route and its surroundings. Scenery is illustrative. The base city data remains unchanged on disk. The regional overlay replaces its former turnaround in play.
+
+## Original city coverage and limits
 
 - [Parking data](public/data/parking.json) · [Parking checks](data/parking-check.json). The parking layer links 286.28 km of service drives and aisles to streets at 1,198 shared map nodes. It combines 187 mapped parking outlines, drive aisles and estimated pavement at selected centers. Stall spacing, occupancy, planting, lighting, entrances and signs are interpretations. Access depends on the mapped connections and vehicle access tags. Some service links beneath bridges without separate decks are omitted.
 
@@ -155,6 +160,14 @@ Roof color is a filtered median of 2022 aerial pixels inside each outline. Walls
 
 ## Verification
 
+Run `node scripts/sierra-check.mjs` with the kit inputs next to the project for the merged graph and ground tests. Build with `npm run build`, then run `node scripts/sierra-drive.mjs loop` for the continuous Chrome drive. Use `npm run smoke` for the updated city and through-road tests. The results below describe the original city before the overlay was added.
+
+Run `npm run smoke:handbrake` to check the keyboard, touch targets and cancellation. Run `node scripts/release-browser.mjs` to open the normal entry, disconnect after loading, drive, and visit the summit. Run `npm run smoke:interchange` for all twelve movements at Calaveras and I-680.
+
+The earlier 52 reviewed stops remain a regression fixture. The game reads the broader sign and meter surveys. To verify the frozen placements and signal cycles, run `node scripts/signs-check.mjs`. To inspect the lamps and cockpit in motion, run `npm run smoke:signs` and `npm run smoke:cockpit` after building. The optional survey importer requires local agency evidence stored separately from this distribution. It rejects unresolved legends, conflicting street names and sign positions that would have to move to clear pavement.
+
+### Original city checks
+
 `npm test` checks the [rail inventory](data/rail-manifest.json), track joins, grades and 128 road crossings. After building, `npm run smoke:rail` repeats the [Chrome trip to the station](data/rail-browser.json), visits seven rail views, checks the ride controls at five screen sizes and drives away. To regenerate the track data after the road bake, run `uv run scripts/rail_import.py --source data/roads.osm --pbf data/roads-region.osm.pbf` using the same XML extract and regional PBF as the streets.
 
 Run `npm test` to check control sources, approach directions, pole clearance and signal cycles. After building, `npm run smoke:controls` repeats the [Chrome test](data/controls-browser.json) at Ayer, Kennedy, East Calaveras and [Jacklin](signal-jacklin.png). It checks the three light states, pausing, a trip across town and a [portrait phone view](stop-phone.png).
@@ -167,7 +180,7 @@ Run `npm test` for handling checks across the fleet. After a build, `npm run smo
 
 [Chrome test](data/browser-test.json) · [Driving screenshot](gameplay.png) · [Geometry and heights](data/verification.json)
 
-The 1440 × 900 test selects a representative residential footprint, switches between both views and drives away. It also accelerates in real time, then uses controlled time for keyboard braking, reverse, handbrake drift, camera, off-road resets, automatic recovery, map selection and fast travel. Three accelerated browser drives use digital control inputs without repositioning the car mid-drive.
+The 1440 × 900 test selected the Lacey Drive footprint, switched between both views and drove away. It also accelerated in real time, then used controlled time for keyboard braking, reverse, handbrake drift, camera, off-road resets, automatic recovery, map selection and fast travel. Three accelerated browser drives used digital control inputs without repositioning the car mid-drive.
 
 | Drive from Ayer Street | Distance driven | Result |
 |---|---:|---|

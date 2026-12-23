@@ -1,0 +1,77 @@
+{
+  "scope": "Calaveras corridor, Milpitas, CA. Three groups of street-visible residential buildings. Identification and checks on 2026-12-12.",
+  "geometry": {
+    "sourceFiles": "public/data/lots.json SHA256 5994d3b32a026d04b79cf140ed9fa7ab223b5f0a7ed7aa84f9c12f93bccbc62a, roofs.bin SHA256 61f3d2c9c042df440034813899c9aa013f73a545a405d42d7ac1d0d5bdcd104e",
+    "footprints": "Existing lots.json exterior rings © OpenStreetMap contributors, ODbL 1.0. These way IDs and their selection are offered under the same license. See public/data/buildings.manifest.json and public/credits.html.",
+    "osm": "https://www.openstreetmap.org/copyright",
+    "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "height": "Unmodified fitted roofs from 2020 Santa Clara County lidar, Sanborn Map Company, USGS 3DEP and NOAA Digital Coast. See public/data/lidar.manifest.json and roof-shapes.manifest.json.",
+    "colors": "Existing roof RGB from 2022 USDA NAIP via California Department of Fish and Wildlife, attributed in public/data/roof-colors.manifest.json.",
+    "new": "Original procedural facades. No photos, textures, parcel polygons, address lists or remote services in the runtime overlay."
+  },
+  "verification": {
+    "county": {
+      "credit": "County of Santa Clara, Department of Planning and Development, Parcels Public View",
+      "url": "https://services2.arcgis.com/tcv2cMrq63AgvbHF/arcgis/rest/services/Parcels_Public_View/FeatureServer/0",
+      "terms": "https://www.arcgis.com/sharing/rest/content/items/beb8b2e587d1450792e66cf07d831616?f=pjson",
+      "use": "No use constraints, informational only, without warranty. Apartment APN and street check, and townhouse row subdivisions. Intersect each Hemlock row's long centerline with parcels, order west to east, and round relative spans to whole feet. No parcel boundary geometry shipped."
+    },
+    "city": {
+      "credit": "© City of Milpitas 2026, Milpitas Land Records Public View, layer 5",
+      "url": "https://services8.arcgis.com/OPmRdssd8jj0bT5H/ArcGIS/rest/services/Milpitas_Land_Records_Public_View/FeatureServer/5",
+      "terms": "https://www.arcgis.com/home/item.html?id=f9fa7e24ecda48e088fd26af0c6e7f9b",
+      "use": "Public facts checked only. The catalog has no explicit reuse license. No city layer, listing content or permit text reproduced. The Hemlock listing was used only to cross-check townhouse form. Checked APN, USE_CODE, USE_CODE_EX, NO_OF_UNITS and NO_OF_FLOORS. City Num_Bldgs can be 1 for multiple roofs, so use the actual OSM outlines.",
+      "query": "GET /query with geometryType=esriGeometryEnvelope, inSR=4326, outSR=4326, f=geojson, outFields=APN,USE_CODE,USE_CODE_EX,NO_OF_UNITS,NO_OF_FLOORS. Use either envelope below. Restore leading zeroes on APNs.",
+      "envelopes": [[-121.8815,37.4364,-121.8742,37.4387],[-121.886,37.4327,-121.8839,37.4334]],
+      "match": "Unproject mean vertices with streets.json origin, mx and mz. Check apartment parcel containment at that point. For the attached rows check all crossing parcels and compare one- and two-story sections against the fitted eaves.",
+      "codeKey": "https://files.santaclaracounty.gov/2024-01/2023-2024-clsa-assesment-resolution.pdf#page=25"
+    }
+  },
+  "groups": [
+    {
+      "name": "Hemlock Lane, Poppy Lane townhouses by North Temple",
+      "type": "terrace",
+      "verified": "21 townhouse parcels, code 06 with T qualifier. Heights change at one-story end units. Six and five units on the boulevard and four and six immediately behind.",
+      "inferred": "The rendered bays fit the tall section to the roof steps and apportion the middle by relative parcel width. South-facing doors, paths, windows, siding, lights and paint are inferred. No claim about legal tenure.",
+      "sources": ["https://www.milpitas.gov/Archive/ViewFile/Item/330#page=21","https://www.redfin.com/CA/Milpitas/17-Hemlock-Ln-95035/home/560446"],
+      "buildings": [
+        {"osmId":1206321633,"parcelsWestToEast":"02926048–02926053","floors":[1,2,2,2,2,1],"entries":[6,0]},
+        {"osmId":1206321634,"parcelsWestToEast":"02926054–02926058","floors":[1,2,2,2,1],"entries":[5,0]},
+        {"osmId":1206321629,"parcelsWestToEast":"02926029–02926026","floors":[1,2,2,2],"entries":[4,0]},
+        {"osmId":1206321628,"parcelsWestToEast":"02926024–02926019","floors":[1,2,2,2,2,1],"entries":[6,0]}
+      ]
+    },
+    {
+      "name": "Calaveras Heights and Driftwood, East Calaveras near North Gadsden",
+      "type": "apartments",
+      "verified": "Four two-floor apartment parcels, use code 04. In order by street number 1439, 1455, 1471 and 1483, the records give 24, 15, 15 and 12 units. City permits B-RR20-0010, B-BP24-0296, B-BP21-0350 and B-BP21-0351 identify residential use. Permit names vary, so the game uses a geographic label.",
+      "inferred": "Four units per small occupied outline, two up and two down. Each L-shaped wing group has eight down and seven up. Individual allocations, stairs, exterior corridors, materials and orientation are interpretations. Low auxiliary roofs excluded.",
+      "sources": ["https://www.milpitas.gov/ArchiveCenter/ViewFile/Item/321#page=4","https://www.milpitas.gov/Archive/ViewFile/Item/1283#page=3","https://www.milpitas.gov/ArchiveCenter/ViewFile/Item/441#page=6"],
+      "buildings": [
+        {"osmId":1137103997,"parcel":"02918056","entries":[2,2]},
+        {"osmId":1137103998,"parcel":"02918056","entries":[2,2]},
+        {"osmId":1137103999,"parcel":"02918056","entries":[2,2]},
+        {"osmId":1137104000,"parcel":"02918056","entries":[2,2]},
+        {"osmId":1137104001,"parcel":"02918056","entries":[2,2]},
+        {"osmId":1137104008,"parcel":"02918056","entries":[2,2]},
+        {"osmId":1137104005,"parcel":"02918041","entries":[8,7]},
+        {"osmId":1137104007,"parcel":"02918042","entries":[8,7]},
+        {"osmId":1137104009,"parcel":"02918055","entries":[2,2]},
+        {"osmId":1137104010,"parcel":"02918055","entries":[2,2]},
+        {"osmId":1137104011,"parcel":"02918055","entries":[2,2]}
+      ]
+    },
+    {
+      "name": "Selwyn Drive at Dempsey Road, beside Fiesta Shopping Center",
+      "type": "apartments",
+      "verified": "Both OSM outlines have building=apartments. City parcels show code 04 A, two floors and seven units each. Dempsey and the access aisle expose different walls. The former renderer applied retail glazing.",
+      "inferred": "Four doors below and three above on the west side. The shared walk, upper galleries, stairs, end bays, siding, vegetation and lighting are inferred. The adjacent market is unchanged.",
+      "sources": ["https://www.openstreetmap.org/way/1201070254","https://www.openstreetmap.org/way/1201070255"],
+      "buildings": [
+        {"osmId":1201070254,"parcel":"08803044","entries":[4,3]},
+        {"osmId":1201070255,"parcel":"08803045","entries":[4,3]}
+      ]
+    }
+  ],
+  "limits": "entries are modeled doors per floor, not surveyed entrances. The 17 ways are a scoped selection, not whole neighborhood coverage. No public-road-facing West Calaveras home candidate was sufficiently supported within this slice. Do not infer use from footprint size."
+}

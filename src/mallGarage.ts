@@ -1,7 +1,6 @@
 import type { Batches } from './batch'
 import type { Flat } from './ground'
 import type { Terrain } from './map'
-import type { sign } from './signs'
 
 // OSM way 117914878. The five mapped ground-level aisles run along local X.
 // Their centerlines are 19 m apart, so posts sit between pairs of rows.
@@ -22,7 +21,7 @@ export function roofDistance(u: number, v: number) {
   return Math.max(Math.abs(dx * c - dz * s) - 50.5, Math.abs(dx * s + dz * c) - 47.5)
 }
 
-export function mallGarage(batch: Batches, map: Terrain, decor: Flat, label: typeof sign) {
+export function mallGarage(batch: Batches, map: Terrain, decor: Flat) {
   // A little extra headroom on the open first level keeps the chase camera clear.
   const y = Math.max(...garageColumns.map(([a, b]) => map.height(a, b)))
   const add = batch.frame(x, y, z, garageYaw)
@@ -56,14 +55,6 @@ export function mallGarage(batch: Batches, map: Terrain, decor: Flat, label: typ
         add('box', u, h - 0.13, v, 3.56, 0.09, 0.33, '#fff0c2', 0, true)
       }
       decor.lights.push([...world(u, v), 8])
-    }
-  }
-  for (const side of [-1, 1]) {
-    const yaw = garageYaw + (side * Math.PI) / 2
-    for (const v of [-38, 0, 38]) {
-      const [a, b] = world(side * 50.87, v)
-      add('box', side * 50.7, 6.72, v, 0.29, 2.3, 11.5, steel)
-      label(batch, a, y + 6.72, b, yaw, 11.35, 2.14, 'P   GREAT MALL', '#19516e', '#fff4ce')
     }
   }
 }

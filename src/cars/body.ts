@@ -1,3 +1,12 @@
+import { etronBody } from './etron'
+import { tundraBody } from './tundra'
+import { priusBody } from './prius'
+import { z06Body } from './z06'
+import { evo9Body } from './evo9'
+import { crownBody } from './crown'
+import { rivianBody } from './rivian'
+import { e90Body } from './e90'
+import { coupeShell } from './z3m'
 import * as T from 'three'
 import { type Design, mix, smooth, sat } from './shape'
 import { type Palette } from './finish'
@@ -10,6 +19,15 @@ const unique = (list: number[]) =>
   list.sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 0.00001)
 
 export function bodywork(body: T.Group, d: Design, m: Palette, front: Face, back: Face) {
+  if (d.spec.id === 'etron') return etronBody(body, d, m, front, back)
+  if (d.spec.id === 'tundra') return tundraBody(body, d, m, front, back)
+  if (d.spec.id === 'prius') return priusBody(body, d, m, front, back)
+  if (d.id === 'z06') return z06Body(body, d, m, front, back)
+  if (d.id === 'evo9') return evo9Body(body, d, m, front, back)
+  if (d.id === 'crown') return crownBody(body, d, m, front, back)
+  if (d.spec.id === 'r1s') return rivianBody(body, d, m, front, back)
+  if (d.spec.id === 'e90') return e90Body(body, d, m, front, back)
+  if (d.spec.id === 'z3m') return coupeShell(body, d, m, front, back)
   const {
     W,
     L,

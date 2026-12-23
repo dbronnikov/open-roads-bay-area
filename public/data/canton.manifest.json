@@ -1,0 +1,864 @@
+{
+  "title": "Canton Drive streetscape, Milpitas After Hours",
+  "checked": "2026-12-12",
+  "scope": "OSM way 8963189, 1162 m. Reviewed frontage only. This snapshot does not establish current conditions.",
+  "geometry": "Local metres east and south, using origin and factors from streets.json. Heights are relative to local terrain. Angles are radians from +z toward +x.",
+  "originLonLat": [
+    -121.884355,
+    37.4355405
+  ],
+  "dataNotice": "© OpenStreetMap contributors. The modeled placement table below is offered under ODbL 1.0 as part of the adapted game map. Source credits and terms remain with the original providers. No raw city databases or imagery are included.",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "publicSurvey": {
+    "name": "2020 Lidar Santa Clara County CA, USGS 3DEP CA_SantaClaraCounty_2020_A20",
+    "metadata": "https://www.fisheries.noaa.gov/inport/item/64802",
+    "credit": "Sanborn Map Company, Inc., U.S. Geological Survey and NOAA Office for Coastal Management",
+    "license": "USGS 3DEP public domain. No access restrictions.",
+    "terms": "https://www.usgs.gov/3d-elevation-program/about-3dep-products-services",
+    "acquisition": [
+      "2020-04-03",
+      "2020-04-22"
+    ],
+    "tiles": [
+      {
+        "url": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/9329/20200415_CA_SantaClaraCounty_A20_16009825.copc.laz",
+        "bytes": 105988258,
+        "sha256": "40a40f6a2ef688d6c82053989a048b3a82f5feae6407703774ca4439e02e7e59"
+      },
+      {
+        "url": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/laz/geoid18/9329/20200415_CA_SantaClaraCounty_A20_16259825.copc.laz",
+        "bytes": 110392010,
+        "sha256": "b07bad21fa5eca85d74d4b943a18d2b1622c767fefa2e5f05736993ad65cf949"
+      }
+    ]
+  },
+  "streets": {
+    "name": "OpenStreetMap via Geofabrik, Northern California regional PBF",
+    "snapshotDate": "2026-12-11",
+    "url": "https://download.geofabrik.de/north-america/us/california/norcal/norcal-261211.osm.pbf",
+    "xmlCropSHA256": "769fc4abd8ac253bb47f28d023d9bda7f1a2fbd0e1c6ec4da327662a14d1897d",
+    "credit": "© OpenStreetMap contributors",
+    "license": "Open Data Commons Open Database License (ODbL) 1.0",
+    "terms": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "copyright": "https://www.openstreetmap.org/copyright",
+    "use": "Canton centerline and modeled clearances. Regional PBF scan for nodes or ways tagged power, highway=street_lamp, man_made=pole or utility_pole. No lamp, utility pole or line matches in bbox. Only one unrelated generator node."
+  },
+  "cityGIS": {
+    "catalog": "https://www.milpitas.gov/289/Geographic-Information-System-GIS",
+    "sources": [
+      {
+        "name": "Trees West Coast Arborist",
+        "item": "https://www.arcgis.com/home/item.html?id=b366ee422a294d48956f668b90f1871d",
+        "layer": "https://services8.arcgis.com/OPmRdssd8jj0bT5H/ArcGIS/rest/services/Trees%20West%20Coast%20Arborist/FeatureServer/0",
+        "credit": "© City of Milpitas 2022"
+      },
+      {
+        "name": "Trees",
+        "item": "https://www.arcgis.com/home/item.html?id=3312a51661fe4bb5a5b79145f7147bc6",
+        "layer": "https://services8.arcgis.com/OPmRdssd8jj0bT5H/ArcGIS/rest/services/Trees/FeatureServer/0",
+        "credit": "© City of Milpitas 2021"
+      },
+      {
+        "name": "Street Lights Milpitas",
+        "item": "https://www.arcgis.com/home/item.html?id=aed3421853324d59b249b9bd0d4d6119",
+        "layer": "https://services8.arcgis.com/OPmRdssd8jj0bT5H/ArcGIS/rest/services/Street%20Lights%20Milpitas/FeatureServer/0",
+        "credit": "© City of Milpitas 2025"
+      },
+      {
+        "name": "Street Lights TriNova",
+        "item": "https://www.arcgis.com/home/item.html?id=15d614e0b8e94d6eb2143561c0c14e53",
+        "layer": "https://services8.arcgis.com/OPmRdssd8jj0bT5H/ArcGIS/rest/services/Street%20Lights%20TriNova/FeatureServer/0",
+        "credit": "© City of Milpitas 2021"
+      }
+    ],
+    "use": "Individual facts checked against public inventories. The City describes downloading, combining and building apps with its GIS data. The reviewed ArcGIS items specify no separate redistribution license. Original city extracts are excluded. The 2021 records and later versions share origins.",
+    "query": "CANTON DR sites, supplemented by a local rectangle [-121.88374,37.43320,-121.87078,37.43528] for corner trees. Lamps on intersecting streets were excluded. No addresses used."
+  },
+  "trees": {
+    "observed": "The 2022 city layer records 72 CANTON DR sites including 40 Arizona ash, three vacancies and a stump. The public survey measures vegetation, not species, tree health or present-day trunks.",
+    "method": "Retain nearest Canton within 12 m of center, plus two corner stems in the Gadsden redwood row. Require 18 or more vegetation returns within 2.25 m. Estimate height from the 99th percentile and compare against the city height range interpreted as feet. Estimate width by sampling twelve radial sectors, bounded by growth habit. Trunk thickness, branching, tint and foliage are interpretations.",
+    "fitting": "Choose the nearest clear quarter-metre grid position within 2.5 m of each record. Preserve road, sidewalk, modeled driveway, sign, lamp, fence and building clearance. Five widths were reduced for controls and lamp heads. Median displacement 0.48 m and maximum 2.45 m. Absolute source uncertainty is greater than the coordinate rounding.",
+    "cantonSites": {
+      "total": 72,
+      "placed": 50,
+      "vacantOrStump": 4,
+      "outsideFrontage": 10,
+      "uncertainCrown": 3,
+      "clearanceConflict": 5
+    },
+    "cornerStreetSites": {
+      "considered": 30,
+      "placed": 11,
+      "vacant": 9,
+      "uncertainCrown": 8,
+      "clearanceConflict": 2
+    },
+    "geometryCounts": {
+      "ash": 41,
+      "gum": 4,
+      "spire": 4,
+      "round": 8,
+      "date": 1,
+      "queen": 3
+    },
+    "speciesNote": "Broad ash, tapered sweetgum, redwood spire and small round crowns are original models. Date and queen palms use the original game fronds scaled to different widths. Shape groups are illustrative."
+  },
+  "fences": {
+    "observed": "Narrow straight runs of elevated laser returns overlooking Canton. Each retained metre-scale bin has one or more returns. Each sampled sightline to the nearest point of the road centreline clears mapped building footprints.",
+    "interpretation": "Represent these linear barriers as fences. Specific materials, gates, construction, colours, exact heights and visibility around trees are unknown. Some straight barriers could be walls or clipped hedges.",
+    "counts": {
+      "segments": 12,
+      "lengthMetres": 139.66,
+      "supportReturns": 1233,
+      "above1.45m": 853,
+      "clearBuildingSightlines": 158
+    },
+    "limits": "April 2020 capture. Nominal coordinate conversion accuracy 2 m. Sub-decimetre local residuals describe the fit to a point set, not absolute spatial accuracy. Endpoint precision rounded to centimetres supports deterministic replay. Gaps include synthetic game paving conflicts.",
+    "omissions": {
+      "solarN": "Thick band of tall and low returns alongside a narrow spine. Vegetation or a wall is plausible.",
+      "lawtonWest": "Dense class-3 side returns with many points reaching above 2.25 m.",
+      "lawtonEast": "Wide class-3 cluster, weak alignment.",
+      "laCrosseNW": "Only 3.1 m of support adjacent to a roof.",
+      "southCarnegie": "Duplicate segment overlapping eastPerry.",
+      "bendEast": "Kept first 7.5 m only for game sidewalk clearance.",
+      "templeEast": "Do not bridge the central gap.",
+      "laCrosseSE": "Stopped before a cluster of broad high returns.",
+      "unassessed": "No extrapolation beyond the observed frontage. No parcel boundaries inferred. Westernmost end is clipped by tile coverage."
+    },
+    "method": "Fitted straight groups of ground-normalized elevated returns, removed weak support and trimmed for game sidewalks, driveways and walks. Heights are medians of the 80th percentiles per metre bin. Every segment has building-clear sight lines from Canton."
+  },
+  "lights": {
+    "observed": "18 Canton lamp records. Four align with probable lamp heads in April 2020 lidar. A fifth shares the central timber support of the shorter run. Thirteen have no distinct survey match. Adjacent lamps were excluded.",
+    "fit": "Where available, project a mast back 2.4 m from a measured head. For inventory-only positions use street station to the nearest metre, recorded side and an 8.25 m reference verge, then clear obstacles. Model code 15 as steel. Treat inventory heights as feet where arm height is unavailable. Two locations that fell inside the game road moved 3.91 and 3.86 m on the same side. LED shape, pole finish, orientation, halo and ground pool are illustrative.",
+    "supports": {
+      "method": "arms.py uses frontage/extract.py ground-normalized class-1 data in a 14 m Canton buffer at 8.5–10.2 m height. Form components of >=5 points within squared 3D distance 1.05 m². Retain median height >=9 m, vertical range <=1 m, plan principal variance ratio >=5, road-facing axis dot >=0.45 and estimated base >=1 m clear of road. Estimate mast foot 2.4 m back from the cluster median along its principal axis. No city coordinates feed this detector.",
+      "arms": 7,
+      "armEvidenceReturns": 110,
+      "utilitySupports": 6,
+      "supportEvidenceReturns": 339,
+      "utilityMethod": "Extract 7–16 m above 6 m local ground bins using extract_west.py. Manually inspect isolated, repeated transverse bars in two roughly parallel rows. Verify clustered upper and lower returns in a 3.2 m window per support. supports.json records each return as [dx,dz,height]. W2 top estimate accounts for 5 m and 6 m ground bin differences. A0 has a short high tip and broader lower tier.",
+      "interpretation": "Luminous-head and crossarm shapes are plausible interpretations. Candidate support bases, lamp offsets and heights are approximate. Four spans, two crossing the road, are inferred between aligned crossarm-like returns. No directly traced conductors, cable count, sag, owner, service type or connection status established.",
+      "excluded": "W0 is far from the street. W3→W4 intersects a modeled building footprint in plan. No inferred cables along generic rows of streetlights. Survey edge clips the western end, and canopy hides some fixtures.",
+      "checks": "All six supports clear modeled road edges and building outlines by >3 m. All four plan spans clear building outlines by >1 m at the centerline. The source elevations describe April 2020, before subsequent LED fixture changes."
+    }
+  },
+  "fields": {
+    "trees": [
+      "x",
+      "z",
+      "height",
+      "crown diameter",
+      "habit"
+    ],
+    "fences": [
+      "x1",
+      "z1",
+      "x2",
+      "z2",
+      "height"
+    ],
+    "lamps": [
+      "x",
+      "z",
+      "mount height",
+      "arm yaw",
+      "material interpretation"
+    ],
+    "runs": "Each ordered run contains [x,z,estimated crossarm height]. Only consecutive supports within each run are joined. Three conductors and parabolic sag are inferred. Timber lamp reuses a support."
+  },
+  "inputs": {
+    "public/data/streets.json": "089dc269ffd8a06976ade642489b3e420744315ee31d055f230d631e5d081e7a",
+    "public/data/lots.json": "5994d3b32a026d04b79cf140ed9fa7ab223b5f0a7ed7aa84f9c12f93bccbc62a",
+    "public/data/roofs.bin": "61f3d2c9c042df440034813899c9aa013f73a545a405d42d7ac1d0d5bdcd104e",
+    "public/data/surface.bin": "89c4d5b7fbf868bbfb20a2cce2196e40df4568c9582332fafaebc20a4a7e70b1",
+    "src/generated/canopy.json": "64dbc3130102e245b832ea1336345144257b64308e261aa2c9ddc94113623a26",
+    "src/houses.ts": "695d7da30fa0f6b5ae341c4a31bbe46c981ffc000ee07c2a2e79bb1a67bf29c1",
+    "src/scenery.ts": "418cdf226925ed565949098be3d932907cacd47b932a9abcef4a7ddea7e67a4b"
+  },
+  "files": {
+    "fences.json": "121ffe73ad489d857405fd1f9377fe3e73af1f17ed80972c7a72a9abac3f69ea",
+    "poles.json": "3221285b112cf4cbb09313dcdea73343f71a5a458dda11875a19338f5fbb06be",
+    "trees.json": "5dda672121e6bf7f68f577af85edb0b4ff7764669264ff1d2897dfd408b5a645"
+  },
+  "model": {
+    "trees": [
+      [
+        114.75,
+        218.75,
+        15.2,
+        8.0,
+        "gum"
+      ],
+      [
+        127.25,
+        215.25,
+        16.1,
+        8.5,
+        "gum"
+      ],
+      [
+        152.0,
+        206.0,
+        12.4,
+        6.5,
+        "gum"
+      ],
+      [
+        196.0,
+        177.5,
+        13.1,
+        9.0,
+        "gum"
+      ],
+      [
+        364.5,
+        160.5,
+        10.9,
+        10.5,
+        "ash"
+      ],
+      [
+        379.25,
+        164.75,
+        11.0,
+        14.0,
+        "ash"
+      ],
+      [
+        379.25,
+        147.0,
+        8.3,
+        4.0,
+        "queen"
+      ],
+      [
+        386.75,
+        149.25,
+        9.1,
+        4.4,
+        "queen"
+      ],
+      [
+        391.0,
+        150.5,
+        12.0,
+        5.8,
+        "queen"
+      ],
+      [
+        407.25,
+        174.75,
+        9.9,
+        10.5,
+        "ash"
+      ],
+      [
+        447.75,
+        169.0,
+        15.7,
+        15.3,
+        "ash"
+      ],
+      [
+        489.5,
+        201.25,
+        3.6,
+        3.9,
+        "round"
+      ],
+      [
+        502.75,
+        181.0,
+        8.6,
+        2.5,
+        "spire"
+      ],
+      [
+        502.75,
+        183.5,
+        11.0,
+        3.2,
+        "spire"
+      ],
+      [
+        503.25,
+        185.75,
+        12.3,
+        3.6,
+        "spire"
+      ],
+      [
+        503.5,
+        206.0,
+        11.8,
+        12.5,
+        "ash"
+      ],
+      [
+        505.25,
+        188.25,
+        12.3,
+        3.6,
+        "spire"
+      ],
+      [
+        523.25,
+        212.0,
+        10.1,
+        11.5,
+        "ash"
+      ],
+      [
+        532.75,
+        197.25,
+        8.8,
+        11.3,
+        "ash"
+      ],
+      [
+        545.25,
+        219.25,
+        9.2,
+        11.7,
+        "ash"
+      ],
+      [
+        550.5,
+        202.25,
+        11.9,
+        10.5,
+        "ash"
+      ],
+      [
+        561.5,
+        221.0,
+        12.7,
+        9.6,
+        "ash"
+      ],
+      [
+        573.25,
+        220.5,
+        10.8,
+        9.5,
+        "round"
+      ],
+      [
+        612.25,
+        192.75,
+        13.3,
+        10.1,
+        "ash"
+      ],
+      [
+        615.0,
+        211.0,
+        10.5,
+        11.0,
+        "ash"
+      ],
+      [
+        628.75,
+        207.0,
+        5.0,
+        5.4,
+        "round"
+      ],
+      [
+        638.75,
+        204.0,
+        11.7,
+        10.0,
+        "ash"
+      ],
+      [
+        675.25,
+        196.75,
+        9.5,
+        8.5,
+        "round"
+      ],
+      [
+        690.5,
+        192.5,
+        13.3,
+        11.0,
+        "ash"
+      ],
+      [
+        695.0,
+        173.25,
+        7.1,
+        6.5,
+        "ash"
+      ],
+      [
+        701.0,
+        189.75,
+        12.0,
+        15.3,
+        "ash"
+      ],
+      [
+        715.75,
+        167.75,
+        5.6,
+        4.5,
+        "round"
+      ],
+      [
+        736.5,
+        180.25,
+        12.1,
+        12.5,
+        "ash"
+      ],
+      [
+        735.25,
+        162.25,
+        7.3,
+        9.3,
+        "ash"
+      ],
+      [
+        762.75,
+        172.75,
+        16.6,
+        12.7,
+        "ash"
+      ],
+      [
+        781.5,
+        168.25,
+        15.2,
+        15.3,
+        "ash"
+      ],
+      [
+        798.25,
+        163.75,
+        11.9,
+        14.0,
+        "ash"
+      ],
+      [
+        802.5,
+        144.0,
+        5.8,
+        6.3,
+        "round"
+      ],
+      [
+        807.75,
+        142.75,
+        3.6,
+        4.0,
+        "round"
+      ],
+      [
+        814.0,
+        159.75,
+        12.0,
+        14.0,
+        "ash"
+      ],
+      [
+        867.75,
+        154.25,
+        12.1,
+        14.5,
+        "ash"
+      ],
+      [
+        884.0,
+        128.75,
+        11.8,
+        12.0,
+        "ash"
+      ],
+      [
+        890.0,
+        127.5,
+        15.2,
+        15.3,
+        "ash"
+      ],
+      [
+        931.0,
+        118.0,
+        10.9,
+        7.4,
+        "date"
+      ],
+      [
+        933.5,
+        135.5,
+        10.7,
+        9.5,
+        "ash"
+      ],
+      [
+        943.25,
+        114.75,
+        8.7,
+        6.5,
+        "ash"
+      ],
+      [
+        952.5,
+        131.0,
+        11.7,
+        8.6,
+        "ash"
+      ],
+      [
+        965.5,
+        108.5,
+        15.0,
+        15.0,
+        "ash"
+      ],
+      [
+        971.5,
+        125.25,
+        11.6,
+        13.5,
+        "ash"
+      ],
+      [
+        984.25,
+        103.5,
+        8.3,
+        6.5,
+        "ash"
+      ],
+      [
+        989.5,
+        120.25,
+        14.0,
+        15.0,
+        "ash"
+      ],
+      [
+        999.0,
+        98.75,
+        12.6,
+        12.0,
+        "ash"
+      ],
+      [
+        1003.25,
+        116.75,
+        12.4,
+        12.0,
+        "ash"
+      ],
+      [
+        1021.75,
+        111.5,
+        11.5,
+        13.5,
+        "ash"
+      ],
+      [
+        1026.0,
+        92.0,
+        9.9,
+        10.8,
+        "round"
+      ],
+      [
+        1035.25,
+        89.5,
+        10.1,
+        8.5,
+        "ash"
+      ],
+      [
+        1038.75,
+        106.75,
+        15.6,
+        12.5,
+        "ash"
+      ],
+      [
+        1057.0,
+        101.5,
+        14.1,
+        15.3,
+        "ash"
+      ],
+      [
+        1071.0,
+        79.75,
+        12.3,
+        15.3,
+        "ash"
+      ],
+      [
+        1074.5,
+        96.75,
+        11.5,
+        9.5,
+        "ash"
+      ],
+      [
+        1134.25,
+        62.25,
+        6.9,
+        8.5,
+        "ash"
+      ]
+    ],
+    "fences": [
+      [
+        183.69,
+        205.83,
+        206.37,
+        190.81,
+        1.96
+      ],
+      [
+        233.83,
+        174.75,
+        239.31,
+        172.97,
+        1.52
+      ],
+      [
+        248.05,
+        170.13,
+        254.85,
+        167.93,
+        1.59
+      ],
+      [
+        251.85,
+        150.85,
+        262.54,
+        147.91,
+        1.54
+      ],
+      [
+        316.79,
+        150.31,
+        323.1,
+        149.18,
+        1.74
+      ],
+      [
+        333.08,
+        149.04,
+        340.41,
+        150.63,
+        1.85
+      ],
+      [
+        555.38,
+        202.21,
+        571.28,
+        202.09,
+        1.7
+      ],
+      [
+        625.31,
+        188.47,
+        645.29,
+        183.07,
+        1.72
+      ],
+      [
+        863.73,
+        135.42,
+        872.41,
+        133.02,
+        1.65
+      ],
+      [
+        886.45,
+        129.14,
+        890.92,
+        127.91,
+        2.04
+      ],
+      [
+        1129.41,
+        62.27,
+        1144.41,
+        58.17,
+        1.61
+      ],
+      [
+        1137.43,
+        77.33,
+        1145.88,
+        75.0,
+        2.01
+      ]
+    ],
+    "lamps": [
+      [
+        116.75,
+        233.75,
+        9.6,
+        -2.812,
+        "steel"
+      ],
+      [
+        158.25,
+        201.5,
+        9.1,
+        0.566,
+        "steel"
+      ],
+      [
+        205.5,
+        171.5,
+        7.6,
+        0.567,
+        "steel"
+      ],
+      [
+        252.75,
+        168.25,
+        9.6,
+        -2.955,
+        "steel"
+      ],
+      [
+        340.9,
+        134.4,
+        6.1,
+        -0.293,
+        "wood"
+      ],
+      [
+        341.75,
+        152.0,
+        9.1,
+        2.849,
+        "steel"
+      ],
+      [
+        388.75,
+        166.25,
+        9.1,
+        2.849,
+        "steel"
+      ],
+      [
+        433.0,
+        180.5,
+        9.1,
+        2.819,
+        "steel"
+      ],
+      [
+        475.75,
+        195.0,
+        9.1,
+        2.819,
+        "steel"
+      ],
+      [
+        518.5,
+        209.25,
+        9.1,
+        2.824,
+        "steel"
+      ],
+      [
+        564.5,
+        218.75,
+        9.1,
+        -3.056,
+        "steel"
+      ],
+      [
+        693.75,
+        189.25,
+        9.1,
+        -2.875,
+        "steel"
+      ],
+      [
+        768.0,
+        169.75,
+        9.1,
+        -2.87,
+        "steel"
+      ],
+      [
+        846.75,
+        137.25,
+        9.6,
+        -0.625,
+        "steel"
+      ],
+      [
+        880.25,
+        149.75,
+        9.2,
+        -2.872,
+        "steel"
+      ],
+      [
+        974.0,
+        105.75,
+        9.1,
+        0.269,
+        "steel"
+      ],
+      [
+        1042.0,
+        87.25,
+        9.1,
+        0.267,
+        "steel"
+      ],
+      [
+        1149.5,
+        74.25,
+        9.1,
+        -2.864,
+        "steel"
+      ]
+    ],
+    "runs": [
+      [
+        [
+          334.3,
+          108.8,
+          11.5
+        ],
+        [
+          340.9,
+          134.4,
+          11.2
+        ],
+        [
+          347.9,
+          161.9,
+          10.0
+        ]
+      ],
+      [
+        [
+          243.2,
+          120.2,
+          13.2
+        ],
+        [
+          255.5,
+          167.4,
+          12.2
+        ],
+        [
+          269.3,
+          215.2,
+          10.7
+        ]
+      ]
+    ]
+  }
+}

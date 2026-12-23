@@ -10,6 +10,9 @@ type Outline = string | Path2D
 // even dozens of small lights read cleanly on a phone. Drawings use mm above
 // the road for y and thousandths of half-width for x.
 export function addFront(f: Face) {
+  if (f.spec.id === 'r1s' || f.spec.id === 'etron') return
+  if (f.spec.id === 'tundra') return
+  if (f.spec.id === 'z06' || f.spec.id === 'evo9' || f.spec.id === 'crown') return // Integrated grille and lamps.
   const { spec, W, bottom } = f
   const { id } = spec
   const top = Math.max(...f.xs.map(f.rim))
@@ -161,33 +164,37 @@ export function addFront(f: Face) {
     line(ellipse(0, y - size * 0.04, rx * 0.28, size * 0.57), silver, size * 0.12)
   }
   if (id === 's2000') {
-    // AP2. A dipping lower edge to each projector pod, with the turn signal
-    // under a separate triangular reflector at the wing.
+    // Swept AP2 housing with three under-glass elements. Only the
+    // low beam has an emissive core. The outboard indicator stays amber.
     bezel(
-      'M364 499 Q343 511 377 533 C455 594 680 653 914 660 Q870 539 799 515 C687 481 640 453 575 465Z',
-      459,
-      666,
-      () => {
-        draw('M350 513 Q498 550 696 545 L831 654 Q496 602 350 513', metal(482, 641))
-        projector(507, 530, 48, false)
-        projector(653, 548, 65)
-        draw('M737 532 L768 623 L879 647 L821 566Z', metal(524, 633))
-        line('M775 561 L848 615', gold, 16)
-        led('M405 516 L565 483 Q627 471 712 508', 8, '#fff2ce')
+      'M341 497 C407 554 600 622 762 647 Q880 673 958 675 L928 602 Q889 532 786 504 C698 478 632 458 549 470 L363 485Z',
+      458, 677, () => {
+        draw('M345 494 Q569 592 909 659 L850 535 L621 471Z', metal(463,655))
+        draw('M379 498 L667 546 L897 640 L792 506 L574 474Z', '#22202e')
+        projector(499,526,47,false)
+        projector(669,550,66)
+        projector(831,584,48,false)
+        draw('M875 563 L940 661 L901 646 L852 573Z',gradient(560,651,'#b54713',gold,'#ffe6a1'))
+        for(let i=0;i<5;i++) line('M'+(865+7*i)+' '+(577+i*12)+' l20 8','#ffc975',3)
+        line('M373 495 L555 479 Q620 467 741 502 L832 537',metal(473,546),6)
       },
     )
     draw('M-4 504 Q51 505 55 525 L59 561 Q61 580 45 581 H-4', '#202030', metal(506, 580), 6)
     draw('M-3 541 L23 541 L33 578 H44 L36 511 H28 L22 531 H-3Z', pearl)
-    duct('M-60 378 L477 372 Q520 372 503 334 L435 228 Q421 208 379 208 H-60Z', 208, 378, 'slats')
-    line('M-2 349 L459 344', '#555563', 5)
+    duct('M-60 395 L493 388 Q551 386 528 342 L455 228 Q437 209 381 208 H-60Z', 208, 395, 'plain')
+    for(const [i,span] of [434,458,477,496,517].entries()){
+      const y=233+i*32
+      draw('M-2 '+y+' h'+span+' v9 H-2Z',gradient(y,y+9,'#11101b','#534e56','#1d1f2e'))
+    }
+    rib([[0,390],[346,388],[487,385],[514,373]],5,f.black)
     duct(
-      'M604 262 Q623 311 681 344 L788 354 Q826 355 820 327 L805 269 Q802 246 771 248 L624 245Z',
+      'M613 247 Q636 288 668 354 L826 378 Q847 370 836 337 L806 262 Q796 235 765 235 L626 232Z',
       245,
       355,
       'plain',
     )
-    draw('M623 265 L660 293 L793 314 Q760 259 623 265Z', gradient(257, 314, '#090912', '#3a3a46', '#060611'))
-    line('M618 262 L654 303 L792 327', '#43404d', 5)
+    draw('M632 252 L661 295 L816 325 L778 269Z', gradient(257, 314, '#090912', '#3a3a46', '#060611'))
+    line('M628 249 L657 303 L825 341', '#43404d', 5)
     rib(
       [
         [0, 217],
@@ -210,14 +217,15 @@ export function addFront(f: Face) {
     )
   } else if (id === 'frs') {
     bezel(
-      'M382 519 L471 557 Q600 614 801 668 L926 679 L836 553 Q789 488 710 495 L560 508 L447 494Z',
+      'M368 519 L529 581 Q635 631 803 662 L954 668 Q923 618 836 553 C792 497 742 475 663 493 L542 515 L443 487 Z',
       490,
       678,
       () => {
         draw('M385 528 L830 667 L759 533 L540 519Z', metal(511, 641))
         projector(536, 540, 40, false)
         projector(684, 569, 63)
-        led('M449 512 L585 525 L682 512 Q759 508 815 598', 10)
+        line('M449 512 L564 525 L684 505 Q759 494 818 575',metal(494,578),13)
+        draw('M830 575 L898 653 L932 656 L849 574Z',metal(562,653))
         line('M810 553 L871 636', gold, 14)
       },
     )
@@ -233,7 +241,8 @@ export function addFront(f: Face) {
     duct('M590 401 L855 434 L828 253 L718 238Z', 237, 431, 'plain')
     draw('M616 380 L828 410 L819 363 L655 340Z', metal(339, 404))
     line('M664 362 L785 382', gold, 13)
-    projector(750, 294, 41, false)
+    for(const [x,y,w] of [[701,321,115],[715,298,94],[726,274,75]])
+      draw('M'+x+' '+y+' l'+w+' 15 v-9 l-'+w+' -15Z',gradient(y-10,y+15,'#05070c','#474853'))
     draw(ellipse(0, 539, 79, 43), black, metal(496, 582), 7)
     draw('M-4 550 L77 542 L64 532 H-4Z', pearl)
     f.poly(
@@ -267,13 +276,14 @@ export function addFront(f: Face) {
     )
   } else if (id === 'miata') {
     bezel(
-      'M382 492 Q564 531 636 587 Q671 608 727 609 L913 634 L760 534 Q728 462 661 476 L580 503Z',
+      'M341 487 Q506 524 613 573 C696 629 773 595 954 634 Q924 593 797 546 C735 505 752 463 674 467 L539 505Z',
       470,
       633,
       () => {
         line('M436 502 L621 533 L765 596 L923 629', metal(496, 603), 29)
-        projector(686, 543, 58)
-        led('M507 515 L610 531 Q642 467 732 516 L818 584', 9)
+        draw('M759 529 L832 596 L935 628 L858 580Z',metal(531,617))
+        projector(684,537,55)
+        led('M402 499 L595 519 Q626 526 633 503 Q682 455 735 514 L804 569', 7)
         line('M786 558 L853 605', gold, 10)
       },
     )
@@ -287,7 +297,7 @@ export function addFront(f: Face) {
       4,
     )
     duct('M628 277 L839 342 L791 236 L595 207Z', 211, 341, 'plain')
-    led('M647 251 L792 297', 16)
+    for(let i=0;i<6;i++) led('M'+(631+i*27)+' '+(248+i*9)+' l20 7',13)
     draw(ellipse(0, 504, 70, 49), black, metal(455, 553), 7)
     line('M-3 492 Q19 520 64 524', pearl, 9)
     rib(
@@ -351,20 +361,20 @@ export function addFront(f: Face) {
     )
     if (z3) {
       bezel(
-        'M323 519 C341 590 412 632 530 638 L888 648 Q904 596 839 517 Q813 482 735 476 L420 469 Q307 468 323 519Z',
+        'M312 474 Q378 613 475 618 L906 637 L829 495 Q816 470 756 467Z',
         469,
         651,
         () => {
           projector(459, 554, 69, false)
           projector(652, 562, 71)
           draw('M351 487 L824 509 L789 537 L691 503 L428 498Z', metal(473, 522))
-          line('M774 514 L818 538 L850 603', gold, 14)
+          line('M774 514 L818 538 L850 603', pearl, 11)
         },
       )
-      duct('M-60 356 L413 356 Q495 356 474 304 L441 223 Q424 189 375 189 H-60Z', 188, 356)
-      duct('M558 343 L818 349 L770 260 L549 252Z', 252, 350, 'plain')
-      line('M569 291 L763 298', '#535265', 7)
-      line('M852 366 L927 374', gold, 15)
+      duct('M-60 337 H476 L441 204 H-60Z', 204, 337)
+      duct('M472 338 L818 343 Q850 242 743 224 L439 204Z', 203, 343, 'plain')
+      draw('M480 335 L547 336 L510 215 L443 205Z', metal(209, 334))
+      line('M865 376 L965 384', gold, 26)
     } else if (e46) {
       bezel(
         'M339 639 L874 679 Q914 660 897 581 L879 508 L711 503 Q630 459 534 496 Q427 469 347 511Z',
@@ -414,20 +424,21 @@ export function addFront(f: Face) {
       )
     } else {
       bezel(
-        'M362 603 Q417 626 504 642 Q800 716 927 712 L896 623 Q870 527 802 522 L537 505 Q446 497 411 535Z',
+        'M369 528 Q395 581 465 646 Q688 678 946 692 Q902 539 766 522 Q579 511 369 528Z',
         501,
         714,
         () => {
-          projector(492, 568, 61, false, '#ffedb5')
-          projector(653, 591, 76, true, '#ffedb5')
-          draw('M754 552 L803 685 L928 704 L850 579Z', metal(545, 695))
-          line('M772 561 L843 595 L874 660', gold, 16)
-          line('M398 605 Q641 664 914 694', '#6c7489', 10)
+          projector(511, 590, 57, false, '#ffedb5')
+          projector(663, 596, 67, true, '#ffedb5')
+          draw('M736 535 L803 681 L948 693 Q885 532 736 535Z', metal(545, 695))
+          line('M871 579 L908 621 L927 672', gold, 16)
+          line('M449 633 Q641 663 936 682', '#6c7489', 10)
         },
       )
-      duct('M-60 375 H482 Q501 375 488 354 L381 209 Q369 194 340 194 H-60Z', 194, 374)
-      duct('M575 373 L839 392 Q885 395 861 353 L781 242 Q737 201 593 217 L521 227Z', 214, 390)
-      line('M547 236 L739 248 L830 367', '#595468', 5)
+      duct('M-60 379 H341 Q383 378 394 350 L453 228 Q458 190 374 189 H-60Z', 194, 374)
+      duct('M476 379 L771 363 Q859 351 887 220 L601 218 Q571 308 476 379Z', 214, 390, 'plain')
+      line('M585 225 L854 228', '#595468', 5)
+      line('M912 451 L964 465', gold, 23)
     }
     rib(
       [
@@ -440,184 +451,29 @@ export function addFront(f: Face) {
       8,
       f.black,
     )
-  } else if (id === 'r1s') {
-    // Stadium light surrounds, central segmented lightbar, camera and tow eyes.
-    draw('M-4 954 H952 V1072 H-4Z', gradient(954, 1072, '#5b6379', '#e7feff', '#d2f5ff', '#4c5366'), black, 5)
-    draw('M-5 983 H947 V1047 H-5Z', gradient(983, 1047, '#bff0ff', '#ffffff', '#f4fcff', '#d8f4ff'))
-    line('M869 1017 H953', gold, 27)
-    for (let i = 16; i < 565; i += 29) line(`M${i} 992v43`, '#87add72a', 4)
-    const oval = pill(681, 971, 189, 387, 95)
-    draw(oval, gradient(778, 1167, '#353549', '#0e101a', '#2b3345'), black, 8)
-    led(pill(681, 971, 142, 337, 73), 31)
-    for (const y of [920, 1018]) {
-      draw(pill(681, y, 98, 71, 29), metal(y - 34, y + 34), black, 5)
-      led(`M653 ${y}h56`, 32)
-      rib(
-        [
-          [654, y],
-          [708, y],
-        ],
-        10,
-        white,
-      )
-    }
-    draw('M-3 950 H49 L26 915 H-3Z', black)
-    draw(ellipse(0, 931, 12, 12), '#192637', '#7d8295', 3)
-    draw('M0 1160 L35 1127 L0 1094 L-3 1107 L19 1127 L-3 1147Z', '#f6c855', black, 3)
-    duct('M-60 645 H529 L768 693 L891 667 L962 584 V397 L762 344 H-60Z', 344, 696, 'plain')
-    duct('M-60 557 H494 L405 407 H-60Z', 407, 556, 'slats')
-    draw('M-3 315 H702 L861 398 L538 388 L465 371 H-3Z', metal(307, 406))
-    draw('M534 508 L673 550 L723 501 L595 439Z', black, '#454354', 8)
-    rib(
-      [
-        [571, 492],
-        [607, 513],
-        [646, 519],
-        [673, 496],
-        [611, 466],
-        [571, 492],
-      ],
-      11,
-    )
-    led('M749 585 L878 606', 19)
-    rib(
-      [
-        [0, 613],
-        [460, 613],
-        [528, 624],
-        [764, 670],
-        [879, 651],
-      ],
-      7,
-      f.black,
-    )
   } else if (id === 'prius') {
-    bezel(
-      'M384 503 Q549 639 749 675 L796 635 L920 704 L882 550 Q861 516 810 503 L667 486 L530 507Z',
-      490,
-      709,
-      () => {
-        draw('M440 518 L649 502 L813 537 L892 671 L781 620 L715 663Z', metal(492, 650))
-        projector(581, 555, 48, false)
-        projector(713, 581, 63)
-        line('M808 549 L877 642', gold, 21)
-        led('M534 517 L662 500 L801 525', 10)
-      },
-    )
-    duct('M-60 578 L422 539 L353 499 L-60 512Z', 497, 577, 'plain')
-    rib(
-      [
-        [92, 539],
-        [395, 528],
-      ],
-      5,
-    )
-    toyota(552, 72, true)
-    duct('M-60 436 H371 Q420 435 447 392 L575 248 Q602 221 545 219 H-60Z', 218, 437, 'slats')
-    duct('M633 369 L868 431 L807 306 L680 266Z', 265, 433, 'plain')
-    projector(737, 325, 47, false)
-    led('M660 358 L826 403', 17)
-    line('M690 381 L851 422', gold, 12)
-    rib(
-      [
-        [0, 195],
-        [516, 195],
-        [664, 199],
-        [787, 224],
-        [913, 240],
-      ],
-      7,
-      f.black,
-    )
-  } else if (id === 'etron') {
-    const frame = 'M-60 848 H393 L583 658 L507 402 L398 308 H-60Z'
-    draw(frame, gradient(308, 848, '#46434d', '#1f202b', '#555668', '#191a23'), black, 37)
-    clip(frame, () => {
-      for (let y = 357; y < 841; y += 49) line(`M-3 ${y} H584`, metal(y - 9, y + 9), 19)
-      for (let x = 65; x < 550; x += 92) {
-        const bar = `M${x} 304 l${x * 0.097} 550`
-        line(bar, '#10111a', 32)
-        line(bar, metal(325, 861), 22)
-        line(bar, '#d5d4df', 5)
-      }
+    // 2012 liftback, halogen projector and the clear vertical DRL stack.
+    bezel('M420 577 Q538 727 723 795 L783 752 L972 791 L972 648 Q808 593 674 587Z',
+      574, 800, () => {
+        draw('M459 591 L676 603 L936 664 L957 779 L773 736 L714 773Z', metal(592, 768))
+        projector(594, 659, 52, false)
+        projector(779, 685, 62)
+        draw('M891 665 L969 668 L969 752 L901 721Z', gold, '#48291d', 4)
+        for (const y of [675, 687, 699]) line(`M901 ${y} l68 12`, '#ffd28c', 4)
+        line('M464 588 L661 595 L869 624', '#e8f4fe', 6)
+      })
+    duct('M83 632 L375 624 L341 579 L102 581Z', 580, 630, 'plain')
+    line('M104 602 L350 602', '#423947', 4)
+    toyota(609, 75, true)
+    duct('M-60 435 H448 Q487 435 513 399 L667 246 Q677 225 629 225 H-60Z', 210, 435, 'slats')
+    draw('M-4 434 H459 Q482 432 499 410 L531 367 H-4Z', gradient(367,434,'#211e27','#433f49'))
+    bezel('M748 483 L871 494 L839 299 Q828 277 779 282 L756 357Z', 280, 492, () => {
+      draw('M762 473 L859 484 L830 310 L790 303Z', metal(301, 478))
+      for (const x of [777,791,803,815,827,839]) line(`M${x} 467 l-4 -60`, '#e4e1d5', 4)
+      line('M770 396 L844 403', '#2c2a35', 6)
+      for (const y of [324,346,368]) led(`M787 ${y} l37 3`, 13)
     })
-    line(frame, metal(306, 851), 27)
-    rib(
-      [
-        [0, 848],
-        [393, 848],
-        [583, 658],
-        [507, 402],
-        [398, 308],
-        [0, 308],
-      ],
-      7,
-    )
-    for (const x of [-50, 50, 150]) {
-      const ring = ellipse(x, 697, 66, 64)
-      line(ring, black, 23)
-      line(ring, pearl, 12)
-    }
-    bezel('M489 810 L947 856 L880 709 Q866 684 816 668 L626 648Z', 646, 855, () => {
-      for (let i = 0; i < 5; i++) line(`M${626 + i * 46} ${708 + i * 5}l27 -28`, pearl, 14)
-      led('M540 790 L904 822 L859 793 L696 774 L643 718', 17)
-      led('M745 742 L826 749', 19)
-      line('M866 726 L900 786', gold, 9)
-    })
-    duct('M666 599 L934 645 L870 351 L529 316Z', 315, 645, 'slats')
-    draw('M690 583 L875 612 L821 408 L571 371 L607 411 L772 433 L816 568Z', metal(368, 612))
-    rib(
-      [
-        [0, 236],
-        [451, 236],
-        [834, 289],
-      ],
-      12,
-    )
-  } else if (id === 'tundra') {
-    const frame = 'M-60 1175 L486 1173 Q569 1173 569 1103 L524 763 Q512 700 441 700 H-60Z'
-    draw(frame, black, black, 97)
-    clip(frame, () => {
-      for (let y = 761; y < 1157; y += 105) draw(`M-3 ${y} H573 v67 H-3Z`, metal(y, y + 67))
-    })
-    line(frame, metal(677, 1220), 77)
-    rib(
-      [
-        [0, 1175],
-        [486, 1173],
-        [531, 1168],
-        [560, 1143],
-        [569, 1103],
-        [524, 763],
-        [511, 726],
-        [478, 706],
-        [441, 700],
-        [0, 700],
-      ],
-      12,
-    )
-    toyota(957, 124)
-    bezel('M622 1149 L906 1149 Q954 1149 954 1081 L934 862 L589 862Z', 858, 1152, () => {
-      draw('M620 1118 H938 L911 914 H601Z', metal(912, 1119))
-      projector(725, 1016, 87)
-      line('M901 1095 L888 943', gold, 43)
-      led('M646 1112 H871 L837 919 H621', 23)
-      led('M628 884 H914', 12)
-    })
-    draw('M-5 563 H441 L626 812 H938 V535 L875 442 H-5Z', metal(440, 812), black, 9)
-    duct('M-60 621 H491 L396 460 H-60Z', 460, 622, 'slats')
-    duct('M642 678 H891 L846 495 H588Z', 494, 679, 'plain')
-    projector(741, 584, 74, false)
-    draw('M-5 439 L854 439 L793 353 H-5Z', gradient(353, 439, black, '#33333b'), black, 7)
-    rib(
-      [
-        [0, 423],
-        [829, 423],
-        [927, 507],
-      ],
-      11,
-      f.black,
-    )
+    rib([[0,197],[507,197],[643,201],[759,216],[923,238]],5,f.black)
   }
 
   const map = new T.CanvasTexture(canvas)

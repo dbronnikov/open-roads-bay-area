@@ -33,34 +33,34 @@
   "canopyCandidates": 26465,
   "sample": [
     {
-      "osmId": 23979980,
-      "relativeP99": 14.15,
+      "osmId": 1137095335,
+      "relativeP99": 6.59,
       "roofRange": [
-        11.25,
-        11.25
+        3.25,
+        6.63
       ],
-      "color": "#acafb4",
-      "triangles": 8
-    },
-    {
-      "osmId": 23979994,
-      "relativeP99": 19.16,
-      "roofRange": [
-        14.34,
-        14.34
-      ],
-      "color": "#a4a9ae",
-      "triangles": 18
-    },
-    {
-      "osmId": 23980005,
-      "relativeP99": 19.18,
-      "roofRange": [
-        14.34,
-        14.34
-      ],
-      "color": "#a8acb2",
+      "color": "#5d5d5e",
       "triangles": 15
+    },
+    {
+      "osmId": 1137095336,
+      "relativeP99": 7.23,
+      "roofRange": [
+        3.38,
+        7.27
+      ],
+      "color": "#4e606a",
+      "triangles": 26
+    },
+    {
+      "osmId": 1137095337,
+      "relativeP99": 4.6,
+      "roofRange": [
+        2.49,
+        4.61
+      ],
+      "color": "#787c7f",
+      "triangles": 11
     }
   ],
   "omittedIds": [

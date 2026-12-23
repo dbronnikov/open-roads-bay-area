@@ -1,3 +1,5 @@
+import { paintHillview } from './hillviewPaint.ts'
+
 // One placement per entering carriageway. Heading uses the car's convention
 // (clockwise from north). The stop bar stays on the approach even when the
 // mast sits across the intersection. All distances are in local metres.
@@ -13,6 +15,10 @@ export type TrafficControl = {
   phases?: number
   allWay?: boolean
   meter?: boolean
+  collector?: 'gantry' | 'post'
+  asset?: number
+  meterLane?: number
+  inactive?: boolean
   // Centre of incoming lane(s), width of bar and optional crosswalk span.
   bar?: [number, number, number]
   walk?: [width: number, offset: number, oppositeWidth?: number, oppositeOffset?: number]
@@ -22,17 +28,40 @@ export type TrafficControl = {
   from: number
 }
 
-// Include the lower head on the pole as well as the overhead heads.
+// Unissued controls retain the historical plan's count for the bake audit.
+// Only issued assets describe actual display geometry.
 export function signalHeads(c: TrafficControl) {
   if (c.kind !== 'signal') return 0
+  if (c.asset)
+    return c.meter
+      ? c.collector === 'gantry'
+        ? c.lanes - Number(c.asset === -906)
+        : c.asset === -739
+          ? 2
+          : 1
+      : 1
   return c.meter ? 2 : 1 + Math.min(3, Math.max(1, c.lanes))
 }
 
-export function signalState(c: TrafficControl, seconds: number): 'green' | 'yellow' | 'red' {
+// A session starts in simulated metering mode. There is no scheduled activation
+// transition. The unused middle lens on three-section meters stays dark.
+// Each active lane receives a 1.25 second pulse. Timing is illustrative.
+export function meterState(c: TrafficControl, seconds: number, lane = c.meterLane ?? 0) {
+  if (c.inactive || (c.group === -906 && lane === 2)) return 'dark'
+  const n = c.group === -906 ? 2 : c.lanes
+  const offset = ((Math.imul(c.group, 2654435761) >>> 0) % 60) / 10
+  const t = (seconds + offset + 6 - (6 * lane) / n) % 6
+  return t < 1.25 ? 'green' : 'red'
+}
+export function signalState(
+  c: TrafficControl,
+  seconds: number,
+  lane?: number,
+): 'green' | 'yellow' | 'red' | 'dark' {
   // Use simulation time so pausing, jumping across town and reloading a
   // scenery tile don't reset an intersection or separate opposing heads.
   const offset = ((Math.imul(c.group, 2654435761) >>> 0) % 540) / 10
-  if (c.meter) return (seconds + offset) % 6 < 2 ? 'green' : 'red'
+  if (c.meter) return meterState(c, seconds, lane)
   const slot = 27
   const t = ((seconds + offset) % (slot * (c.phases ?? 2))) - slot * c.phase
   if (t < 0 || t >= 25) return 'red'
@@ -40,13 +69,13 @@ export function signalState(c: TrafficControl, seconds: number): 'green' | 'yell
 }
 
 export function paintControl(ctx: CanvasRenderingContext2D, c: TrafficControl) {
-  if (!c.bar) return
+  if (!c.bar || paintHillview(ctx, c)) return
   const [x, z, w] = c.bar
   ctx.save()
   ctx.translate(x, z)
   ctx.rotate(c.heading)
   ctx.fillStyle = '#dad8d5'
-  ctx.fillRect(-w / 2, -0.23, w, 0.46)
+  if (c.kind !== 'stop' || c.asset) ctx.fillRect(-w / 2, -0.23, w, 0.46)
   function crossing(width: number, center: number) {
     // Knock out the underlying centre and lane dashes between the bars.
     ctx.fillStyle = '#474961'
@@ -61,7 +90,7 @@ export function paintControl(ctx: CanvasRenderingContext2D, c: TrafficControl) {
     crossing(width, center)
     if (other && offset != null) crossing(other, offset)
   }
-  if (c.kind === 'stop') {
+  if (c.kind === 'stop' && c.asset) {
     // Elongate the stencil along the direction of travel for foreshortening.
     // Draw at font size 100 to avoid subpixel rounding in canvas text metrics.
     ctx.font = 'bold 100px Arial, sans-serif'

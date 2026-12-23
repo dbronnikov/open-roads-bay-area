@@ -1,8 +1,11 @@
+import { sierraAisle, sierraSurface } from './sierraParking'
+import { autoApron, storagePaint, markStorage, apronFinish, inside } from './yardSurface'
 import type { Batches } from './batch'
 import type { Flat } from './ground'
 import type { Road, Terrain } from './map'
 import type { Row } from './parking'
 import { garageCenter, garageYaw, roofDistance } from './mallGarage'
+import { foothillBank, paintFoothill, populateFoothill } from './foothillParking'
 import { cartCorral, parkedCar, parkingLamp } from './parkingProps'
 
 const asphalt = '#535365'
@@ -25,17 +28,32 @@ export function populate(
   block: (x: number, z: number, w: number, d: number, yaw?: number) => void,
   blocked: (x: number, z: number, r: number) => boolean,
 ) {
+  const bank = foothillBank(row)
+  if (bank) return populateFoothill(bank, map, batch, decor, block, blocked, (i) => seed(row, i))
   const [u, v, yaw, n] = row,
     c = Math.cos(yaw),
     s = Math.sin(yaw)
   const pitch = map.parking!.pitch
+  const storage = autoApron(map).rows.has(row)
   const density = 0.18 + (seed(row, -2) % 27) / 100
   for (let i = 0; i < n; i++) {
-    if (accessible(row) && i < 2) continue
+    if (!storage && accessible(row) && i < 2) continue
+    // Keep the inside stall clear through the turn from the Morrill
+    // driveway (500262061) into the Target front aisle (500262054).
+    if (u === 700.42 && v === 2377.56 && i === 17) continue
     const key = seed(row, i)
     const x = u + i * pitch * c,
       z = v + i * pitch * s
-    if (map.parking!.stationAt(x,z) || blocked(x, z, 2.65)) continue
+    if (map.parking!.stationAt(x, z) || blocked(x, z, 2.65)) continue
+    if (storage) {
+      const batchKey = seed(row, Math.floor(i / 6) + 407)
+      const paint = storagePaint(x, z, batchKey, key)
+      if (!paint || map.rail?.occupied(x, z, 3) || map.closest(x, z).margin < 2.63) continue
+      const angle = yaw + (batchKey % 2 ? Math.PI : 0)
+      const model = parkedCar(batch, map, decor, x, z, angle, batchKey, paint)
+      block(x, z, 2 * model.halfWidth, 2 * model.end, -angle)
+      continue
+    }
     const indoor = roofDistance(x, z) < 3
     if (!indoor && i === Math.floor(n / 2) && n > 7 && key % 3 === 0) {
       parkingLamp(batch, map, decor, x, z, yaw)
@@ -114,7 +132,13 @@ export function paintParking(
   ctx.lineJoin = ctx.lineCap = 'round'
   const aisles = new Path2D(),
     drives = new Path2D()
-  const local = profiles.filter((r) => r.parking)
+  const storage = autoApron(map)
+  const local = profiles.filter((r) => {
+    if (!r.parking || r.way === sierraAisle) return false
+    const a = points[r.chain[0]],
+      b = points[r.chain[1]]
+    return !storage.area || !inside(storage.area, (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
+  })
   for (const road of local) {
     const a = points[road.chain[0]],
       b = points[road.chain[1]]
@@ -134,14 +158,18 @@ export function paintParking(
     ctx.stroke(aisles)
   }
   for (const poly of parking.surfaces.near(cx, cz, size / 2 + 1)) {
+    if (poly === sierraSurface) continue // Angled bays already painted by paintSierraLandmarks.
     ctx.beginPath()
     for (const ring of poly) {
       ctx.moveTo(...ring[0])
       for (let i = 1; i < ring.length; i++) ctx.lineTo(...ring[i])
       ctx.closePath()
     }
-    ctx.fillStyle = asphalt
-    ctx.fill('evenodd')
+    if (poly === storage.area) apronFinish(ctx)
+    else {
+      ctx.fillStyle = asphalt
+      ctx.fill('evenodd')
+    }
   }
   ctx.strokeStyle = '#494a5d'
   ctx.lineWidth = 6.55
@@ -152,11 +180,17 @@ export function paintParking(
   if (res >= 384) {
     ctx.lineCap = 'butt'
     for (const row of parking.rows.near(cx, cz, size / 2 + 1)) {
+      if (foothillBank(row)) continue
       const [u, v, yaw, n] = row,
         p = parking.pitch
       ctx.save()
       ctx.translate(u, v)
       ctx.rotate(yaw)
+      if (storage.rows.has(row)) {
+        markStorage(ctx, p, n)
+        ctx.restore()
+        continue
+      }
       // Sealed repairs and faded oil marks in high-use stalls.
       for (let i = 0; i < n; i++) {
         const pattern = seed(row, i + 512)
@@ -235,6 +269,7 @@ export function paintParking(
       ctx.restore()
     }
   }
+  paintFoothill(ctx, x, z, size, res, accessBay)
   // Slightly cooler, indirect light across the covered bays. Fade to daylight
   // at the open edges, then add the pools of light from the overhead tubes.
   if (roofDistance(cx, cz) < size) {

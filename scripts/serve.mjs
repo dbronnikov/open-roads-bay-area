@@ -1,5 +1,6 @@
 // Built-in Node modules only. Bind exclusively to IPv4 loopback.
 import { createServer } from 'node:http'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,6 +39,10 @@ server.on('error', (err) => {
   } else throw err
 })
 server.on('listening', () =>
-  console.log('Milpitas After Hours  •  http://127.0.0.1:' + server.address().port + '/'),
+  console.log('Open Roads: Bay Area  •  http://127.0.0.1:' + server.address().port + '/'),
 )
+if (!existsSync(resolve(root, 'index.html'))) {
+  console.error('Missing dist/index.html. Run "npm ci && npm run build" first.')
+  process.exit(1)
+}
 start()

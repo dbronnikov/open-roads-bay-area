@@ -136,8 +136,12 @@ try {
     assert.equal(await page.locator('#placeName').textContent(), label)
   }
   await openMap()
-  assert.equal(await page.locator('#matches button:not(.landmark)').count(), JSON.parse(readFileSync('data/roads-manifest.json')).uniqueNames)
-  assert.equal(await page.locator('#matches .landmark').count(), places.length)
+  const region = JSON.parse(readFileSync('dist/data/regions/sierra-loop.json'))
+  const city = JSON.parse(readFileSync('dist/data/streets.json'))
+  const names = new Set(city.profiles.filter(r => !r.unnamed).map(r => r.name))
+  for (const [, , road] of region.roads) names.add(road.name)
+  assert.equal(await page.locator('#matches button:not(.landmark)').count(), names.size)
+  assert.equal(await page.locator('#matches .landmark').count(), places.length + region.anchors.length)
   await page.screenshot({ path: 'city-map.png' })
   await click('#plus')
   await click('#minus')
@@ -238,36 +242,37 @@ try {
     'Calaveras Road',
   ])
     assert(streets.has(street))
-  // Keep driving beyond the turnaround to test the actual barrier and R.
+  // This legacy replay finishes at the old map edge. Drive through the
+  // shared OSM node, then confirm R retains our outbound direction.
   await down('ArrowUp')
-  const impact = await advance(350)
+  const through = await advance(180)
   await up('ArrowUp')
-  assert(impact.bumps > 0 && impact.margin < 0, 'turnaround barrier')
+  assert(through.x > city.pad[0] + 2 && through.bumps === 0 && through.resets === 0 && through.margin < 0,
+    JSON.stringify(through))
   await press('r')
-  const downhill = await advance(3)
-  assert(downhill.speed === 0 && downhill.margin < 0 && Math.sin(downhill.yaw) < -0.5)
+  const uphill = await advance(3)
+  assert(uphill.speed === 0 && uphill.margin < 0 && Math.sin(uphill.yaw) > 0.5)
   await down('w')
-  const returning = await advance(300) // 2.5 seconds of throttle in the S2000
+  const continuing = await advance(300)
   await up('w')
-  assert(returning.x < downhill.x - 12 && returning.margin < 0)
-  console.log('Pad barrier, downhill reset and departure passed.')
+  assert(continuing.x > uphill.x + 10 && continuing.margin < 0)
+  console.log('Calaveras through drive, reset and continued climb passed.')
   // Compare the deep link with clicking the exact same footprint on the
   // atlas. Use projected world coordinates so this also catches map drift.
   const pilot = JSON.parse(readFileSync('dist/data/lots.json', 'utf8')).buildings.find(
-    (b) => b.roof != null && b.omitted !== true,
+    (b) => b.osmId === 1137095336,
   )
   assert(pilot.roof != null)
   await go('?test&building=' + pilot.osmId)
-  const buildingStreet = await page.textContent('#viewName')
-  assert(buildingStreet)
+  assert.equal(await page.textContent('#viewName'), 'Lacey Drive')
   const buildingLabel = await page.innerText('#viewInfo')
   assert.match(buildingLabel, /LIDAR ROOF/i)
   const streetView = await get()
   assert(streetView.margin < 0)
-  await page.screenshot({ path: 'building-street.png' })
+  await page.screenshot({ path: 'Lacey-Drive.png' })
   await click('#viewNow')
   assert(await page.locator('#siteIcon').isVisible())
-  await page.screenshot({ path: 'building-block.png' })
+  await page.screenshot({ path: 'Lacey-Drive-block.png' })
   await click('#viewNow')
   await click('#viewMap')
   await click('#locate')
@@ -277,7 +282,7 @@ try {
   await page.mouse.move(px, pz)
   assert(await page.locator('#buildingHover').isVisible())
   await page.mouse.click(px, pz)
-  assert.equal(await page.textContent('#placeName'), buildingStreet)
+  assert.equal(await page.textContent('#placeName'), 'Lacey Drive')
   assert.match(await page.innerText('#buildingInfo'), /Fitted roof/i)
   await page.screenshot({ path: 'building-map.png' })
   await click('#viewBuilding')
@@ -289,11 +294,11 @@ try {
   await up('w')
   assert(
     leaveHouse.speed > 9 &&
-      leaveHouse.street === buildingStreet &&
+      leaveHouse.street === 'Lacey Drive' &&
       leaveHouse.margin < 0 &&
       leaveHouse.bumps === 0,
   )
-  console.log('Representative residential building link, atlas footprint, block camera and drive-away passed.')
+  console.log('Lacey Drive link, atlas footprint, block camera and drive-away passed.')
   await page.waitForTimeout(400)
   assert.deepEqual(errors, [])
   assert.deepEqual(outside, [])
@@ -304,7 +309,7 @@ try {
     liveMph,
     preview: { buildingLabel, streetView, leaveHouse },
     openMap: { crossTown, south, travels },
-    controls: { moving, braked, slide, off, reset, reverse, verge, recovered, impact, downhill, returning },
+    controls: { moving, braked, slide, off, reset, reverse, verge, recovered, through, uphill, continuing },
     streets: [...streets],
     samples,
     report,

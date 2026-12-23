@@ -1,3 +1,10 @@
+import { rivianRear } from './rivian'
+import { etronRear } from './etron'
+import { tundraRear } from './tundra'
+import { priusRear } from './prius'
+import { z06Rear } from './z06'
+import { evo9Rear } from './evo9'
+import { crownRear } from './crown'
 import * as T from 'three'
 import type { Face } from './face'
 import { sat, smooth } from './shape'
@@ -6,13 +13,17 @@ import { sat, smooth } from './shape'
 // Bodywork continues this same line forwards across the deck.
 // prettier-ignore
 const cuts = {
-  frs:[.526,.023], s2000:[.464,.045], '135i':[.531,.028], e46:[.55,.033], e90:[.524,.025],
-  r1s:[.747,.029], z3m:[.506,.045], prius:[.741,.031], etron:[.743,.034], miata:[.503,.024],
+  frs:[.526,.023], s2000:[.464,.045], '135i':[.531,.028], e46:[.55,.033], e90:[.638,.025],
+  r1s:[.771,.029], z3m:[.506,.045], prius:[.741,.031], etron:[.764,.034], miata:[.503,.024],
   tundra:[.748,.023],
+  z06:[.83,.024],
+  evo9:[.532,.031],
+  crown:[.681,.033],
 }
 
 export function seamX(id: Face['spec']['id']) {
-  return cuts[id][0]
+  if (id === 'nsx91') return 0.736
+  return id in cuts ? cuts[id as keyof typeof cuts][0] : 0
 }
 
 // Plate and lettering share an atlas. The badges conform to the curve of the
@@ -314,26 +325,35 @@ function trim(f: Face) {
     black, chrome, tail, deep, red, glint, white, smoked, graphite,
   }
 }
-type Trim = ReturnType<typeof trim>
+export type Trim = ReturnType<typeof trim>
 
 function honda(t: Trim) {
   const { panel, line, lens, optic, pair, well, panelGap, valance, pipes, tail, red, black, chrome, white } = t
-  // AP2 lamps. The lens wraps onto the fender, with twin round reflectors
-  // and a separate clear reversing lamp below the inboard one.
+  // AP2 clear cover, separate reversing and turn-signal cups and a
+  // multi-LED stop lamp. Only the outer red optic uses the brake material.
   pair(() => {
     lens([
-      [0.444, 0.082], [0.456, 0.061], [0.49, 0.053], [0.66, 0.046], [0.798, 0.041], [0.931, 0.049],
-      [0.963, 0.074], [0.959, 0.18], [0.924, 0.221], [0.829, 0.233], [0.513, 0.241], [0.474, 0.232],
-      [0.463, 0.207],
-    ])
-    optic(0.574, 0.143, 0.077)
-    optic(0.774, 0.135, 0.081)
-    panel([[0.477, 0.193], [0.547, 0.197], [0.586, 0.22], [0.499, 0.226], [0.482, 0.216]], white, 0.026)
-    line([[0.869, 0.086], [0.95, 0.075]], 0.006, tail, 0.017)
-    line([[0.871, 0.104], [0.946, 0.095]], 0.004, red, 0.018)
-    line([[0.47, 0.069], [0.584, 0.061], [0.684, 0.057], [0.824, 0.052], [0.933, 0.062]], 0.003, t.glint, 0.018)
-    line([[0.464, 0.045], [0.45, 0.061], [0.483, 0.233], [0.507, 0.249], [0.717, 0.254], [0.937, 0.246]])
-    t.reflector(0.81, 0.482, 0.153, -0.025)
+      [.446,.074],[.457,.059],[.485,.052],[.706,.04],[.829,.038],[.929,.048],[.966,.071],
+      [.966,.171],[.938,.208],[.884,.224],[.801,.231],[.516,.236],[.486,.222],[.463,.177],
+    ], t.smoked)
+    panel([[.458,.077],[.489,.064],[.773,.05],[.922,.06],[.951,.079],[.948,.178],
+      [.887,.21],[.818,.217],[.518,.225],[.482,.196]], t.graphite, .016)
+    for (const [x,y,r] of [[.519,.149,.042],[.642,.138,.059]]) {
+      t.disk(x,y,r+.006,black,.018)
+      t.disk(x,y,r,t.graphite,.02)
+      t.ring(x,y,r-.003,chrome,.004,.022)
+      t.ring(x,y,r*.73,chrome,.002,.023)
+      t.disk(x,y,r*.52,chrome,.024)
+      if (x>.6) t.disk(x,y,.018,new T.MeshBasicMaterial({color:'#ed9237'}),.026)
+      else t.disk(x,y,.016,white,.026)
+    }
+    optic(.808,.135,.085)
+    t.ring(.808,.135,.083,t.red,.004,.026)
+    t.ring(.808,.135,.031,tail,.005,.03)
+    panel([[.917,.076],[.958,.082],[.951,.165],[.926,.18],[.91,.173]],red,.023)
+    for(const v of [.098,.126]) line([[.925,v],[.948,v]],.005,t.glint,.027)
+    line([[.472,.067],[.629,.054],[.803,.047],[.926,.056]],.003,white,.021)
+    line([[.464,.045],[.444,.069],[.471,.222],[.506,.247],[.782,.246],[.966,.25]])
   })
   panelGap([[0.319, 0.257], [0.392, 0.249], [0.474, 0.231]])
   // Chrome H on a dark rounded shield.
@@ -345,9 +365,9 @@ function honda(t: Trim) {
   )
   line([[-0.018, 0.141], [0.018, 0.141]], 0.005, chrome, 0.019)
   well(0.399, 0.335, false)
-  valance(0.85, 0.128, [0.36])
-  for (const s of [-1, 1]) pipes(s * 0.665, 1, 0.054, 1.14)
-  return [0.685, 0.143]
+  valance(.875,.109,[.323])
+  for (const s of [-1, 1]) pipes(s*.686,1,.051,1.37)
+  return [.808,.135]
 }
 
 function scion(t: Trim) {
@@ -372,7 +392,13 @@ function scion(t: Trim) {
     )
     panel([[0.421, 0.122], [0.558, 0.096], [0.538, 0.171], [0.43, 0.16]], white, 0.019)
     line([[0.468, 0.124], [0.553, 0.111]], 0.005, chrome, 0.021)
-    optic(0.672, 0.144, 0.091)
+    // Clear FR-S bowl with a single ruby annulus and small individual emitters.
+    optic(.672,.144,.091)
+    ring(.672,.144,.092,chrome,.004,.023)
+    ring(.672,.144,.038,t.tail,.005,.031)
+    disk(.672,.144,.021,red,.032)
+    for (const y of [.125,.139,.153])
+      line([[.442,y],[.522,y-.012]],.002,t.smoked,.023)
     line([[0.745, 0.082], [0.814, 0.09], [0.933, 0.107]], 0.008, red, 0.021)
     line([[0.757, 0.099], [0.845, 0.109], [0.92, 0.119]], 0.004, t.tail, 0.021)
     line([[0.585, 0.072], [0.526, 0.023]], 0.0038, black, 0.006)
@@ -417,7 +443,16 @@ function mazda(t: Trim) {
       0.017,
     )
     line([[0.715, 0.158], [0.822, 0.135], [0.916, 0.107]], 0.005, t.tail, 0.021)
-    optic(0.606, 0.144, 0.085, true)
+    // Narrow ND wing tapering out of the ring, with the clear centre
+    // inset behind a dark reveal and a thin polished rim.
+    disk(.606,.144,.088,black,.018)
+    ring(.606,.144,.076,t.red,.011,.021)
+    ring(.606,.144,.064,t.tail,.011,.024)
+    ring(.606,.144,.044,chrome,.004,.025)
+    disk(.606,.144,.038,t.smoked,.026)
+    disk(.606,.144,.026,t.white,.029)
+    line([[.699,.094],[.804,.087],[.958,.055]],.004,t.red,.022)
+    line([[.707,.131],[.778,.119],[.905,.092]],.003,t.white,.023)
     line([
       [0.503, 0.024], [0.473, 0.118], [0.478, 0.167], [0.521, 0.217], [0.593, 0.245], [0.772, 0.222],
       [0.94, 0.184],
@@ -474,33 +509,23 @@ function bmw(f: Face, t: Trim) {
   well(plate, z3 ? 0.275 : 0.316)
   if (z3) {
     pair(() => {
+      // The E36/8 hatch cuts into the top half of each lamp. The
+      // outer red section continues around the side of the quarter.
       lens([
-        [0.466, 0.133], [0.502, 0.097], [0.612, 0.062], [0.742, 0.053], [0.897, 0.075], [0.964, 0.108],
-        [0.957, 0.209], [0.896, 0.242], [0.633, 0.253], [0.523, 0.238], [0.472, 0.198],
+        [0.398,0.178],[0.423,0.154],[0.531,0.154],[0.538,0.09],[0.71,0.084],
+        [0.856,0.092],[0.967,0.119],[0.967,0.267],[0.832,0.279],[0.432,0.279],[0.401,0.264],
       ])
-      panel(
-        [
-          [0.491, 0.128], [0.604, 0.081], [0.733, 0.066], [0.883, 0.085], [0.944, 0.111], [0.941, 0.14],
-          [0.496, 0.152],
-        ],
-        white,
-        0.017,
-      )
-      line([[0.546, 0.124], [0.685, 0.107], [0.859, 0.117]], 0.006, chrome, 0.021)
-      line([[0.517, 0.188], [0.688, 0.178], [0.909, 0.171]], 0.015, tail, 0.019)
-      line([[0.579, 0.22], [0.831, 0.214], [0.935, 0.199]], 0.006, tail, 0.019)
-      line([[0.506, 0.045], [0.483, 0.106], [0.459, 0.213], [0.447, 0.352], [0.417, 0.377]])
+      panel([[0.55,0.102],[0.721,0.095],[0.847,0.106],[0.899,0.145],[0.55,0.147]],white,0.017)
+      line([[0.428,0.195],[0.504,0.195]],0.01,smoked,0.019)
+      for (const y of [0.177,0.199,0.222,0.245])
+        line([[0.548,y],[0.813,y-0.003],[0.91,y-0.008]],0.0065,tail,0.02)
+      line([[0.533,0.001],[0.536,0.09],[0.53,0.151],[0.407,0.155],[0.394,0.275],[0.368,0.332]])
     })
-    panelGap([[0.358, 0.386], [0.416, 0.377]])
-    line(
-      symmetric([[0.669, 0.399], [0.934, 0.367]]),
-      0.004,
-      black,
-      0.007,
-    )
+    panelGap([[0.297,0.337],[0.367,0.332]])
+    line(symmetric([[0.67,0.352],[0.954,0.323]]),0.004,black,0.007)
     valance(0.838, 0.133, [0.398])
     for (const s of [-1, 1]) pipes(s * 0.612, 2, 0.046)
-    return [0.715, 0.164]
+    return [0.743, 0.209]
   }
   pair(() => {
     if (e46) {
@@ -544,271 +569,51 @@ function bmw(f: Face, t: Trim) {
       line([[0.546, 0.276], [0.816, 0.278], [0.947, 0.253]])
       t.reflector(0.813, 0.557, 0.173, -0.021)
     } else {
-      // E90 LCI light guides continue across the trunk gap.
-      lens([[0.33, 0.135], [0.54, 0.116], [0.573, 0.245], [0.364, 0.228], [0.339, 0.203]], deep)
-      lens(
-        [
-          [0.55, 0.115], [0.662, 0.103], [0.725, 0.073], [0.871, 0.066], [0.966, 0.094], [0.959, 0.198],
-          [0.883, 0.24], [0.765, 0.257], [0.581, 0.245],
-        ],
-        deep,
-      )
-      panel([[0.352, 0.144], [0.516, 0.131], [0.523, 0.16], [0.364, 0.178]], white, 0.018)
-      panel([[0.587, 0.135], [0.755, 0.089], [0.936, 0.102], [0.938, 0.12], [0.599, 0.158]], red, 0.016)
-      for (let i = 0; i < 2; i++) {
-        const y = 0.193 + 0.025 * i
-        line([[0.379, y - 0.005], [0.551, y + 0.005]], 0.008, tail, 0.02)
-        line([[0.591, y + 0.005], [0.778, y + 0.004], [0.865, y - 0.008], [0.941, y - 0.041]], 0.009, tail, 0.02)
+      // LCI sedan. The trunk shut line leans in at the bottom. The outer
+      // lens rises above the lid segment and wraps around the fender.
+      lens([[0.382, 0.143], [0.602, 0.109], [0.549, 0.276], [0.468, 0.268], [0.434, 0.25]])
+      lens([
+        [0.61, 0.108], [0.634, 0.066], [0.73, 0.057], [0.799, 0.069], [0.921, 0.13],
+        [0.966, 0.181], [0.966, 0.264], [0.947, 0.286], [0.557, 0.278],
+      ])
+      panel([[0.427, 0.16], [0.565, 0.146], [0.56, 0.167], [0.439, 0.178]], white, 0.018)
+      panel([[0.619, 0.155], [0.65, 0.081], [0.746, 0.074], [0.898, 0.14], [0.75, 0.145]], deep, 0.018)
+      for (let i = 0; i < 6; i++) {
+        const x = 0.654 + 0.035 * i
+        const y = 0.107 + Math.max(0, x - 0.729) * 0.202
+        line([[x, y], [x + 0.013, y]], 0.005, red, 0.023)
+        line([[x, y + 0.02], [x + 0.012, y + 0.02]], 0.005, red, 0.023)
       }
-      line([[0.524, 0.025], [0.545, 0.113], [0.577, 0.252], [0.527, 0.376], [0.456, 0.401]])
-      line([[0.573, 0.266], [0.741, 0.27], [0.931, 0.232]])
-      t.reflector(0.78, 0.578, 0.208, -0.015)
+      for (let i = 0; i < 3; i++) {
+        const y = 0.188 + 0.029 * i
+        line([[0.439 + i * 0.013, y + 0.009], [0.564 - i * 0.009, y]], 0.007, tail, 0.02)
+        line([[0.603 - 0.01 * i, y], [0.75, y - 0.01], [0.874, y - 0.01], [0.945, y + 0.004]], 0.009, tail, 0.02)
+      }
+      line([[0.638, 0.025], [0.606, 0.107], [0.551, 0.279], [0.501, 0.364], [0.456, 0.401]])
+      line([[0.958, 0.287], [0.97, 0.3]])
+      t.reflector(0.827, 0.586, 0.143, -0.009)
     }
   })
   panelGap([[0.366, cab ? 0.43 : e46 ? 0.399 : 0.409], [0.46, cab ? 0.418 : e46 ? 0.396 : 0.401]])
+  if (id === 'e90') {
+    // Narrow central grille over the quad outlets.
+    const opening = symmetric([[0.374, 0.594], [0.405, 0.645], [0.387, 0.668], [0.355, 0.676]])
+    panel(opening, black, 0.012)
+    line(opening, 0.005, t.graphite, 0.016)
+    for (const v of [0.617, 0.642, 0.663])
+      line([[-0.37, v], [0.37, v]], 0.0035, t.graphite, 0.017)
+    valance(0.729, 0.134)
+    for (const s of [-1, 1]) pipes(s * 0.33, 2, 0.042)
+    return [0.757, 0.196]
+  }
   valance(cab ? 0.84 : e46 ? 0.708 : 0.874, cab ? 0.149 : e46 ? 0.128 : 0.18, e46 ? [] : [0.18, 0.539])
   if (cab) pipes(-0.615, 2, 0.046)
   else for (const s of [-1, 1]) pipes(s * (e46 ? 0.31 : 0.353), 2, 0.046)
   return [0.719, e46 ? 0.183 : 0.172]
 }
 
-function rivian(t: Trim) {
-  const { panel, line, pair, well, panelGap, badge, h, black, chrome, red, tail, glint, deep, graphite, white } = t
-  const strip = symmetric([[0.84, 0.082], [0.941, 0.091], [0.962, 0.113], [0.962, 0.173], [0.941, 0.188], [0.84, 0.203]])
-  panel(strip, black, 0.011)
-  panel(inset(strip, 0.992, 0.869), deep, 0.016)
-  panel(inset(strip, 0.989, 0.59), red, 0.02)
-  panel(inset(strip, 0.982, 0.407), tail, 0.024)
-  line(
-    symmetric([[0.819, 0.13], [0.938, 0.135]]),
-    0.005,
-    glint,
-    0.03,
-  )
-  pair(() => {
-    line([[0.747, 0.029], [0.773, 0.084], [0.773, 0.204], [0.76, 0.537], [0.731, 0.597]])
-    line([[0.775, 0.099], [0.775, 0.192]], 0.004, black, 0.031)
-    line([[0.815, 0.186], [0.896, 0.178]], 0.004, white, 0.02)
-    t.reflector(0.845, 0.636, 0.155)
-  })
-  badge('R  I  V  I  A  N', 0, 0.304, 0.56, 0.069, false)
-  badge('R1S', -0.566, 0.525, 0.128, 0.059, false)
-  badge('Q U A D', 0.55, 0.518, 0.125, 0.038, false)
-  line(
-    [[0.492, 0.546], [0.605, 0.546]],
-    0.003,
-    new T.MeshBasicMaterial({ color: '#58cee3' }),
-    0.016,
-  )
-  panelGap([[0.635, 0.601], [0.733, 0.597]])
-  panel(
-    symmetric([[0.733, 0.665], [0.946, 0.63], [0.944, h - 0.022], [0.687, h - 0.01]]),
-    graphite,
-  )
-  panel(
-    symmetric([[0.45, 0.814], [0.744, 0.769], [0.84, 0.809], [0.782, 0.865], [0.506, 0.898]]),
-    chrome,
-    0.014,
-  )
-  pair(() => {
-    for (let i = 0; i < 3; i++) {
-      const x = 0.346 + 0.113 * i
-      line([[x, 0.835], [x + 0.016, 0.866]], 0.007, black, 0.019)
-    }
-  })
-  well(0.746, 0.247, false)
-  return [0.712, 0.142]
-}
-
-function audi(t: Trim) {
-  const { panel, line, lens, pair, well, panelGap, badge, ring, h, black, chrome, red, tail, glint, deep, graphite, smoked } = t
-  panel(
-    symmetric([[0.78, 0.099], [0.763, 0.171]]),
-    black,
-  )
-  panel(
-    symmetric([[0.776, 0.118], [0.76, 0.161]]),
-    red,
-    0.011,
-  )
-  line([[-0.677, 0.137], [0.677, 0.137]], 0.009, tail, 0.018)
-  pair(() => {
-    lens(
-      [
-        [0.363, 0.105], [0.508, 0.083], [0.721, 0.056], [0.927, 0.067], [0.964, 0.091], [0.956, 0.174],
-        [0.87, 0.203], [0.711, 0.23], [0.596, 0.201], [0.421, 0.182], [0.372, 0.157],
-      ],
-      deep,
-    )
-    line([[0.409, 0.153], [0.56, 0.175], [0.717, 0.2], [0.871, 0.177], [0.936, 0.153]], 0.009, tail, 0.017)
-    line([[0.49, 0.107], [0.697, 0.079], [0.891, 0.088]], 0.005, red, 0.017)
-    for (let i = 0; i < 8; i++) {
-      const x = 0.569 + i * 0.047,
-        y = 0.123 + Math.abs(i - 3) * 0.003
-      line([[x + 0.021, y - 0.027], [x, y + 0.019]], 0.009, tail, 0.021)
-      line([[x + 0.02, y - 0.024], [x + 0.011, y - 0.011]], 0.003, glint, 0.031)
-    }
-    line(
-      [[0.743, 0.034], [0.747, 0.056], [0.749, 0.225], [0.715, 0.441], [0.664, 0.522], [0.612, 0.545]],
-      0.004,
-      black,
-      0.031,
-    )
-    t.reflector(0.784, 0.612, 0.224, -0.033)
-  })
-  for (let i = -1.5; i <= 1.5; i++) ring(i * 0.058, 0.059, 0.035, chrome, 0.005, 0.013)
-  badge('e-tron', -0.486, 0.476, 0.173)
-  badge('quattro', 0.487, 0.473, 0.124, 0.035)
-  well(0.35, 0.335)
-  panelGap([[0.474, 0.555], [0.613, 0.544]])
-  panel(
-    symmetric([[0.69, h - 0.204], [0.964, h - 0.247], [0.93, h - 0.043], [0.74, h - 0.011]]),
-    graphite,
-  )
-  line(
-    symmetric([[0.62, h - 0.181], [0.925, h - 0.226]]),
-    0.015,
-    chrome,
-    0.019,
-  )
-  panel(
-    symmetric([[0.5, h - 0.096], [0.741, h - 0.143], [0.91, h - 0.146], [0.82, h - 0.061], [0.46, h - 0.031]]),
-    chrome,
-    0.014,
-  )
-  pair(() => {
-    panel(
-      [[0.473, h - 0.089], [0.714, h - 0.124], [0.825, h - 0.127], [0.763, h - 0.095], [0.551, h - 0.065]],
-      black,
-      0.02,
-    )
-    line([[0.532, h - 0.089], [0.768, h - 0.115]], 0.004, smoked, 0.028)
-  })
-  return [0.742, 0.15]
-}
-
-function prius(t: Trim) {
-  const { panel, line, lens, pair, well, panelGap, badge, black, chrome, white, red, tail, glint, graphite } = t
-  // Lower fixed pane under the horizontal rear spoiler.
-  panel(
-    symmetric([[0.739, 0.019], [0.687, 0.179], [0.637, 0.186]]),
-    black,
-    0.01,
-  )
-  panel(
-    symmetric([[0.705, 0.047], [0.662, 0.152], [0.398, 0.16]]),
-    graphite,
-    0.013,
-  )
-  line(
-    symmetric([[0.702, 0.174], [0.683, 0.19]]),
-    0.006,
-    chrome,
-    0.017,
-  )
-  t.toyota(0.196, true)
-  well(0.39, 0.337)
-  badge('TOYOTA', -0.461, 0.447, 0.132, 0.044, false)
-  badge('PRIUS', 0.472, 0.444, 0.152, 0.053)
-  pair(() => {
-    lens(
-      [
-        [0.741, 0.031], [0.864, 0.05], [0.921, 0.094], [0.957, 0.291], [0.947, 0.396], [0.894, 0.43],
-        [0.721, 0.432], [0.696, 0.34], [0.687, 0.174],
-      ],
-      chrome,
-    )
-    panel([[0.752, 0.058], [0.864, 0.084], [0.89, 0.146], [0.706, 0.2]], red, 0.019)
-    for (let i = 0; i < 4; i++) {
-      const x = 0.727 + i * 0.039
-      line([[x, 0.178 - i * 0.012], [x + 0.006, 0.124 - i * 0.009]], 0.01, tail, 0.023)
-    }
-    line([[0.729, 0.229], [0.906, 0.169]], 0.015, white, 0.022)
-    line([[0.73, 0.299], [0.918, 0.26]], 0.009, white, 0.022)
-    panel([[0.734, 0.336], [0.93, 0.303], [0.92, 0.395], [0.744, 0.409]], red, 0.018)
-    line([[0.757, 0.361], [0.904, 0.343]], 0.012, tail, 0.025)
-    line([[0.748, 0.389], [0.911, 0.373]], 0.004, glint, 0.023)
-    line([[0.719, 0.429], [0.655, 0.536], [0.624, 0.56]])
-    t.reflector(0.823, 0.675, 0.134, -0.034)
-  })
-  panelGap([[0.566, 0.561], [0.631, 0.558]])
-  t.valance(0.891, 0.09)
-  return [0.838, 0.237]
-}
-
-function tundra(t: Trim) {
-  const { panel, line, lens, pair, well, panelGap, badge, disk, h, black, chrome, white, tail, glint, graphite, smoked } = t
-  pair(() => {
-    lens([
-      [0.766, 0.061], [0.855, 0.048], [0.933, 0.079], [0.963, 0.133], [0.958, 0.495], [0.939, 0.552],
-      [0.771, 0.567], [0.759, 0.538],
-    ])
-    panel([[0.791, 0.094], [0.921, 0.113], [0.934, 0.233], [0.812, 0.219]], t.deep, 0.019)
-    panel([[0.791, 0.246], [0.939, 0.267], [0.938, 0.351], [0.794, 0.338]], chrome, 0.018)
-    line([[0.815, 0.293], [0.92, 0.303]], 0.017, white, 0.022)
-    for (const y of [0.119, 0.163, 0.204, 0.396, 0.438, 0.479]) {
-      line([[0.822, y], [0.912, y + 0.014]], 0.014, tail, 0.024)
-      line([[0.821, y - 0.009], [0.909, y + 0.005]], 0.004, glint, 0.038)
-    }
-    line([[0.748, 0.023], [0.749, 0.565], [0.721, 0.593]])
-  })
-  line(
-    symmetric([[0.622, 0.061], [0.737, 0.084]]),
-    0.006,
-    graphite,
-    0.01,
-  )
-  panelGap([[0.632, 0.6], [0.722, 0.593]])
-  panel(
-    symmetric([[0.137, 0.092], [0.156, 0.108], [0.143, 0.183], [0.098, 0.201]]),
-    black,
-    0.018,
-  )
-  line([[-0.106, 0.128], [0.106, 0.128]], 0.017, graphite, 0.032)
-  line([[-0.091, 0.117], [0.091, 0.117]], 0.004, smoked, 0.049)
-  disk(0.119, 0.156, 0.013, chrome, 0.027)
-  disk(0.119, 0.156, 0.008, black, 0.03)
-  t.toyota(0.265)
-  badge('T U N D R A', 0, 0.461, 0.762, 0.111, false)
-  badge('4×4', 0.589, 0.527, 0.131, 0.062)
-  panel(
-    symmetric([[0.76, 0.624], [0.958, 0.61], [0.953, 0.848], [0.731, 0.909], [0.31, 0.941]]),
-    graphite,
-  )
-  line(
-    symmetric([[0.74, 0.628], [0.942, 0.617]]),
-    0.017,
-    black,
-    0.019,
-  )
-  pair(() => {
-    panel([[0.294, 0.664], [0.94, 0.656], [0.936, 0.824], [0.747, 0.856], [0.323, 0.864]], chrome, 0.012)
-    line([[0.32, 0.677], [0.906, 0.667]], 0.008, white, 0.017)
-    for (const x of [0.389, 0.825]) {
-      disk(x, 0.765, 0.021, black, 0.018)
-      disk(x, 0.765, 0.013, smoked, 0.022)
-    }
-  })
-  well(0.758, 0.258, false)
-  panel(
-    symmetric([[0.31, h - 0.106], [0.924, h - 0.165], [0.906, h - 0.048], [0.68, h - 0.012]]),
-    black,
-    0.009,
-  )
-  panel(
-    symmetric([[0.064, h - 0.105], [0.064, h - 0.005]]),
-    smoked,
-    0.016,
-  )
-  panel(
-    symmetric([[0.044, h - 0.09], [0.044, h - 0.013]]),
-    black,
-    0.021,
-  )
-  return [0.867, 0.236]
-}
-
 export function addRear(f: Face): [number, number] {
+  if (f.spec.id === 'sti04' || f.spec.id === 'gt310' || f.spec.id === 'nsx91') throw Error('Integrated rear fascia')
   const first = f.body.children.length
   const [seam, endY] = cuts[f.spec.id]
   for (const s of [-1, 1]) {
@@ -826,14 +631,17 @@ export function addRear(f: Face): [number, number] {
     frs: scion,
     s2000: honda,
     miata: mazda,
-    r1s: rivian,
-    etron: audi,
-    tundra,
-    prius,
+    r1s: (trim: Trim) => rivianRear(f, trim),
+    etron: (trim: Trim) => etronRear(f, trim),
+    tundra: (trim: Trim) => tundraRear(f, trim),
+    prius: (trim: Trim) => priusRear(f, trim),
     e46: m,
     e90: m,
     '135i': m,
     z3m: m,
+    z06: (trim: Trim) => z06Rear(f, trim),
+    evo9: (trim: Trim) => evo9Rear(f, trim),
+    crown: (trim: Trim) => crownRear(f, trim),
   }
   const [x, y] = builders[f.spec.id](t)
   t.shade(f.body.children.slice(first))

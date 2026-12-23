@@ -1,14 +1,17 @@
 {
-  "name": "open-roads-bay-area",
+  "name": "milpitas-after-hours",
   "version": "3.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "start": "node scripts/serve.mjs",
     "bake": "node scripts/bake.mjs",
     "build": "tsc --noEmit && vite build",
-    "test": "node scripts/check.mjs && node scripts/city-check.mjs && node scripts/building-check.mjs && node scripts/parking-check.mjs && node scripts/freeway-check.mjs && node scripts/controls-check.mjs && node scripts/commerce-check.mjs && node scripts/rail-check.mjs",
+    "test": "node scripts/check.mjs && node scripts/city-check.mjs && node scripts/building-check.mjs && node scripts/parking-check.mjs && node scripts/freeway-check.mjs && node scripts/controls-check.mjs && node scripts/commerce-check.mjs && node scripts/rail-check.mjs && node scripts/physical-signs-check.mjs && node scripts/signs-check.mjs",
     "smoke:controls": "node scripts/controls-smoke.mjs",
     "smoke:freeway": "node scripts/freeway-smoke.mjs",
     "smoke:parking": "node scripts/parking-smoke.mjs",
@@ -17,7 +20,15 @@
     "smoke:mobile": "node scripts/mobile-smoke.mjs",
     "smoke:commerce": "node scripts/commerce-smoke.mjs",
     "smoke:city-hall": "node scripts/city-hall-smoke.mjs",
-    "smoke:rail": "node scripts/rail-smoke.mjs"
+    "smoke:rail": "node scripts/rail-smoke.mjs",
+    "smoke:handbrake": "node scripts/handbrake-smoke.mjs",
+    "smoke:library": "node scripts/library-smoke.mjs",
+    "smoke:interchange": "node scripts/interchange.mjs preview drive",
+    "test:race": "node scripts/race-course.mjs && node scripts/race-rules.mjs && node scripts/race-records.mjs",
+    "smoke:race": "node scripts/race-browser.mjs && node scripts/race-touch.mjs",
+    "test:handling": "node scripts/barrier-check.mjs sim && node scripts/handling-check.mjs",
+    "smoke:signs": "node scripts/signs-smoke.mjs ../verification/signs",
+    "smoke:cockpit": "node scripts/cockpit-signals.mjs ../verification/cockpits"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",
