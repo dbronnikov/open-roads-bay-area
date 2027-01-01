@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { STRIDE } from './map'
 import { treeGeo } from './trees'
+import { createArchitecturalMaterial, createFoliageMaterial } from './lookdev'
 function roof(hip: boolean) {
   const a = hip ? 0.27 : 0.5
   const geometry = new T.BufferGeometry()
@@ -39,9 +40,25 @@ export type Add = (
 type Instance = { model: T.Matrix4; col: T.Color }
 const span = 192
 const id = (x: number, z: number) => Math.floor(x / span) + STRIDE * Math.floor(z / span)
-const brick = new T.MeshLambertMaterial({ side: T.DoubleSide }),
+const brick = createArchitecturalMaterial({ vertexColors: false, side: T.DoubleSide }),
   litMat = new T.MeshBasicMaterial(),
-  leaves = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
+  leaves = createFoliageMaterial()
+
+function applyShadowFlags(o: T.Object3D) {
+  o.traverse((child) => {
+    if (child.userData?.noShadow) return
+    if (child instanceof T.Mesh && !(child instanceof T.Sprite)) {
+      const mats = Array.isArray(child.material) ? child.material : [child.material]
+      const opaqueLit = mats.every(
+        (m) => m && !m.transparent && !(m instanceof T.MeshBasicMaterial) && !(m instanceof T.ShaderMaterial),
+      )
+      if (opaqueLit) {
+        child.castShadow = true
+        child.receiveShadow = true
+      }
+    }
+  })
+}
 export class Batches {
   parts = new Map<string, { geo: T.BufferGeometry; mat: T.Material }>()
   cells = new Map<number, { x: number; z: number; group: T.Group; pieces: Map<string, Instance[]> }>()
@@ -78,6 +95,7 @@ export class Batches {
     return this.cells.get(key)!
   }
   attach(o: T.Object3D) {
+    applyShadowFlags(o)
     this.cell(o.position.x, o.position.z).group.add(o)
   }
   put(form: string, color: string) {
@@ -128,6 +146,10 @@ export class Batches {
           mesh.setMatrixAt(i, model)
           mesh.setColorAt(i, col)
         })
+        if (mat !== litMat && !mat.transparent) {
+          mesh.castShadow = true
+          mesh.receiveShadow = true
+        }
         mesh.computeBoundingSphere()
         group.add(mesh)
       }

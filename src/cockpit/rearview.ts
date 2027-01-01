@@ -163,7 +163,9 @@ export function driverMirror(
     const previous = renderer.getRenderTarget()
     renderer.getViewport(viewport)
     const visible = cabin.visible
+    const prevShadowAuto = renderer.shadowMap.autoUpdate
     try {
+      renderer.shadowMap.autoUpdate = false
       cabin.visible = false
       sky(rear)
       renderer.setRenderTarget(target!)
@@ -173,6 +175,7 @@ export function driverMirror(
         active = true
       }
     } finally {
+      renderer.shadowMap.autoUpdate = prevShadowAuto
       renderer.setRenderTarget(previous)
       // r180 floors the viewport on a target switch but rounds it on resize.
       // Reapply the logical viewport to preserve fractional pixel ratios.

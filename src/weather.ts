@@ -22,6 +22,7 @@ export function createWeather(
   hemi: T.HemisphereLight,
   night = false,
   daylight = false,
+  onWetness?: (wetness: number, envScale: number) => void,
 ): WeatherController {
   const origFog = scene.fog instanceof T.FogExp2 ? { color: scene.fog.color.clone(), density: scene.fog.density } : null
   const origBg = scene.background instanceof T.Color ? scene.background.clone() : null
@@ -154,8 +155,11 @@ export function createWeather(
       hemi.groundColor.copy(origHemi.ground)
       hemi.intensity = origHemi.intensity
       if (groundFogRef && origGroundFog) groundFogRef.copy(origGroundFog)
+      onWetness?.(0, 1)
       return
     }
+
+    onWetness?.(isRain ? 0.92 : isWet ? 0.68 : 0, isRain ? 0.72 : 0.88)
 
     const fogMix = isRain ? 0.68 : 0.36
     const fogTarget = isRain ? rainFogTint : wetFogTint

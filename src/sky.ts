@@ -66,6 +66,7 @@ const atmosphere = /* glsl */ `
   varying vec3 viewRay;
   uniform vec3 toSun;
   uniform bool afterDark;
+  uniform bool daylightSky;
   uniform sampler2D ridges;
   uniform sampler2D noiseMap;
 
@@ -98,6 +99,36 @@ const atmosphere = /* glsl */ `
     float px = max(.00015, fwidth(h));
     vec3 fog = vec3(.741, .580, .682);
     vec3 peaks = texture2D(ridges, vec2(u, .5)).rgb * .2;
+
+    if (daylightSky) {
+      vec3 dayFog = vec3(.655, .753, .875);
+      vec3 daySun = normalize(vec3(.52, .76, -.39));
+      float dSun = length(d - daySun);
+      float dayGlow = exp(-4.8 * dSun);
+      vec3 sky = mix(dayFog, vec3(.525, .712, .918), smoothstep(.01, .16, h));
+      sky = mix(sky, vec3(.318, .556, .875), smoothstep(.12, .42, h));
+      sky = mix(sky, vec3(.195, .412, .776), smoothstep(.38, .88, h));
+      sky += vec3(.22, .19, .12) * dayGlow * smoothstep(-.02, .15, h);
+      sky += vec3(.95, .92, .80) * exp(-42. * max(dSun - .028, 0.));
+      sky = mix(vec3(1., .99, .94), sky, smoothstep(.026 - px, .026 + px, dSun));
+
+      // Soft high Bay Area cirrus wisps
+      vec2 p = vec2(u * 48., (h + .005 * sin(u * 31.416) + .018 * d.x) * 76.);
+      p.x += h * 11.;
+      float cloud = cloudDensity(p);
+      float coverage = smoothstep(.645, .82, cloud) * smoothstep(.05, .18, h) * (1. - smoothstep(.35, .68, h));
+      sky = mix(sky, vec3(.96, .97, .99), coverage * .42);
+
+      // Atmospheric sunlit distant ranges outside the surveyed east foothills
+      vec3 clearSky = sky;
+      vec3 farRidge = vec3(.575, .668, .792);
+      vec3 midRidge = vec3(.495, .585, .695);
+      vec3 nearRidge = vec3(.435, .512, .572);
+      sky = mix(sky, farRidge, smoothstep(-px, px, peaks.r - h));
+      sky = mix(sky, midRidge, smoothstep(-px, px, peaks.g - h));
+      sky = mix(sky, nearRidge, smoothstep(-px, px, peaks.b - h));
+      return mix(dayFog, mix(clearSky, sky, painted), smoothstep(-.006, .062, h));
+    }
 
     if (afterDark) {
       vec3 air = vec3(.20,.216,.325);
@@ -191,6 +222,7 @@ export function makeSky(scene: THREE.Scene, hills: THREE.BufferGeometry, dayligh
     uniforms: {
       toSun: { value: sun },
       afterDark: { value: night },
+      daylightSky: { value: daylight },
       ridges: { value: makeRidges() },
       noiseMap: { value: texture },
     },

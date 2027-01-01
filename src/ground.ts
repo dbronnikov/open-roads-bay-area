@@ -40,6 +40,7 @@ import { paintShell } from './calaverasShellSite'
 import { paintParking } from './parkingScene'
 import { drivewayFlare } from './parking'
 import { montagueDecks, montagueShade } from './montague880'
+import { lookdevUniforms, patchDirectionalShadowFade } from './lookdev'
 import * as T from 'three'
 import type { Vehicle } from './vehicles'
 import { Terrain, local, type Point, type Road, type Lot } from './map'
@@ -138,12 +139,12 @@ function tileTexture(
   for (const [u, v, r, yaw, halfWidth] of decor.shadows) {
     if (!near(u, v, r)) continue
     if (halfWidth) {
-      // Long contact shadow with a soft outer edge, aligned to the chassis.
+      // Tight chassis undercarriage contact AO aligned to parked vehicles.
       ctx.save()
       ctx.translate(u, v)
       ctx.rotate(yaw)
-      ctx.fillStyle = 'rgba(13,12,34,.28)'
-      for (const pad of [0.36, 0.13, -0.08]) {
+      ctx.fillStyle = 'rgba(13,12,34,.22)'
+      for (const pad of [0.28, 0.08, -0.1]) {
         const w = halfWidth + pad,
           d = r - 0.22 + pad
         ctx.beginPath()
@@ -153,9 +154,11 @@ function tileTexture(
       ctx.restore()
       continue
     }
-    ctx.fillStyle = 'rgba(18,18,43,.35)'
+    // Soft ground-contact AO smudge under trees & foundations; crisp directional
+    // shadows come from the live 3D shadow map.
+    ctx.fillStyle = 'rgba(18,18,43,.15)'
     ctx.beginPath()
-    ctx.ellipse(u, v, r, 0.7 * r, 0, 0, 2 * Math.PI)
+    ctx.ellipse(u, v, r * 0.78, 0.58 * r, 0, 0, 2 * Math.PI)
     ctx.fill()
   }
   const groundRoads = profiles.filter(
@@ -519,11 +522,15 @@ export function ground(
   // foreground without retaining large textures for every visible tile.
   const detail = { value: null as T.CanvasTexture | null },
     origin = { value: new T.Vector2(-1e6, -1e6) }
-  const tiles = new Map<number, { mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; res: number }>()
-  const fogColor = scene.fog?.color.clone() ?? new T.Color(fog)
-  const night = new URLSearchParams(location.search).has('night') && !location.search.includes('daylight')
+  const tiles = new Map<
+    number,
+    { mesh: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>; res: number; surfaceUniform: { value: T.CanvasTexture } }
+  >()
+  const fogColor = scene.fog instanceof T.FogExp2 ? scene.fog.color : new T.Color(fog)
+  const daylight = location.search.includes('daylight')
+  const night = new URLSearchParams(location.search).has('night') && !daylight
   const updateLaguna = lagunaWalk(scene, map, flats, roadLights, grain, night)
-  const updateMilmont = milmontChannel(scene, map, grain, roadLights, night, location.search.includes('daylight'), mobile)
+  const updateMilmont = milmontChannel(scene, map, grain, roadLights, night, daylight, mobile)
   let updateFelter = map.data.corridor ? felterBanks(scene, map, grain, roadLights, night) : undefined
   let hills = map.data.corridor ? vista(scene, map, fogColor) : undefined
   const release = (t: T.CanvasTexture) => {
@@ -564,82 +571,273 @@ export function ground(
   }
   const create = (x: number, z: number, res: number) => {
     const geometry = shape(x, z, res)
-    const material = new T.ShaderMaterial({
-      uniforms: {
+    const surfaceUniform = { value: surface(x, z, res) }
+    const material = new T.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.82,
+      metalness: 0.02,
+      envMapIntensity: 0.85,
+      fog: true,
+    })
+    material.customProgramCacheKey = () => `ld-ground-${night ? 'n' : daylight ? 'd' : 's'}`
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, {
         detail,
         origin,
-        surface: { value: surface(x, z, res) },
+        surface: surfaceUniform,
         grain: { value: grain },
+        uSurfaceNoise: lookdevUniforms.uSurfaceNoise,
+        uWetness: lookdevUniforms.uWetness,
+        uShadowCenter: lookdevUniforms.uShadowCenter,
+        uShadowRadius: lookdevUniforms.uShadowRadius,
+        uDaylight: lookdevUniforms.uDaylight,
+        uNight: lookdevUniforms.uNight,
         ...roadLights,
         ...habitat.uniforms,
         fogCol: { value: fogColor },
         strength: hills?.strength ?? { value: 0 },
-      },
-      vertexShader: `
-    attribute vec3 opening, distant;
-    varying vec3 ridge;
-    uniform float strength;
-    varying vec3 railCut;
-    varying vec3 wp,N;
-    varying vec2 page;
-    void main(){
-      wp=(modelMatrix*vec4(position,1.)).xyz;
-      float t=smoothstep(330.,480.,distance(wp.xz,cameraPosition.xz))*smoothstep(0.,.04,strength);
-      wp.y=mix(wp.y,distant.x,t);
-      ridge=vec3(distant.y,0.,distant.z);
-      railCut=opening;
-      N=normal; page=uv;
-      gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
-    }`,
-      fragmentShader: `
-    varying vec3 railCut;
-    varying vec3 wp,N;
-    varying vec2 page;
-    uniform sampler2D surface,grain,detail;
-    uniform vec2 origin;
-    ${vehicleLight}
-    uniform vec3 fogCol;
-    uniform float strength;
-    varying vec3 ridge;
-    ${ridgeShader}
-    ${vergeShader}
-    void main(){
-      float d=distance(cameraPosition,wp);
-      if(railCut.x<0. && wp.y<railCut.y) discard;
-      vec3 col=texture2D(surface,page).rgb;
-      vec2 nearUV=(wp.xz-origin)/40.+.5;
-      col=mix(texture2D(detail,nearUV).rgb,col,smoothstep(9.,13.,distance(vehicle.xy,wp.xz)));
-      vec3 baseColor=col;
-      float rough=texture2D(grain,wp.xz*.135).r-.5;
-      float variation=texture2D(grain,wp.xz*.0025).r-.5;
-      col*=1.+rough*.31+variation*.16+N.x*.42+N.z*.14;
-      // Break up the warm foothill ground only. Preserve paint and asphalt.
-      if (wp.x>3100. && col.r>col.b*1.25 && col.r<.29 && col.g<col.r) {
-        float dry=texture2D(grain,wp.xz*.00021).r;
-        float clump=texture2D(grain,wp.xz*.0011).r;
-        float slope=1.-clamp(N.y,0.,1.);
-        col*=mix(vec3(.63,.78,.76),vec3(1.42,1.17,.85),smoothstep(.18,.8,dry*.64+clump*.36+slope));
-      }
-      if(wp.x>1130. && d<480.) col=sierraMaterial(col,baseColor,wp,N,d,rough,variation);
-      ${night ? 'col*=vec3(.31,.39,.53) + vec3(.51,.33,.05)*smoothstep(.025,.16,col.r-col.b);' : ''}
-      col=vehicleLight(col*railCut.z,wp);
-      vec3 look=normalize(wp-cameraPosition);
-      col+=${night ? '0.' : '1.'}*vec3(.079,.033,.018)*pow(max(0.,dot(look,normalize(vec3(.95,-.12,-.25)))),28.)*(.5+rough);
-      float f=1.-exp(-d*d*.000007);
-      vec3 localColor=mix(col,fogCol,f);
-      if(strength>0.) {
-        vec3 farColor=hillside(wp,ridge,d,fogCol);
-        vec3 foothill=mix(col,farColor,smoothstep(60.,460.,d));
-        localColor=mix(localColor,foothill,strength);
-      }
-      gl_FragColor=vec4(localColor,1.);
-      #include <colorspace_fragment>
-    }`,
-    })
+        tileSize: { value: size },
+      })
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          attribute vec3 opening, distant;
+          uniform float strength;
+          varying vec3 ridge;
+          varying vec3 railCut;
+          varying vec3 vLdWorldPos;
+          varying vec3 vGroundN;
+          varying vec2 page;`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vec4 ldWp0 = modelMatrix * vec4( transformed, 1.0 );
+          float ldFarT = smoothstep( 330.0, 480.0, distance( ldWp0.xz, cameraPosition.xz ) ) * smoothstep( 0.0, 0.04, strength );
+          transformed.y = mix( transformed.y, distant.x - modelMatrix[3].y, ldFarT );
+          ldWp0 = modelMatrix * vec4( transformed, 1.0 );
+          vLdWorldPos = ldWp0.xyz;
+          ridge = vec3( distant.y, 0.0, distant.z );
+          railCut = opening;
+          vGroundN = normal;
+          page = uv;`,
+        )
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 railCut;
+          varying vec3 vLdWorldPos;
+          varying vec3 vGroundN;
+          varying vec2 page;
+          varying vec3 ridge;
+          uniform sampler2D surface, grain, detail, uSurfaceNoise;
+          uniform vec2 origin;
+          uniform float tileSize;
+          uniform float uWetness, uShadowRadius, uDaylight, uNight;
+          uniform vec3 uShadowCenter, fogCol;
+          uniform float strength;
+          ${vehicleLight}
+          ${ridgeShader}
+          ${vergeShader}
+          vec3 sampleGroundColor( vec2 uvPage, vec2 xzPos, float detBlend ) {
+            vec3 c = texture2D( surface, uvPage ).rgb;
+            if ( detBlend > 0.002 ) {
+              vec2 detUV = ( xzPos - origin ) / 40.0 + 0.5;
+              c = mix( c, texture2D( detail, detUV ).rgb, detBlend );
+            }
+            return c;
+          }`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          vec3 wp = vLdWorldPos;
+          vec3 N = normalize( vGroundN );
+          float gDist = distance( cameraPosition, wp );
+          if ( railCut.x < 0.0 && wp.y < railCut.y ) discard;
+
+          float detBlend = 1.0 - smoothstep( 9.0, 14.0, distance( vehicle.xy, wp.xz ) );
+          vec3 col = sampleGroundColor( page, wp.xz, detBlend );
+          vec3 baseColor = col;
+
+          // Smooth surface classification from baked linear surface color
+          float gLuma = dot( baseColor, vec3( 0.299, 0.587, 0.114 ) );
+          float gMaxC = max( baseColor.r, max( baseColor.g, baseColor.b ) );
+          float gMinC = min( baseColor.r, min( baseColor.g, baseColor.b ) );
+          float gSat = ( gMaxC - gMinC ) / max( gMaxC, 0.001 );
+          float isPaint = clamp(
+            smoothstep( 0.34, 0.50, gLuma ) +
+            smoothstep( 0.22, 0.42, baseColor.r - baseColor.b ) * smoothstep( 0.20, 0.38, baseColor.r ),
+            0.0, 1.0
+          );
+          float isGrass = clamp(
+            smoothstep( 0.006, 0.038, baseColor.g - baseColor.r ) * ( 1.0 - smoothstep( 0.025, 0.11, baseColor.b - baseColor.g ) ) +
+            smoothstep( 0.02, 0.085, baseColor.r - baseColor.b ) * ( 1.0 - isPaint ),
+            0.0, 1.0
+          );
+          float isSidewalk = smoothstep( 0.135, 0.225, gLuma ) * ( 1.0 - gSat * 2.1 ) * ( 1.0 - isPaint ) * ( 1.0 - isGrass );
+          float isAsphalt = clamp( ( 1.0 - isGrass ) * ( 1.0 - isSidewalk ) * ( 1.0 - isPaint * 0.65 ), 0.0, 1.0 );
+
+          // Multi-scale world-space procedural PBR surface noise
+          vec4 nMacro = texture2D( uSurfaceNoise, wp.xz * 0.038 );
+          vec4 nMed = texture2D( uSurfaceNoise, wp.xz * 0.32 );
+          vec4 nFine = texture2D( uSurfaceNoise, wp.xz * 2.65 );
+          float rough = texture2D( grain, wp.xz * 0.135 ).r - 0.5;
+          float variation = texture2D( grain, wp.xz * 0.0025 ).r - 0.5;
+          float microFade = 1.0 - smoothstep( 30.0, 125.0, gDist );
+
+          // Sidewalk 1.5m concrete slab joints (fwidth-antialiased)
+          vec2 slabGrid = abs( fract( wp.xz / 1.52 + 0.5 ) - 0.5 ) * 1.52;
+          vec2 slabFw = max( vec2( 0.002 ), fwidth( wp.xz ) );
+          float jointX = 1.0 - smoothstep( 0.004, 0.014 + slabFw.x * 0.55, slabGrid.x );
+          float jointZ = 1.0 - smoothstep( 0.004, 0.014 + slabFw.y * 0.55, slabGrid.y );
+          float slabJoint = max( jointX, jointZ ) * isSidewalk * microFade * ( 1.0 - smoothstep( 14.0, 42.0, gDist ) );
+          float slabTone = ( texture2D( uSurfaceNoise, floor( wp.xz / 1.52 ) * 0.19 ).r - 0.5 ) * 0.075 * isSidewalk;
+
+          // Neutralize dusk-violet pavement bias in bright daylight and deep night
+          vec3 dayAsphalt = vec3( gLuma ) * vec3( 0.96, 0.98, 1.02 );
+          vec3 dayWalk = vec3( gLuma ) * vec3( 1.04, 1.01, 0.96 );
+          col = mix( col, dayAsphalt, 0.62 * uDaylight * isAsphalt );
+          col = mix( col, dayWalk, 0.45 * uDaylight * isSidewalk );
+          col = mix( col, vec3( gLuma ) * vec3( 0.84, 0.90, 1.06 ), 0.36 * uNight * isAsphalt );
+
+          // Asphalt aggregate & weathered bitumen contrast + subtle quartz sparkle
+          float asphaltDetail = ( ( nFine.g - 0.5 ) * 0.24 + ( nMed.g - 0.5 ) * 0.15 + ( nMacro.r - 0.5 ) * 0.16 ) * isAsphalt;
+          float sparkle = smoothstep( 0.82, 0.97, nFine.a ) * isAsphalt * microFade * 0.045;
+          float sidewalkDetail = ( ( nFine.g - 0.5 ) * 0.11 + ( nMed.r - 0.5 ) * 0.08 + slabTone ) * isSidewalk;
+          float grassDetail = ( ( nFine.g - 0.5 ) * 0.18 + ( nMed.r - 0.5 ) * 0.20 + ( nMacro.b - 0.5 ) * 0.14 ) * isGrass;
+
+          col *= 1.0 + asphaltDetail + sidewalkDetail + grassDetail + variation * 0.10;
+          col += sparkle;
+          col *= 1.0 - slabJoint * 0.18;
+
+          // Wet weather puddle mask & physical darkening of damp asphalt/concrete
+          float puddleNoise = nMacro.b * 0.62 + nMed.r * 0.38;
+          float gPuddle = smoothstep( 0.42, 0.72, puddleNoise ) * uWetness * ( isAsphalt + isSidewalk * 0.40 );
+          float wetDarken = uWetness * ( isAsphalt * 0.36 + isSidewalk * 0.22 + isGrass * 0.14 );
+          col *= 1.0 - wetDarken * ( 0.55 + 0.45 * gPuddle );
+
+          // Preserve warm foothill ground & Sierra Loop corridor detail
+          if ( wp.x > 3100.0 && col.r > col.b * 1.25 && col.r < 0.29 && col.g < col.r ) {
+            float dry = texture2D( grain, wp.xz * 0.00021 ).r;
+            float clump = texture2D( grain, wp.xz * 0.0011 ).r;
+            float slope = 1.0 - clamp( N.y, 0.0, 1.0 );
+            col *= mix( vec3( 0.63, 0.78, 0.76 ), vec3( 1.42, 1.17, 0.85 ), smoothstep( 0.18, 0.8, dry * 0.64 + clump * 0.36 + slope ) );
+          }
+          if ( wp.x > 1130.0 && gDist < 480.0 ) {
+            col = sierraMaterial( col, baseColor, wp, N, gDist, rough, variation );
+          }
+
+          // Curb & gutter contact AO via 4-tap neighborhood luminance contrast
+          float gContactAO = 1.0;
+          if ( gDist < 72.0 ) {
+            float tapOff = 0.26;
+            vec2 du = vec2( tapOff / tileSize, 0.0 );
+            vec2 dv = vec2( 0.0, tapOff / tileSize );
+            vec3 cE = sampleGroundColor( page + du, wp.xz + vec2( tapOff, 0.0 ), detBlend );
+            vec3 cW = sampleGroundColor( page - du, wp.xz - vec2( tapOff, 0.0 ), detBlend );
+            vec3 cN = sampleGroundColor( page + dv, wp.xz + vec2( 0.0, tapOff ), detBlend );
+            vec3 cS = sampleGroundColor( page - dv, wp.xz - vec2( 0.0, tapOff ), detBlend );
+            float lE = dot( cE, vec3( 0.299, 0.587, 0.114 ) );
+            float lW = dot( cW, vec3( 0.299, 0.587, 0.114 ) );
+            float lN = dot( cN, vec3( 0.299, 0.587, 0.114 ) );
+            float lS = dot( cS, vec3( 0.299, 0.587, 0.114 ) );
+            float minNbr = min( min( lE, lW ), min( lN, lS ) );
+            float maxNbr = max( max( lE, lW ), max( lN, lS ) );
+            // Dark curb/gutter strip (#292b3f / #343649) sits at luma < 0.048
+            float nearGutter = smoothstep( 0.056, 0.020, minNbr ) * smoothstep( 0.032, 0.095, maxNbr );
+            float curbEdge = smoothstep( 0.08, 0.24, maxNbr - minNbr ) * ( 1.0 - isPaint );
+            float aoFade = 1.0 - smoothstep( 38.0, 72.0, gDist );
+            gContactAO = 1.0 - ( nearGutter * 0.30 + curbEdge * 0.14 + slabJoint * 0.24 ) * aoFade;
+          }
+          gContactAO *= railCut.z;
+
+          // Calibrated reflectance gain for lit PBR ground across dusk / daylight / night
+          float albedoGain = mix( 1.22, 1.08, uDaylight ) * mix( 1.0, 1.24, uNight );
+          // Warm streetlight pools painted onto the night canvas stay emissive at night
+          float streetPoolMask = smoothstep( 0.03, 0.16, baseColor.r - baseColor.b ) * ( 1.0 - isPaint ) * ( 1.0 - isGrass );
+          diffuseColor.rgb = min( col * albedoGain, vec3( 0.94 ) );
+          totalEmissiveRadiance += baseColor * vec3( 1.25, 0.84, 0.42 ) * streetPoolMask * mix( 0.14, 0.68, uNight ) * ( 1.0 - uDaylight );`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          // Physically differentiated surface roughness: asphalt vs concrete vs paint vs grass
+          float dryAsphaltR = clamp( 0.78 + ( nMacro.r - 0.5 ) * 0.16 + ( nFine.g - 0.5 ) * 0.14, 0.66, 0.93 );
+          float drySidewalkR = clamp( 0.87 + ( nMed.r - 0.5 ) * 0.10 + ( nFine.g - 0.5 ) * 0.08, 0.78, 0.96 );
+          float dryPaintR = 0.58;
+          float dryGrassR = 0.96;
+          float baseRough = dryAsphaltR * isAsphalt + drySidewalkR * isSidewalk + dryGrassR * isGrass;
+          float wSum = max( 0.001, isAsphalt + isSidewalk + isGrass );
+          baseRough = mix( baseRough / wSum, dryPaintR, isPaint * 0.75 );
+          // Wet & puddle roughness drops cleanly for realistic rain-slicked reflections without mirror blowout
+          float wetRough = mix( baseRough * 0.58, 0.21, gPuddle );
+          roughnessFactor = mix( baseRough, wetRough, uWetness * ( 1.0 - isGrass * 0.74 ) );`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          if ( microFade > 0.005 ) {
+            // World-space finite-difference procedural micro-normals -> view space
+            float gEps = 0.065;
+            float h0 = nFine.g * 0.65 + nMed.g * 0.35;
+            float hx = texture2D( uSurfaceNoise, ( wp.xz + vec2( gEps, 0.0 ) ) * 2.65 ).g * 0.65
+                     + texture2D( uSurfaceNoise, ( wp.xz + vec2( gEps, 0.0 ) ) * 0.32 ).g * 0.35;
+            float hz = texture2D( uSurfaceNoise, ( wp.xz + vec2( 0.0, gEps ) ) * 2.65 ).g * 0.65
+                     + texture2D( uSurfaceNoise, ( wp.xz + vec2( 0.0, gEps ) ) * 0.32 ).g * 0.35;
+            float bumpAmp = ( isAsphalt * 0.78 + isSidewalk * 0.42 + isGrass * 0.55 ) * ( 1.0 - gPuddle * 0.82 );
+            vec3 gWorldPerturb = vec3( -( hx - h0 ) * bumpAmp, 0.0, -( hz - h0 ) * bumpAmp ) * microFade;
+            normal = normalize( normal + ( viewMatrix * vec4( gWorldPerturb, 0.0 ) ).xyz );
+          }`,
+        )
+        .replace(
+          '#include <lights_fragment_begin>',
+          patchDirectionalShadowFade(T.ShaderChunk.lights_fragment_begin),
+        )
+        .replace(
+          '#include <aomap_fragment>',
+          `#include <aomap_fragment>
+          reflectedLight.indirectDiffuse *= gContactAO;
+          #if defined( USE_ENVMAP ) && defined( STANDARD )
+            float gDotNV = saturate( dot( geometryNormal, geometryViewDir ) );
+            reflectedLight.indirectSpecular *= computeSpecularOcclusion( gDotNV, gContactAO, material.roughness );
+          #endif`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `// Player car undercarriage contact shadow + mode-calibrated headlights & brake glow
+          if ( abs( wp.y - carY ) <= 3.0 ) {
+            vec2 gRel = wp.xz - vehicle.xy;
+            float gAlong = dot( gRel, vehicle.zw );
+            float gSide = abs( dot( gRel, vec2( -vehicle.w, vehicle.z ) ) );
+            float gLane = exp( -pow( abs( gSide - footprint.x * 0.78 ) / ( 0.68 + max( 0.0, gAlong ) * 0.13 ), 2.0 ) );
+            float gBeam = smoothstep( footprint.y - 0.4, footprint.y + 2.0, gAlong ) * ( 1.0 - smoothstep( 4.0, 26.0, gAlong ) );
+            float gHeadGain = mix( 0.42, 0.05, uDaylight ) * mix( 1.0, 3.3, uNight );
+            float gWetBoost = 1.0 + uWetness * ( 0.42 + 0.48 * gPuddle );
+            outgoingLight += vec3( 0.22, 0.205, 0.175 ) * gLane * gBeam * gHeadGain * gWetBoost;
+            float gTailGain = mix( 0.95, 0.48, uDaylight ) * mix( 1.0, 1.45, uNight );
+            outgoingLight += vec3( 0.28, 0.022, 0.015 ) * ( 0.42 + brake ) * exp( -4.0 * abs( gSide - footprint.x * 0.76 ) - abs( gAlong + footprint.y + 0.1 ) * 2.0 ) * gTailGain * gWetBoost;
+            vec2 gCarShad = vec2( gSide, abs( gAlong ) ) / footprint;
+            outgoingLight *= mix( 0.30, 1.0, smoothstep( 0.78, 1.30, length( gCarShad ) ) );
+            outgoingLight *= mix( 0.48, 1.0, smoothstep( 0.70, 1.06, max( gCarShad.x, gCarShad.y ) ) );
+          }
+          if ( strength > 0.0 ) {
+            vec3 farColor = hillside( wp, ridge, gDist, fogCol );
+            outgoingLight = mix( outgoingLight, farColor, smoothstep( 60.0, 460.0, gDist ) * strength );
+          }
+          #include <opaque_fragment>`,
+        )
+    }
     const mesh = new T.Mesh(geometry, material)
     mesh.position.set(x + size / 2, 0, z + size / 2)
+    mesh.receiveShadow = true
+    mesh.castShadow = false
     scene.add(mesh)
-    return { mesh, res }
+    return { mesh, res, surfaceUniform }
   }
   let lastX = 1e5,
     lastZ = 1e5
@@ -653,9 +851,8 @@ export function ground(
       return true
     }
     if (old.res !== res && (mobile || old.res < res || item.d > 310)) {
-      const t = old.mesh.material.uniforms.surface
-      release(t.value)
-      t.value = surface(tx, tz, res)
+      release(old.surfaceUniform.value)
+      old.surfaceUniform.value = surface(tx, tz, res)
       if ((mobile || streamed) && (old.res === 128) !== (res === 128)) {
         old.mesh.geometry.dispose()
         old.mesh.geometry = shape(tx, tz, res)
@@ -706,11 +903,11 @@ export function ground(
       updateLaguna(x, z)
       updateMilmont(x, z)
       // Evict first, especially on map jumps where there may be no overlap.
-      for (const [key, { mesh }] of tiles) {
+      for (const [key, { mesh, surfaceUniform }] of tiles) {
         if (Math.hypot(mesh.position.x - x, mesh.position.z - z) <= 860) continue
         scene.remove(mesh)
         mesh.geometry.dispose()
-        release(mesh.material.uniforms.surface.value)
+        release(surfaceUniform.value)
         mesh.material.dispose()
         tiles.delete(key)
       }
@@ -783,10 +980,10 @@ export function ground(
     hills ??= vista(scene, map, fogColor)
     // Rebuild existing tile keys under the expanded east stride & re-attach vista strength.
     const oldEntries = [...tiles.values()]
-    for (const { mesh } of oldEntries) {
+    for (const { mesh, surfaceUniform } of oldEntries) {
       scene.remove(mesh)
       mesh.geometry.dispose()
-      release(mesh.material.uniforms.surface.value)
+      release(surfaceUniform.value)
       mesh.material.dispose()
     }
     tiles.clear()

@@ -185,6 +185,14 @@ export function makeModel(spec: Vehicle, options?: MakeModelOptions) {
     halos.push(halo)
   }
   builder.batch(body)
+  root.traverse((o) => {
+    if (o instanceof T.Mesh && !(o instanceof T.Sprite)) {
+      const m = Array.isArray(o.material) ? o.material[0] : o.material
+      const opaque = !m?.transparent
+      o.castShadow = opaque
+      o.receiveShadow = opaque
+    }
+  })
 
   // Track any auxiliary materials painted with the body tint (e.g. rear shadow plates)
   const initialColor = new T.Color(activePaint)
@@ -295,7 +303,11 @@ export function makeModel(spec: Vehicle, options?: MakeModelOptions) {
 
 export type CarModel = ReturnType<typeof makeModel>
 
-export function makeCar(scene: T.Scene, onReady?: () => void) {
+export function makeCar(
+  scene: T.Scene,
+  onReady?: () => void,
+  envOptions?: Pick<MakeModelOptions, 'preset' | 'envMap'>,
+) {
   let current: Vehicle | undefined
   let pending: Vehicle | undefined
   let model: CarModel | undefined
@@ -313,7 +325,7 @@ export function makeCar(scene: T.Scene, onReady?: () => void) {
         pending = undefined
         model?.dispose()
         current = car.spec
-        model = makeModel(current)
+        model = makeModel(current, envOptions)
         scene.add(model.root)
       } else if (pending !== car.spec) {
         const wanted = car.spec
@@ -324,7 +336,7 @@ export function makeCar(scene: T.Scene, onReady?: () => void) {
             pending = undefined
             model?.dispose()
             current = wanted
-            model = makeModel(wanted)
+            model = makeModel(wanted, envOptions)
             scene.add(model.root)
             onReady?.()
           },

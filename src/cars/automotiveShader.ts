@@ -271,6 +271,43 @@ export function getAutomotiveEnvMap(preset: EnvPreset = 'sunset'): T.Texture {
 }
 
 /**
+ * Compiles and attaches a driving-mode PMREM CubeUV environment map onto the
+ * active driving scene (reusing the procedural HDR equirectangular presets).
+ */
+export function createDrivingEnvironment(
+  scene: T.Scene,
+  renderer: T.WebGLRenderer,
+  preset: EnvPreset = 'sunset',
+  intensity = 0.85,
+): { envMap: T.Texture; setIntensity: (value: number) => void; dispose: () => void } {
+  const pmrem = new T.PMREMGenerator(renderer)
+  pmrem.compileEquirectangularShader()
+  const raw = getAutomotiveEnvMap(preset)
+  const rt = pmrem.fromEquirectangular(raw)
+  pmrem.dispose()
+
+  rt.texture.userData.sharedTexture = true
+  const prevEnv = scene.environment
+  const prevIntensity = scene.environmentIntensity
+  scene.environment = rt.texture
+  scene.environmentIntensity = intensity
+
+  return {
+    envMap: rt.texture,
+    setIntensity(value: number) {
+      scene.environmentIntensity = value
+    },
+    dispose() {
+      if (scene.environment === rt.texture) {
+        scene.environment = prevEnv
+        scene.environmentIntensity = prevIntensity
+      }
+      rt.dispose()
+    },
+  }
+}
+
+/**
  * Configures a WebGL studio turntable scene with a PMREM-compiled dusk showroom
  * environment map and balanced 3-point automotive key/rim/fill lighting rig.
  * Designed for `src/garage.ts` and thumbnail baking.

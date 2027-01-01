@@ -14,13 +14,17 @@ function specimen(form: Habit, variant: number, far: boolean) {
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const noise = (amplitude: number) => (rand() * 2 - 1) * amplitude
   const pos: number[] = [],
+    norm: number[] = [],
     rgb: number[] = []
-  const vertex = (v: T.Vector3, color: T.Color, gain = 1) => {
+  const vertex = (v: T.Vector3, color: T.Color, gain = 1, n?: T.Vector3) => {
     pos.push(v.x, v.y, v.z)
+    if (n) norm.push(n.x, n.y, n.z)
+    else norm.push(0, 1, 0)
     rgb.push(color.r * gain, color.g * gain, color.b * gain)
   }
   const redwood = form === 'spire',
     narrow = form === 'gum'
+  const crownCenter = new V(0, redwood ? 0.6 : 0.68, 0)
   const bark = new C(redwood ? 0x93604b : narrow ? 0x917264 : 0x846f66)
   const shade = new C(redwood ? 0x233449 : 0x343649)
   const mid = new C(redwood ? 0x21665c : narrow ? 0x948045 : form === 'round' ? 0x4f864f : 0x437556)
@@ -29,26 +33,26 @@ function specimen(form: Habit, variant: number, far: boolean) {
     const dir = b.clone().sub(a).normalize()
     const u = new V(0, 0, 1).cross(dir).normalize()
     const v = dir.clone().cross(u)
-    const point = (p: T.Vector3, angle: number, r: number) =>
-      p
-        .clone()
-        .addScaledVector(u, Math.cos(angle) * r)
-        .addScaledVector(v, Math.sin(angle) * r)
+    const dirAt = (angle: number) =>
+      new V().addScaledVector(u, Math.cos(angle)).addScaledVector(v, Math.sin(angle)).normalize()
+    const point = (p: T.Vector3, d: T.Vector3, r: number) => p.clone().addScaledVector(d, r)
     for (let i = 0; i < n; ++i) {
       const t = (Math.PI * 2 * i) / n,
         t1 = (Math.PI * 2 * (i + 1)) / n
-      const a0 = point(a, t, ra),
-        a1 = point(a, t1, ra),
-        b0 = point(b, t, rb),
-        b1 = point(b, t1, rb)
+      const d0 = dirAt(t),
+        d1 = dirAt(t1)
+      const a0 = point(a, d0, ra),
+        a1 = point(a, d1, ra),
+        b0 = point(b, d0, rb),
+        b1 = point(b, d1, rb)
       const tone = 0.86 + noise(0.21)
       const low = a.y < 0.02 ? 0.57 : 0.88
-      vertex(a0, bark, low * tone)
-      vertex(a1, bark, low * tone)
-      vertex(b0, bark, tone)
-      vertex(b0, bark, tone)
-      vertex(a1, bark, low * tone)
-      vertex(b1, bark, tone)
+      vertex(a0, bark, low * tone, d0)
+      vertex(a1, bark, low * tone, d1)
+      vertex(b0, bark, tone, d0)
+      vertex(b0, bark, tone, d0)
+      vertex(a1, bark, low * tone, d1)
+      vertex(b1, bark, tone, d1)
     }
   }
   function tuft(p: T.Vector3, rx: number, ry: number, rz: number, factor: number) {
@@ -57,18 +61,21 @@ function specimen(form: Habit, variant: number, far: boolean) {
     const lit = mid.clone().lerp(tip, Math.max(0, p.y - 0.45) * 0.58)
     for (let i = 0; i < ico.count; ++i) {
       const q = new V().fromBufferAttribute(ico, i).applyEuler(r)
+      const localN = q.clone().normalize()
       const light = Math.min(1, Math.max(0, 0.5 + q.y * 0.43 + (p.y - 0.67) * 0.52))
       const tint =
         light < 0.52 ? shade.clone().lerp(lit, light * 1.92) : lit.clone().lerp(tip, (light - 0.52) * 1.67)
       const bump = 0.1 * Math.sin(q.x * 18 + q.z * 9 + q.y * 11)
-      vertex(
-        q
-          .multiply(scales)
-          .multiplyScalar(1 + bump)
-          .add(p),
-        tint,
-        factor,
-      )
+      const worldP = q
+        .multiply(scales)
+        .multiplyScalar(1 + bump)
+        .add(p)
+      const globalN = worldP.clone().sub(crownCenter)
+      globalN.y += 0.12
+      if (globalN.lengthSq() < 1e-6) globalN.set(0, 1, 0)
+      else globalN.normalize()
+      const smoothN = localN.multiplyScalar(0.34).addScaledVector(globalN, 0.66).normalize()
+      vertex(worldP, tint, factor, smoothN)
     }
   }
   // Stagger smaller sprays around each branch tip to let sky through.
@@ -87,9 +94,13 @@ function specimen(form: Habit, variant: number, far: boolean) {
         const end = root.clone().add(around(b, r * (0.57 + rand() * 0.4), noise(0.018)))
         const side = around(b + 1.57, r * 0.33, 0.008)
         const color = mid.clone().lerp(tip, rand() * 0.72)
-        vertex(root.clone().sub(side), mid)
-        vertex(root.clone().add(side), mid)
-        vertex(end, color)
+        const fanN = end.clone().sub(crownCenter)
+        fanN.y += 0.14
+        if (fanN.lengthSq() < 1e-6) fanN.set(0, 1, 0)
+        else fanN.normalize()
+        vertex(root.clone().sub(side), mid, 1, fanN)
+        vertex(root.clone().add(side), mid, 1, fanN)
+        vertex(end, color, 1, fanN)
       }
     }
   }
@@ -151,12 +162,20 @@ function specimen(form: Habit, variant: number, far: boolean) {
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   g.computeBoundingBox()
   const size = g.boundingBox!.getSize(new V())
   const scale = 1 / Math.max(size.x, size.z)
   g.scale(scale, 1 / size.y, scale)
-  g.computeVertexNormals()
+  const nAttr = g.attributes.normal
+  const invS = 1 / scale
+  const invH = size.y
+  const tmpN = new V()
+  for (let i = 0; i < nAttr.count; i++) {
+    tmpN.set(nAttr.getX(i) * invS, nAttr.getY(i) * invH, nAttr.getZ(i) * invS).normalize()
+    nAttr.setXYZ(i, tmpN.x, tmpN.y, tmpN.z)
+  }
   return g
 }
 

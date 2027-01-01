@@ -52,7 +52,7 @@ function net(stations: number[], point: Position) {
 
 // Keep the shared headlight and grain code, then shade only these two
 // meshes in their own deck coordinates. No dynamic lights or extra pass.
-function finish(base: T.MeshBasicMaterial, point: Position, length: number, half: number, lamps: number[]) {
+function finish(base: T.Material, point: Position, length: number, half: number, lamps: number[]) {
   const [x, , z] = point(0, 0, 0), [a, , b] = point(length, 0, 0)
   const mat = base.clone()
   const daylight = typeof location !== 'undefined' && location.search.includes('daylight')
@@ -93,7 +93,7 @@ function finish(base: T.MeshBasicMaterial, point: Position, length: number, half
 
 export function nimitzWalk(
   scene: T.Scene, map: Terrain, way: number, stations: number[], half: number,
-  deck: Position, face: DeckPanels['face'], base: T.MeshBasicMaterial,
+  deck: Position, face: DeckPanels['face'], base: T.Material,
 ) {
   const west = way === 23798206
   const length = stations.at(-1)!

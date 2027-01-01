@@ -522,8 +522,10 @@ export function buildGlbExterior(
       obj.material = next
       obj.userData.automotiveSlot = slot
     }
-    obj.castShadow = false
-    obj.receiveShadow = false
+    const slotId = obj.userData.automotiveSlot as AutomotiveSlot | undefined
+    const castable = slotId !== 'glass_clear'
+    obj.castShadow = castable
+    obj.receiveShadow = castable
   })
 
   // Rig steering/rolling wheels & stationary calipers in root's unrotated meter frame.

@@ -50,7 +50,11 @@ function panels() {
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-    return new T.Mesh(geometry, material)
+    geometry.computeVertexNormals()
+    const m = new T.Mesh(geometry, material)
+    m.castShadow = true
+    m.receiveShadow = true
+    return m
   }
   return { face, mesh }
 }
@@ -79,7 +83,15 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights, rails: B
   texture.magFilter = T.LinearFilter
   texture.minFilter = T.LinearMipmapLinearFilter
   texture.generateMipmaps = texture.needsUpdate = true
-  const concrete = new T.MeshBasicMaterial({ map: texture, vertexColors: true, side: T.DoubleSide })
+  const concrete = new T.MeshStandardMaterial({
+    map: texture,
+    vertexColors: true,
+    side: T.DoubleSide,
+    roughness: 0.84,
+    metalness: 0.03,
+    envMapIntensity: 0.65,
+  })
+  concrete.customProgramCacheKey = () => 'ld-deck-concrete'
   concrete.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lights)
     shader.vertexShader =
@@ -89,8 +101,8 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights, rails: B
       'varying vec3 deckPos;\n' +
       vehicleLight +
       shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        '#include <color_fragment>\n diffuseColor.rgb = vehicleLight(diffuseColor.rgb,deckPos);',
+        '#include <opaque_fragment>',
+        'outgoingLight = vehicleLight(outgoingLight, deckPos);\n#include <opaque_fragment>',
       )
   }
 

@@ -19,11 +19,12 @@ import { decodeRoof, type Vertex } from './roof.ts'
 import { higuera } from './higuera.ts'
 import { mattosFront } from './mattos.ts'
 import { cadillacWall } from './cadillac.ts'
+import { createArchitecturalMaterial, createWindowGlassMaterial } from './lookdev'
 
-// Each streamed cell gets a single opaque shell mesh and one unlit
-// mesh for glazing. Preserve the hard ridges, gables and vertical steps.
-const stucco = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
-const glass = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
+// Each streamed cell gets a single opaque PBR architectural shell mesh and one
+// reflective/emissive glazing mesh. Preserve the hard ridges, gables and vertical steps.
+const stucco = createArchitecturalMaterial({ side: T.DoubleSide, vertexColors: true })
+const glass = createWindowGlassMaterial()
 class Surface {
   xyz: number[] = []
   rgb: number[] = []
@@ -40,9 +41,17 @@ class Surface {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(this.rgb, 3))
-    if (material === stucco) geo.computeVertexNormals()
+    geo.computeVertexNormals()
     geo.computeBoundingBox()
     const m = new T.Mesh(geo, material)
+    if (material === stucco) {
+      m.castShadow = true
+      m.receiveShadow = true
+    } else {
+      m.castShadow = false
+      m.receiveShadow = false
+      m.userData.noShadow = true
+    }
     geo.boundingBox!.getCenter(m.position)
     geo.translate(-m.position.x, -m.position.y, -m.position.z)
     batch.attach(m)
@@ -108,7 +117,8 @@ export function buildings(
     const home = !!b.home && !b.suites
     const [plaster, accent, trim, door, garage] = pick(finishes)
     const wall = tone(site ? paint(site).wall : home ? plaster : pick(commercial))
-    const soot = wall.clone().multiplyScalar(0.5)
+    const soot = wall.clone().multiplyScalar(0.54)
+    const eaveAO = wall.clone().multiplyScalar(0.73)
     const cap = tone(site ? paint(site).trim : home ? trim : '#887787')
     const roof = new C(b.rgb ?? (rnd() < 0.33 ? 0x864e4a : 0x635d68))
     const y = b.base!
@@ -191,7 +201,25 @@ export function buildings(
         const d = Math.hypot(p[0] - a[0], p[2] - a[2])
         if (porchFace((p[2] - a[2]) / d, (a[0] - p[0]) / d)) bottom = y + 3
       }
-      shell.quad([p[0], bottom, p[2]], [a[0], bottom, a[2]], a, p, soot, wall)
+      // Architectural foundation contact AO + under-eave overhang AO bands
+      const gradeA = Math.max(bottom, map.height(a[0], a[2]))
+      const gradeP = Math.max(bottom, map.height(p[0], p[2]))
+      const lowA = Math.min(a[1], gradeA + 0.62)
+      const lowP = Math.min(p[1], gradeP + 0.62)
+      const hiA = Math.max(lowA, a[1] - 0.44)
+      const hiP = Math.max(lowP, p[1] - 0.44)
+      if (lowA > bottom + 0.05 || lowP > bottom + 0.05) {
+        if (gradeA > bottom + 0.05 || gradeP > bottom + 0.05) {
+          shell.quad([p[0], bottom, p[2]], [a[0], bottom, a[2]], [a[0], gradeA, a[2]], [p[0], gradeP, p[2]], soot, soot)
+        }
+        shell.quad([p[0], gradeP, p[2]], [a[0], gradeA, a[2]], [a[0], lowA, a[2]], [p[0], lowP, p[2]], soot, wall)
+      }
+      if (hiA > lowA + 0.04 || hiP > lowP + 0.04) {
+        shell.quad([p[0], lowP, p[2]], [a[0], lowA, a[2]], [a[0], hiA, a[2]], [p[0], hiP, p[2]], wall, wall)
+      }
+      if (a[1] > hiA + 0.02 || p[1] > hiP + 0.02) {
+        shell.quad([p[0], hiP, p[2]], [a[0], hiA, a[2]], a, p, wall, eaveAO)
+      }
       const u = eave[i],
         v = eave[j]
       shell.quad(a, p, v, u, roof)

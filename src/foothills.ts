@@ -64,13 +64,13 @@ export function addFoothills(
         float light = terrain.y, coverTone = terrain.x;
         float grass = max(0., coverTone), trees = max(0., -coverTone);
         float far = 1. - exp(-range * .00013);
-        vec3 fog = vec3(.737, .584, .698);
+        vec3 fog = daylight ? vec3(.655, .753, .875) : vec3(.737, .584, .698);
         vec3 col;
         if (daylight) {
           // Muted dry grass and wooded draws, softened by distance.
           vec3 base = vec3(.413,.413,.396) + vec3(.237,.132,-.034) * grass
                     - vec3(.195,.095,.083) * trees;
-          col = mix(base, vec3(.556,.637,.769), far);
+          col = mix(base, vec3(.615,.712,.842), far);
           col += vec3(.46,.415,.34) * light * (1. - .68 * far);
         } else {
           float glow = exp(-5.2 * length(d - toSun));
@@ -89,7 +89,7 @@ export function addFoothills(
         }
         col = mix(fog, col, air);
         if (east < 1.) {
-          vec3 original = daylight ? vec3(.5804,.7255,.9098) : skyColor(d, 1.);
+          vec3 original = skyColor(d, 1.);
           col = mix(original, col, east);
         }
         gl_FragColor = sRGBTransferEOTF(vec4(clamp(col,0.,1.), 1.));

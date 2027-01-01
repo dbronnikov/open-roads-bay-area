@@ -45,63 +45,154 @@ export { preloadDistricts }
 
 const pi = Math.PI
 
-// Distant foliage keeps the instance's placement, dimensions and tint. The
-// simplified crowns share four small meshes across all streamed districts.
+// Distant foliage keeps the instance's placement, dimensions and tint.
+// Lightweight layered canopy LODs replace the old 5–7-sided cylinders with
+// smooth canopy-transferred normals and tiered silhouette pads.
 function crown(kind: Plant) {
-  const rings: [number, number, number][] =
-    kind === 'palm'
-      ? [
-          [0, 0.018, 0x67455a],
-          [0.81, 0.016, 0x93605c],
-          [0.86, 0.062, 0x39465a],
-          [0.79, 0.221, 0x456b58],
-          [0.94, 0.112, 0x56865e],
-          [1, 0.01, 0x97ab6e],
-        ]
-      : kind === 'oak'
-        ? [
-            [0, 0.046, 0x493651],
-            [0.36, 0.032, 0x684559],
-            [0.44, 0.36, 0x384866],
-            [0.63, 0.46, 0x41685c],
-            [0.85, 0.34, 0x50835e],
-            [1, 0.055, 0x93a66c],
-          ]
-        : kind === 'cypress'
-          ? [
-              [0, 0.026, 0x493651],
-              [0.1, 0.02, 0x4e4650],
-              [0.18, 0.104, 0x353962],
-              [0.54, 0.099, 0x36645f],
-              [0.82, 0.064, 0x477e61],
-              [1, 0.002, 0x86a16f],
-            ]
-          : [
-              [0, 0.52, 0x383e60],
-              [0.46, 0.82, 0x426d5f],
-              [0.85, 0.56, 0x598458],
-              [1, 0.12, 0x95a46c],
-            ]
-  const sides = kind === 'palm' ? 10 : kind === 'oak' ? 7 : 5
-  const g = new T.CylinderGeometry(1, 1, 1, sides, rings.length - 1, true)
-  const p = g.attributes.position
-  const colors = new T.BufferAttribute(new Float32Array(p.count * 3), 3)
-  const color = new T.Color()
-  for (let i = 0; i < p.count; i++) {
-    const row = rings.length - 1 - Math.floor(i / (sides + 1))
-    const [y, radius, tint] = rings[row]
-    const angle = ((i % (sides + 1)) * 2 * pi) / sides
-    const frond = kind === 'palm' && row === 3 && i % 2
-    const r = frond ? radius * 0.32 : radius * (1 + 0.06 * Math.sin(angle * 3 + row))
-    p.setXYZ(i, r * Math.sin(angle), frond ? 0.9 : y, r * Math.cos(angle))
-    color.setHex(tint)
-    colors.setXYZ(i, color.r, color.g, color.b)
+  const pos: number[] = []
+  const norm: number[] = []
+  const col: number[] = []
+  const c = new T.Color()
+  const vA = new T.Vector3()
+  const vB = new T.Vector3()
+  const vC = new T.Vector3()
+  const nA = new T.Vector3()
+  const nB = new T.Vector3()
+  const nC = new T.Vector3()
+
+  function pushTri(
+    a: T.Vector3,
+    b: T.Vector3,
+    d: T.Vector3,
+    na: T.Vector3,
+    nb: T.Vector3,
+    nd: T.Vector3,
+    ca: T.Color,
+    cb: T.Color,
+    cd: T.Color,
+  ) {
+    pos.push(a.x, a.y, a.z, b.x, b.y, b.z, d.x, d.y, d.z)
+    norm.push(na.x, na.y, na.z, nb.x, nb.y, nb.z, nd.x, nd.y, nd.z)
+    col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cd.r, cd.g, cd.b)
   }
-  g.setAttribute('color', colors)
-  g.deleteAttribute('uv')
-  const flat = g.toNonIndexed()
-  flat.computeVertexNormals()
-  return flat
+
+  function addTrunk(rBot: number, rTop: number, y0: number, y1: number, sides: number, loHex: number, hiHex: number) {
+    const lo = new T.Color(loHex)
+    const hi = new T.Color(hiHex)
+    for (let i = 0; i < sides; i++) {
+      const a0 = (i * 2 * pi) / sides
+      const a1 = ((i + 1) * 2 * pi) / sides
+      const c0 = Math.cos(a0), s0 = Math.sin(a0)
+      const c1 = Math.cos(a1), s1 = Math.sin(a1)
+      vA.set(c0 * rBot, y0, s0 * rBot)
+      vB.set(c0 * rTop, y1, s0 * rTop)
+      vC.set(c1 * rBot, y0, s1 * rBot)
+      const vD = new T.Vector3(c1 * rTop, y1, s1 * rTop)
+      nA.set(c0, 0.05, s0).normalize()
+      nB.set(c1, 0.05, s1).normalize()
+      pushTri(vA, vB, vC, nA, nA, nB, lo, hi, lo)
+      pushTri(vC, vB, vD, nB, nA, nB, lo, hi, hi)
+    }
+  }
+
+  function addTierPad(
+    cx: number,
+    cy: number,
+    cz: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    crownY: number,
+    sides: number,
+    lowHex: number,
+    midHex: number,
+    hiHex: number,
+    phase = 0,
+  ) {
+    const lowCol = new T.Color(lowHex)
+    const midCol = new T.Color(midHex)
+    const hiCol = new T.Color(hiHex)
+    const topP = new T.Vector3(cx, cy + ry, cz)
+    const botP = new T.Vector3(cx, cy - ry * 0.72, cz)
+    const topN = new T.Vector3(0, 1, 0)
+    const botN = new T.Vector3(0, -0.7, 0).normalize()
+    const rimP: T.Vector3[] = []
+    const rimN: T.Vector3[] = []
+    for (let i = 0; i < sides; i++) {
+      const a = phase + (i * 2 * pi) / sides
+      const scallop = 1 + 0.1 * Math.sin(a * 3 + phase)
+      const p = new T.Vector3(cx + Math.cos(a) * rx * scallop, cy, cz + Math.sin(a) * rz * scallop)
+      const n = new T.Vector3(p.x, (p.y - crownY) * 1.15 + 0.12, p.z).normalize()
+      rimP.push(p)
+      rimN.push(n)
+    }
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides
+      pushTri(rimP[i], rimP[j], topP, rimN[i], rimN[j], topN, midCol, midCol, hiCol)
+      pushTri(botP, rimP[j], rimP[i], botN, rimN[j], rimN[i], lowCol, midCol, midCol)
+    }
+  }
+
+  if (kind === 'palm') {
+    addTrunk(0.022, 0.015, 0, 0.84, 8, 0x5c3e4f, 0x91615a)
+    // Layered radiating frond crown (2 staggered tiers of arched blades)
+    for (let tier = 0; tier < 2; tier++) {
+      const count = tier === 0 ? 7 : 6
+      const yBase = tier === 0 ? 0.84 : 0.87
+      const reach = tier === 0 ? 0.23 : 0.17
+      const tipY = tier === 0 ? 0.77 : 0.99
+      const midY = tier === 0 ? 0.93 : 0.97
+      const baseC = new T.Color(tier === 0 ? 0x2e4a52 : 0x457557)
+      const tipC = new T.Color(tier === 0 ? 0x4f7f5a : 0x8ea867)
+      for (let i = 0; i < count; i++) {
+        const a = (i * 2 * pi) / count + tier * 0.45
+        const ca = Math.cos(a), sa = Math.sin(a)
+        const sx = -sa * 0.042, sz = ca * 0.042
+        const root = new T.Vector3(0, yBase, 0)
+        const midL = new T.Vector3(ca * reach * 0.55 - sx, midY, sa * reach * 0.55 - sz)
+        const midR = new T.Vector3(ca * reach * 0.55 + sx, midY, sa * reach * 0.55 + sz)
+        const end = new T.Vector3(ca * reach, tipY, sa * reach)
+        nA.set(ca * 0.35, 0.92, sa * 0.35).normalize()
+        nB.set(ca * 0.55, 0.82, sa * 0.55).normalize()
+        nC.copy(nB)
+        pushTri(root, midL, end, nA, nB, nC, baseC, tipC, tipC)
+        pushTri(root, end, midR, nA, nC, nB, baseC, tipC, tipC)
+      }
+    }
+  } else if (kind === 'oak') {
+    addTrunk(0.05, 0.032, 0, 0.42, 7, 0x433148, 0x6c4a55)
+    // 4 staggered organic canopy tiers (base skirt + 2 offset bough lobes + sunlit dome)
+    addTierPad(0, 0.58, 0, 0.44, 0.16, 0.42, 0.68, 8, 0x26384e, 0x3b6858, 0x56875c, 0.2)
+    addTierPad(0.14, 0.72, 0.09, 0.33, 0.15, 0.31, 0.68, 7, 0x2b4554, 0x47775b, 0x7da468, 1.1)
+    addTierPad(-0.14, 0.70, -0.10, 0.34, 0.15, 0.32, 0.68, 7, 0x2b4554, 0x447359, 0x78a065, 2.4)
+    addTierPad(0.02, 0.86, -0.02, 0.27, 0.14, 0.26, 0.68, 7, 0x385e58, 0x588b5e, 0x9ab36d, 0.7)
+  } else if (kind === 'cypress') {
+    addTrunk(0.028, 0.018, 0, 0.2, 6, 0x433148, 0x634852)
+    // 5 stacked layered evergreen whorls tapering cleanly to a spire
+    const whorls: [number, number, number, number][] = [
+      [0.24, 0.108, 0.11, 0x2a3b56],
+      [0.42, 0.116, 0.12, 0x315659],
+      [0.60, 0.102, 0.12, 0x3d6e5c],
+      [0.78, 0.076, 0.11, 0x4f8360],
+      [0.92, 0.042, 0.08, 0x7da06b],
+    ]
+    for (let i = 0; i < whorls.length; i++) {
+      const [y, r, ry, midHex] = whorls[i]
+      addTierPad(0.012 * Math.sin(y * 5), y, 0, r, ry, r, 0.55, 7, 0x233148, midHex, 0x89a66d, i * 0.9)
+    }
+  } else {
+    // Layered 3-lobe shrub mound
+    addTierPad(0, 0.42, 0, 0.74, 0.34, 0.70, 0.42, 8, 0x25324a, 0x3f6d5c, 0x6a955f, 0.1)
+    addTierPad(0.24, 0.56, 0.16, 0.46, 0.28, 0.44, 0.42, 7, 0x2c4154, 0x4f7e5c, 0x8ca669, 1.3)
+    addTierPad(-0.22, 0.54, -0.18, 0.48, 0.28, 0.46, 0.42, 7, 0x2c4154, 0x4c7b5a, 0x87a268, 2.5)
+  }
+
+  void c
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+  return g
 }
 
 function mobileDetail(shared: Batches) {

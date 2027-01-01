@@ -1359,7 +1359,9 @@ export function traffic(scene: T.Scene, map: Terrain) {
     const override = getTrafficMeshOverride(model.id)
     const geo = override ? override.geo.clone() : vehicle(model)
     const mat = override?.mat ?? surface
-    return batch(model.name, geo, mat, 'motion', 3)
+    const entry = batch(model.name, geo, mat, 'motion', 3)
+    entry.mesh.castShadow = true
+    return entry
   })
   const cards = lightCards(),
     lights = batch('lamps', cards.geo, cards.material, 'lights', 4)

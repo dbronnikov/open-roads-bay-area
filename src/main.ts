@@ -37,6 +37,7 @@ import { hud, el } from './hud'
 import { telemetry } from './telemetry'
 import { effects } from './effects'
 import { createWeather } from './weather'
+import { setupDrivingLookdev } from './lookdev'
 import type { Weather } from './surfacePhysics'
 import { driver } from './replay'
 import { racing } from './race/racing'
@@ -126,11 +127,6 @@ async function init() {
   const scene = new T.Scene()
   const daylight = location.search.includes('daylight')
   const night = !daylight && query.has('night')
-  scene.fog = new T.FogExp2(night ? 0x333753 : 0xbc95b2, 0.00265)
-  if (night) {
-    renderer.toneMapping = T.LinearToneMapping
-    renderer.toneMappingExposure = 0.57
-  }
   const camera = new T.PerspectiveCamera(49, 1, 0.08, 5500)
   const resize = () => {
     mobile = useTouchLayout()
@@ -146,18 +142,16 @@ async function init() {
   }
   resize()
   window.addEventListener('resize', resize)
-  const hemi = new T.HemisphereLight(night ? 0xb0ccff : 0xffeee8, 0x8270ad, daylight ? 2.65 : night ? 1.45 : 1.91)
+  const hemi = new T.HemisphereLight(night ? 0x6c86c4 : 0xffe0da, 0x5a4b78, 1.0)
   scene.add(hemi)
-  const sun = new T.DirectionalLight(night ? 0xd8dfff : 0xffd6a8, daylight ? 2.1 : night ? 0.77 : 1.32)
-  sun.position.set(9, 6, -2)
+  const sun = new T.DirectionalLight(night ? 0x9fb8ff : 0xffc78e, 2.0)
   scene.add(sun)
+  const lookdev = setupDrivingLookdev(renderer, scene, sun, hemi, { daylight, night, mobile })
   const sky = makeSky(scene, hills, daylight, night)
-  if (daylight) {
-    scene.background = new T.Color('#94b9e8')
-    const dome = scene.children.find((o) => o.renderOrder === 999)
-    if (dome) dome.visible = false
-  }
-  const weatherFx = createWeather(scene, sun, hemi, night, daylight)
+  const weatherFx = createWeather(scene, sun, hemi, night, daylight, (wetness, envScale) => {
+    lookdev.setWetness(wetness)
+    lookdev.setEnvScale(envScale)
+  })
   const flow = traffic(scene, map)
   map.rail = new RailPlan(rail, map)
   const track = railway(scene, map, map.rail)
@@ -173,9 +167,10 @@ async function init() {
     deckRails = new BarrierGrid(),
     contact = new BarrierContact(),
     terrain = ground(scene, map, city.flats, deckRails, !!stream),
-    body = makeCar(scene, () => draw()),
+    body = makeCar(scene, () => draw(), { preset: lookdev.preset, envMap: lookdev.envMap }),
     ui = hud(map, car),
     tele = telemetry(car)
+  const shadowDir = new T.Vector3()
   let lastControl: Controls = { gas: false, brake: false, steer: 0, hand: false }
   car.reset(map.spawn())
   const mirrorParam = query.get('mirror')
@@ -1098,6 +1093,18 @@ async function init() {
     sky(camera)
     weatherFx.update(camera, race.active() ? 'dry' : chosenWeather, seconds, lastWeatherDt)
     lastWeatherDt = 0
+    if (focus || lookout.active()) {
+      camera.getWorldDirection(shadowDir)
+      lookdev.updateShadow(
+        camera.position.x,
+        map.height(camera.position.x, camera.position.z),
+        camera.position.z,
+        shadowDir.x,
+        shadowDir.z,
+      )
+    } else {
+      lookdev.updateShadow(x, y, z, Math.sin(yaw), -Math.cos(yaw))
+    }
     const course = race.draw()
     race.discovery.draw(prev, !course && !paused && !lookout.active() && !el('hud').hidden)
     reflect?.(renderer, scene, camera, sky, mobile, frames)
@@ -1241,6 +1248,7 @@ async function init() {
           camera.lookAt(tx, map.height(tx, tz) + th, tz)
           camera.zoom = magnification
           camera.updateProjectionMatrix()
+          lookdev.updateShadow(tx, map.height(tx, tz), tz, tx - x, tz - z)
           sky(camera)
           renderer.render(scene, camera)
           camera.zoom = 1

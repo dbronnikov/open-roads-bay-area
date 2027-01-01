@@ -155,7 +155,7 @@ export function mainStreetOverhead(
   half: number,
   point: Position,
   face: DeckPanels['face'],
-  concrete: T.MeshBasicMaterial,
+  concrete: T.Material,
 ) {
   const west = way === 157811615,
     length = stations.at(-1)!
