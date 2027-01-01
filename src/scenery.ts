@@ -1,83 +1,47 @@
-import { piedmont } from './piedmont'
-import { pinard } from './pinard'
-import { levin } from './levin'
-import { hammond, hammondVerge } from './hammond'
-import { mainLight } from './streetscape/mainLights'
-import { onMainWalk } from './streetscape/mainWalk'
-import { curtner, curtnerApron, curtnerVerge } from './streetscape/curtner'
-import { serraWalk } from './streetscape/serraWalk'
-import { northMain } from './streetscape/northMain'
-import { townFrontages, restaurantPalm } from './townFrontages'
 import { civicGround } from './civicSite'
 import { DrivewayExclusions } from './drivewayExclusions'
-import { stemelBend } from './streetscape/stemelBend'
-import { evans, evansDuplicate } from './streetscape/evans'
 import { yardPlanting } from './yardSurface'
-import { lowerSierra } from './lowerSierra'
-import { kennedy, kennedyCrown } from './streetscape/kennedy'
-import { riseRoad } from './riseRoad'
 import { hollowEdge } from './calaverasHollow'
 import { sierraFields } from './sierraFields'
 import { sierraLandmarks } from './sierraLandmarks'
-import { milmontDetails } from './milmontBridge'
-import { dixonLanding } from './dixon'
-import { felterRidge } from './felterRidge'
 import { habitat } from './sierraData'
-import { sierraVerges } from './sierraVerges'
-import { starlite } from './starlite'
+import { levin } from './levin'
 import { starliteGrove } from './starliteSite'
-import { yosemite, yosemiteDuplicate } from './streetscape/yosemite'
-import { ashland, ashlandFront } from './streetscape/ashland'
-import { canton, onCanton, replaced } from './streetscape/canton'
-import { pines } from './streetscape/pines'
-import { pinesFront } from './streetscape/pinesTrees'
 import { crownDetail, desktopCrowns } from './streetscape/crowns'
-import { berryessa } from './berryessa'
-import { berryessaInlet, inletTree } from './berryessaInlet'
 import { corridor } from './berryessaPlan'
 import { bridgeUV, bridgePoint } from './calaveras'
 import { calaverasCanopy } from './calaverasCanopy'
 import { calaverasPiers } from './calaverasDeck'
-import { mallBoards } from './mallBoards'
 import { drawControl } from './controlModels'
-import { olympicWalk, olympicCrown } from './streetscape/olympicWalk'
-import { jacklinWalk } from './streetscape/jacklinWalk'
 import { libraryFront, libraryId } from './librarySite'
-import { publicLibrary } from './publicLibrary'
 import { garageColumns, garageYaw } from './mallGarage'
-import { fuel } from './fuel'
 import { fuelBuildings } from './stations'
-import { sunnyhills } from './streetscape/sunnyhills'
-import { storefronts } from './shopfronts'
-import { observedSites } from './observedSites'
-import { piper, piperCell, piperTree } from './streetscape/piper'
-import { retail } from './retail'
 import { populate } from './parkingScene'
 import type { Row } from './parking'
 import { bayBase, bayPoint, bayYaw, prepareBay } from './playerBay'
-import { playerBayModel } from './playerBayModel'
 import * as T from 'three'
 import { STRIDE, bucket, put, segDist, type Lot, type Lots, type Terrain, type Segment } from './map'
 import type { Flat } from './ground'
-import { abelRoot, southAbel } from './streetscape/southAbel'
 import { Batches, type Plant } from './batch'
-import { buildings as architecture } from './houses'
-import { mainStreetAprons, southMain } from './southMain'
 import { halo } from './signs'
-import { landessCrown, landessEast } from './landessEast'
 import { survey } from './survey'
-import { yosemiteExtension, yosemiteLight } from './streetscape/yosemiteLights'
-import { roadPanel } from './roadPanels'
-import { corners } from './corners'
-import { dempsey, dempseyLowPlant } from './streetscape/dempsey'
 import { campusBuildings } from './campusSites'
-import { campuses } from './campuses'
-import { landmarks } from './landmarks'
 import { BarrierGrid, type BarrierContact } from './barrier'
-import { montagueCreek, montagueVerge } from './montagueCreek'
-import { coyoteBank } from './coyoteBank'
-import { freewayPlan } from './freeway'
-import { gadsdenShaft, gadsdenVerge } from './streetscape/gadsden'
+import {
+  DISTRICT_REGISTRY,
+  PREFETCH_MARGIN,
+  STARTUP_PRELOAD_MARGIN,
+  cellIntersectsBounds,
+  districtsNear,
+  ensureDistrict,
+  getLoadedDistricts,
+  preloadDistricts,
+  type DistrictId,
+  type DistrictModules,
+} from './districtLoader'
+import type { freewayPlan as FreewayPlanFn } from './freeway'
+
+export { preloadDistricts }
 
 const pi = Math.PI
 
@@ -191,22 +155,7 @@ function mobileDetail(shared: Batches) {
 // permanent and everything else can be re-created from the cell seed.
 export type Contact = { nx: number; nz: number; depth: number }
 
-function district(
-  scene: T.Scene,
-  map: Terrain,
-  lots: Lots,
-  roofs: Uint16Array,
-  key: number | null,
-  shared?: Batches,
-  rows?: Row[],
-  obstructed?: (x: number, z: number, r: number) => boolean,
-  freeway?: ReturnType<typeof freewayPlan>,
-) {
-  const decor: Flat = { lawns: lots.grounds, paving: [], shadows: [], lights: [] }
-  const batch = new Batches(shared),
-    height = (x: number, z: number) => map.height(x, z)
-  let seed = 536825 + (key ?? 0) * 541
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+function makeCollision() {
   // Rotated boxes and post radii bucketed separately from the road graph.
   type Block = { x: number; z: number; c: number; s: number; w: number; d: number; rail: boolean }
   // Only freeway geometry opts into the rail solver. Retired foliage
@@ -228,6 +177,11 @@ function district(
         if (!bins.has(k)) bins.set(k, [])
         bins.get(k)!.push(b)
       }
+  }
+  function flushRetired() {
+    if (!retired.size) return
+    for (const [id, list] of bins) bins.set(id, list.filter((b) => !retired.has(b)))
+    retired.clear()
   }
   function collision(x: number, z: number, r = 0.93, driving = false) {
     const nearby = bins.get(Math.floor(x / 16) + Math.floor(z / 16) * STRIDE)
@@ -288,6 +242,44 @@ function district(
     }
     return best
   }
+  return { block, flushRetired, collision, collide, rails }
+}
+
+type CoreLayer = {
+  decor: Flat
+  collision: (x: number, z: number, r?: number, driving?: boolean) => boolean
+  collide: (x: number, z: number, r?: number, driving?: boolean) => Contact | null
+  batch: Batches
+}
+
+function district(
+  scene: T.Scene,
+  map: Terrain,
+  lots: Lots,
+  roofs: Uint16Array,
+  key: number | null,
+  mods: DistrictModules,
+  shared?: Batches,
+  rows?: Row[],
+  obstructed?: (x: number, z: number, r: number) => boolean,
+  freeway?: ReturnType<typeof FreewayPlanFn>,
+) {
+  const decor: Flat = { lawns: lots.grounds, paving: [], shadows: [], lights: [] }
+  const batch = new Batches(shared),
+    height = (x: number, z: number) => map.height(x, z)
+  let seed = 536825 + (key ?? 0) * 541
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const { block, flushRetired, collision, collide, rails } = makeCollision()
+  const buildingsMod = mods['core-buildings']
+  const landmarksMod = mods['core-landmarks']
+  const libraryMod = mods['core-library']
+  const centralMod = mods['central-streets']
+  const northMod = mods['north-suburbs']
+  const southMod = mods['south-transit']
+  const westMod = mods['west-i880']
+  const nwMod = mods['west-northwest']
+  const eastMod = mods['east-sierra']
+  const sierraMod = mods['sierra-foothills']
   // Install these only after seeded tree and hardware placement, so a
   // new porch or fence collider cannot displace a surveyed lamp.
   const frontages: [number, number, number, number, number][] = []
@@ -340,15 +332,15 @@ function district(
     const model = kind + Math.floor(random() * 2)
     const tint = random() > 0.5 ? '#fbecf8' : '#c9caec'
     const turn = random() * 6.28
-    if (key === bucket(-672, 288) && inletTree(x, z)) {
+    if (centralMod && key === bucket(-672, 288) && centralMod.inletTree(x, z)) {
       block(x, z, .34, .34, 0, false, true)
       return
     }
-    if (key !== null && h > 2 && kind !== 'shrub' && abelRoot(x, z)) {
+    if (westMod && key !== null && h > 2 && kind !== 'shrub' && westMod.abelRoot(x, z)) {
       block(x, z, 0.34, 0.34, 0, false, true)
       return
     }
-    if (key !== null && h > 2 && kind !== 'shrub' && evansDuplicate(x, z)) {
+    if (northMod && key !== null && h > 2 && kind !== 'shrub' && northMod.evansDuplicate(x, z)) {
       block(x, z, .34, .34, 0, false, true)
       return
     }
@@ -360,44 +352,50 @@ function district(
       return Math.abs((x - p.x) * c + (z - p.z) * s) < p.w / 2 + 0.25 &&
         Math.abs((z - p.z) * c - (x - p.x) * s) < p.d / 2 + 0.25
     })
-    if (!inDriveway && key !== null && h > 2 && kind !== 'shrub' && landessCrown(batch, map, x, z)) {
+    if (eastMod && !inDriveway && key !== null && h > 2 && kind !== 'shrub' && eastMod.landessCrown(batch, map, x, z)) {
       block(x, z, 0.34, 0.34)
       decor.shadows.push([x - h * 0.13, z + 0.1, Math.min(w * 0.44, 4.6)])
       return
     }
     if (inDriveway && (h <= 2 || kind === 'shrub')) return
-    if (key === piperCell && !inDriveway && kind !== 'shrub' && h > 2 && piperTree(batch, map, x, z, turn)) {
+    if (southMod && key === southMod.piperCell && !inDriveway && kind !== 'shrub' && h > 2 && southMod.piperTree(batch, map, x, z, turn)) {
       block(x, z, 0.34, 0.34)
       decor.shadows.push([x - 0.42, z + 0.1, 1.42])
       return
     }
     if (
       key !== null && h > 2 && kind !== 'shrub' &&
-      (inDriveway || pinesFront(map, x, z) || curtnerVerge(x, z) || onMainWalk(x, z) || replaced(map, x, z, true) ||
+      (inDriveway ||
+        westMod?.pinesFront(map, x, z) ||
+        nwMod?.curtnerVerge(x, z) ||
+        libraryMod?.onMainWalk(x, z) ||
+        centralMod?.replaced(map, x, z, true) ||
         // One generated trunk in Mount Olive's low front planting.
         (Math.abs(x - 984.835) < 0.08 && Math.abs(z + 294.334) < 0.08) ||
-        ashlandFront(map, x, z, true) || hammondVerge(x, z) || starliteGrove(x, z))
+        centralMod?.ashlandFront(map, x, z, true) ||
+        westMod?.hammondVerge(x, z) ||
+        starliteGrove(x, z))
     ) {
       block(x, z, 0.34, 0.34, 0, false, true)
       return
     }
-    if (key !== null && h > 2 && kind !== 'shrub' && montagueVerge(x,z)) {
+    if (southMod && key !== null && h > 2 && kind !== 'shrub' && southMod.montagueVerge(x,z)) {
       block(x,z,.34,.34,0,false,true)
       return
     }
-    if (kind === 'cypress' && dempseyLowPlant(x, z)) {
+    if (southMod && kind === 'cypress' && southMod.dempseyLowPlant(x, z)) {
       batch.shape('shrub0', x, height(x, z) - .08, z, .51, .85, .51, '#c5c993', turn)
       block(x, z, .34, .34)
       decor.shadows.push([x, z, .42])
       return
     }
-    if (key !== null && h > 2 && kind !== 'shrub' && yosemiteDuplicate(x, z)) {
+    if (eastMod && key !== null && h > 2 && kind !== 'shrub' && eastMod.yosemiteDuplicate(x, z)) {
       block(x, z, 0.34, 0.34, 0, false, true)
       return
     }
-    const crown = restaurantPalm(x, z) && batch.parts.has('townPalm') ? 'townPalm' : model
-    const local = key === bucket(672, -864) ? kennedyCrown(batch, x, z) : undefined
-    if (key !== bucket(500, 1224) || !olympicCrown(batch, map, x, z, h, turn)) {
+    const crown = landmarksMod?.restaurantPalm(x, z) && batch.parts.has('townPalm') ? 'townPalm' : model
+    const local = northMod && key === bucket(672, -864) ? northMod.kennedyCrown(batch, x, z) : undefined
+    if (!southMod || key !== bucket(500, 1224) || !southMod.olympicCrown(batch, map, x, z, h, turn)) {
       batch.shape(local ?? crown, x, height(x, z) - 0.15, z, w, h, w, tint, turn)
     }
     if (h > 2 && kind !== 'shrub') block(x, z, 0.34, 0.34)
@@ -410,6 +408,8 @@ function district(
       }
     }
   }
+  const roadPanel = (...args: Parameters<NonNullable<typeof buildingsMod>['roadPanel']>) =>
+    buildingsMod?.roadPanel(...args)
   if(localHardware){
     for(const c of localHardware.heads){
       drawControl(batch,c,height(c.x,c.z))
@@ -418,7 +418,7 @@ function district(
     }
     for(const f of localHardware.faces){
       roadPanel(batch,f,height(f.x,f.z))
-      if (f.light) yosemiteExtension(batch, decor, f, height)
+      if (f.light) eastMod?.yosemiteExtension(batch, decor, f, height)
       if(f.shared||f.mount==='arm'||f.mount==='mast')continue
       if(map.closest(f.x,f.z).margin>.12)block(f.x,f.z,.082,.082)
       decor.shadows.push([f.x-.09,f.z,.245])
@@ -430,12 +430,18 @@ function district(
       if (bucket(x, z) === key && map.closest(x, z).margin > Math.max(4, h * 0.52)) plant(x, z, h, 'oak')
     }
   }
-  if (key !== null) {
-    architecture(batch, map, lots.buildings, roofs, decor, block, plant,
-      (m, x, z) => onCanton(m, x, z) || ashlandFront(m, x, z) || curtnerApron(x,z), southMain,
+  if (key !== null && buildingsMod) {
+    buildingsMod.architecture(batch, map, lots.buildings, roofs, decor, block, plant,
+      (m, x, z) =>
+        Boolean(
+          centralMod?.onCanton(m, x, z) ||
+            centralMod?.ashlandFront(m, x, z) ||
+            nwMod?.curtnerApron(x, z),
+        ),
+      buildingsMod.southMain,
       (...args) => frontages.push(args))
-    storefronts(batch, map, lots.buildings, decor, block)
-    if (key === piperCell) piper(batch, map)
+    buildingsMod.storefronts(batch, map, lots.buildings, decor, block)
+    if (southMod && key === southMod.piperCell) southMod.piper(batch, map)
   }
   const detachDriveways = map.driveways.attach(decor.paving)
   if (key !== null)
@@ -468,20 +474,6 @@ function district(
         )
       }
     }
-    berryessa(batch, map, block)
-    milmontDetails(batch, map, block)
-    landmarks(batch, map, lots.buildings, decor, block)
-    campuses(batch, map, lots.buildings, roofs, decor, block)
-    corners(batch, map, lots.buildings, decor, block)
-    retail(batch, map, lots.buildings, decor, block)
-    if (lots.buildings.some((b) => b.osmId === libraryId)) publicLibrary(batch, map, decor, block)
-    fuel(batch, map, lots.buildings, decor, block)
-    if (lots.directory) {
-      mallBoards(batch, map, decor, block)
-      observedSites(batch, map, lots, decor, block)
-      townFrontages(batch, map, lots, decor, block)
-      dixonLanding(batch, map, lots, decor, block)
-    }
     // Follow every setback in the mall walls. The garage is open below
     // the first deck, with raised floors supported by solid columns.
     for (const b of lots.buildings) {
@@ -491,7 +483,6 @@ function district(
         block((x + u) / 2, (z + v) / 2, Math.hypot(u - x, v - z), 0.16, Math.atan2(z - v, u - x))
       })
     }
-    playerBayModel(batch, bayPoint, bayYaw, bayBase)
     decor.lights.push([...bayPoint(0, -1), 6])
     for (const [x, z] of garageColumns) block(x, z, 0.8, 0.8, garageYaw)
   } else if (rows && obstructed) {
@@ -502,12 +493,12 @@ function district(
     if (civicGround(x, z) || libraryFront(x,z) || corridor(x,z) || map.rail?.occupied(x, z, 1.4)) return
     if (map.parking?.contains(x, z) || collision(x, z, 1.75) || map.closest(x, z).margin < 0.72) return
     if (map.near(x, z).some((s) => s.road.deck && segDist(s, x, z) < s.road.width / 2 + 4.5)) return
-    if (key !== null && replaced(map, x, z, false)) {
+    if (centralMod && key !== null && centralMod.replaced(map, x, z, false)) {
       block(x, z, 0.16, 0.16, 0, false, true)
       return
     }
     const y = height(x, z)
-    if (mainLight(batch, decor, id, x, y, z, h) || yosemiteLight(batch, decor, id, x, y, z, yaw)) {
+    if (libraryMod?.mainLight(batch, decor, id, x, y, z, h) || eastMod?.yosemiteLight(batch, decor, id, x, y, z, yaw)) {
       block(x, z, 0.16, 0.16)
       return
     }
@@ -516,7 +507,7 @@ function district(
       add = batch.frame(x, y, z, yaw)
     const u = x + ux * 2.68,
       v = z + uz * 2.68
-    if (!gadsdenShaft(id)) {
+    if (!centralMod?.gadsdenShaft(id)) {
       add('cylinder', 0, h * 0.48, 0, 0.158, h + 0.34, 0.158, lampPole)
       add('cylinder', 0, 0.43, 0, 0.31, 1.02, 0.31, '#6d6678')
     }
@@ -534,11 +525,11 @@ function district(
       seg.a[1] + seg.dz * t + offset * Math.sin(seg.heading),
     ]
   }
-  if (key !== null) landessEast(key, batch, map, decor, halo)
+  if (eastMod && key !== null) eastMod.landessEast(key, batch, map, decor, halo)
   // Space fixtures by distance along each road instead of by OSM node density.
   // Only surveyed, height-tagged utility lights. No interval-generated poles.
   for(const [id,x,z,feet,yaw] of localHardware?.lights??[])lamp(id,x,z,yaw,feet*.3048)
-  if (key !== null) gadsdenVerge(key, batch, map)
+  if (centralMod && key !== null) centralMod.gadsdenVerge(key, batch, map)
   const ages = new Map<string, number>()
   for (const seg of key === null ? [] : (map.segmentTiles.get(key) ?? [])) {
     if (seg.road.deck || seg.road.freeway) continue
@@ -568,7 +559,7 @@ function district(
       else plant(x, z, 5.6 + random() * 5, 'oak')
     }
   }
-  pinard(batch, map, key)
+  if (eastMod) eastMod.pinard(batch, map, key)
   // Break up the broad interchange infields with low clumps, leaving
   // room beside ramps and below overpasses for sight lines.
   for (const s of key === null ? [] : (map.segmentTiles.get(key) ?? [])) {
@@ -592,16 +583,23 @@ function district(
       plant(x + random() * 6 - 3, z + random() * 5 - 2.5, 0.82 + random() * 1.32, 'shrub')
   }
   if (key !== null && map.data.corridor?.id === 'sierra-loop') {
-    felterRidge(batch, map, habitat, key)
-    sierraLandmarks(batch, map, key, decor, block)
-    hollowEdge(batch, map, key)
-    sierraFields(batch, map, key)
-    levin(batch, map, key)
-    riseRoad(batch, map, key)
-    lowerSierra(batch, map, key, decor, halo)
-    piedmont(batch, map, key, decor, halo)
+    if (sierraMod) {
+      sierraMod.felterRidge(batch, map, habitat, key)
+      sierraLandmarks(batch, map, key, decor, block)
+      hollowEdge(batch, map, key)
+      sierraFields(batch, map, key)
+      levin(batch, map, key)
+      sierraMod.riseRoad(batch, map, key)
+      sierraMod.lowerSierra(batch, map, key, decor, halo)
+      sierraMod.piedmont(batch, map, key, decor, halo)
+    } else {
+      sierraLandmarks(batch, map, key, decor, block)
+      hollowEdge(batch, map, key)
+      sierraFields(batch, map, key)
+      levin(batch, map, key)
+    }
   }
-  if (key !== null) yosemite(key, { batch, map, decor, block })
+  if (eastMod && key !== null) eastMod.yosemite(key, { batch, map, decor, block })
   // Planted screen along the shopping center and Ayer's residential side.
   if (key === null) {
     const start = map.route('start')[0],
@@ -654,8 +652,8 @@ function district(
       plant(x, z, 4 + random() * 11, random() < 0.88 ? 'oak' : 'shrub')
     }
   }
-  if (key === bucket(500, 1224)) olympicWalk(batch, map, decor)
-  if (key === bucket(-1080, -1240)) jacklinWalk(batch, map, decor)
+  if (southMod && key === bucket(500, 1224)) southMod.olympicWalk(batch, map, decor)
+  if (northMod && key === bucket(-1080, -1240)) northMod.jacklinWalk(batch, map, decor)
   if (key === null) {
     if (map.data.padRadius) {
     const p = map.data.pad,
@@ -695,46 +693,74 @@ function district(
 
     }
   }
-  if (key === bucket(-672, 288)) berryessaInlet({ batch, map, decor, block })
-  if (key !== null) southAbel(key, { batch, map, decor, block })
-  if (retired.size) {
-    for (const [id, list] of bins) bins.set(id, list.filter((b) => !retired.has(b)))
-    retired.clear()
-  }
-  if (key !== null) sunnyhills(key, { batch, map, decor, block })
-  if (key !== null) canton(key, { batch, map, decor, block })
-  if (key !== null) ashland(key, { batch, map, decor, block })
-  if (key !== null) dempsey(key, batch, map)
-  if (key !== null) starlite(key, { batch, map, decor, block })
-  if (key === bucket(672, -864)) kennedy(batch, map, decor, frontages)
-  if (key !== null) hammond(key, batch, map, decor, block)
-  if (key !== null) curtner(key, { batch, map, decor, block })
-  if (key !== null) northMain(key, { batch, map, decor, block })
-  if (key !== null) pines(key, { batch, map, decor, block })
-  if (key === bucket(535, -1100)) stemelBend({ batch, map, decor, block })
-  if (key !== null) evans(key, { batch, map, decor, block })
+  if (centralMod && key === bucket(-672, 288)) centralMod.berryessaInlet({ batch, map, decor, block })
+  if (westMod && key !== null) westMod.southAbel(key, { batch, map, decor, block })
+  flushRetired()
+  if (nwMod && key !== null) nwMod.sunnyhills(key, { batch, map, decor, block })
+  if (centralMod && key !== null) centralMod.canton(key, { batch, map, decor, block })
+  if (centralMod && key !== null) centralMod.ashland(key, { batch, map, decor, block })
+  if (southMod && key !== null) southMod.dempsey(key, batch, map)
+  if (westMod && key !== null) westMod.starlite(key, { batch, map, decor, block })
+  if (northMod && key === bucket(672, -864)) northMod.kennedy(batch, map, decor, frontages)
+  if (westMod && key !== null) westMod.hammond(key, batch, map, decor, block)
+  if (nwMod && key !== null) nwMod.curtner(key, { batch, map, decor, block })
+  if (libraryMod && key !== null) libraryMod.northMain(key, { batch, map, decor, block })
+  if (westMod && key !== null) westMod.pines(key, { batch, map, decor, block })
+  if (northMod && key === bucket(535, -1100)) northMod.stemelBend({ batch, map, decor, block })
+  if (northMod && key !== null) northMod.evans(key, { batch, map, decor, block })
   for (const b of frontages) block(...b)
-  if (key !== null) serraWalk(key, { batch, map, decor, block })
-  if (key === bucket(-87,2515)) montagueCreek({ batch, map, decor, block })
-  if (key === bucket(-3452,2708)) coyoteBank(batch, map)
+  if (westMod && key !== null) westMod.serraWalk(key, { batch, map, decor, block })
+  if (southMod && key === bucket(-87,2515)) southMod.montagueCreek({ batch, map, decor, block })
+  if (westMod && key === bucket(-3452,2708)) westMod.coyoteBank(batch, map)
   batch.finish(scene)
   return { decor, collision, collide, batch, rails, detachDriveways }
 }
 
+const COLLISION_SYNC_RADIUS = 250
+const JUMP_DISTANCE = 120
+const OUTER_BUILD_BUDGET_MS = 6
+const OUTER_BUILD_MAX_COUNT = 2
+
 export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16Array) {
   prepareBay(map)
-  const freeway = freewayPlan(map, lots.buildings)
   map.driveways.exclusions = new DrivewayExclusions(map, lots)
-  const core = district(scene, map, lots, roofs, null)
+  const mods = getLoadedDistricts()
+  const core = district(scene, map, lots, roofs, null, mods)
   const mobile = document.documentElement.classList.contains('touch-ui')
-  const verges = sierraVerges(scene, map, mobile)
   const detail = mobile ? mobileDetail(core.batch) : null
   const refresh = (batch: Batches, x: number, z: number) => {
     batch.update(x, z)
     if (detail) detail(batch, x, z)
     else desktopCrowns(batch, x, z)
   }
+
+  let freeway: ReturnType<typeof FreewayPlanFn> | undefined
+  let apronsReady = false
+  let verges: ((x: number, z: number) => void) | null = null
+  const coreLayers = new Map<DistrictId, CoreLayer>()
+
+  function buildCoreLayer(id: DistrictId, build: (batch: Batches, decor: Flat, block: (x: number, z: number, w: number, d: number, yaw?: number, rail?: boolean, retire?: boolean) => void) => void) {
+    if (coreLayers.has(id)) return
+    const batch = new Batches(core.batch)
+    const decor: Flat = { lawns: [], paving: [], shadows: [], lights: [] }
+    const col = makeCollision()
+    build(batch, decor, col.block)
+    col.flushRetired()
+    batch.finish(scene)
+    coreLayers.set(id, { decor, collision: col.collision, collide: col.collide, batch })
+    if (lastX < 1e5) refresh(batch, lastX, lastZ)
+  }
+
+  function coreObstructed(x: number, z: number, r: number) {
+    if (core.collision(x, z, r)) return true
+    for (const layer of coreLayers.values()) if (layer.collision(x, z, r)) return true
+    return false
+  }
+
   const active = new Map<number, ReturnType<typeof district>>()
+  const dirtyKeys = new Set<number>()
+  let hasPending = false
+  let dirty = false
   const nearby: ReturnType<typeof district>[] = []
   const trees = new Map<number, [number, number, number][]>()
   for (const p of lots.trees ?? []) put(trees, bucket(p[0], p[1]), p)
@@ -753,7 +779,6 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
     }
     put(buildings, bucket(x / lot.ring.length, z / lot.ring.length), lot)
   }
-  mainStreetAprons(map, lots.buildings)
   const rows = new Map<number, Row[]>()
   // Stream each row once with the cell containing its midpoint.
   for (const row of map.parking?.allRows ?? []) {
@@ -774,41 +799,166 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
       j = (k - i) / STRIDE
     return Math.hypot((i + 0.5) * 192 - x, (j + 0.5) * 192 - z)
   }
+
+  function applyLoaded(id: DistrictId) {
+    const m = getLoadedDistricts()
+    if (id === 'core-buildings' && m['core-buildings']) {
+      if (!apronsReady) {
+        m['core-buildings'].mainStreetAprons(map, lots.buildings)
+        apronsReady = true
+      }
+      if (!freeway) freeway = m['core-buildings'].freewayPlan(map, lots.buildings)
+    }
+    if (id === 'core-landmarks' && m['core-landmarks']) {
+      const lm = m['core-landmarks']
+      buildCoreLayer(id, (batch, decor, block) => {
+        lm.landmarks(batch, map, lots.buildings, decor, block)
+        lm.campuses(batch, map, lots.buildings, roofs, decor, block)
+        lm.corners(batch, map, lots.buildings, decor, block)
+        lm.retail(batch, map, lots.buildings, decor, block)
+        lm.fuel(batch, map, lots.buildings, decor, block)
+        if (lots.directory) {
+          lm.mallBoards(batch, map, decor, block)
+          lm.observedSites(batch, map, lots, decor, block)
+          lm.townFrontages(batch, map, lots, decor, block)
+        }
+      })
+    }
+    if (id === 'core-library' && m['core-library']) {
+      const lib = m['core-library']
+      buildCoreLayer(id, (batch, decor, block) => {
+        if (lots.buildings.some((b) => b.osmId === libraryId)) lib.publicLibrary(batch, map, decor, block)
+      })
+    }
+    if (id === 'south-transit' && m['south-transit']) {
+      const st = m['south-transit']
+      buildCoreLayer(id, (batch, decor, block) => {
+        st.berryessa(batch, map, block)
+        st.playerBayModel(batch, bayPoint, bayYaw, bayBase)
+        void decor
+      })
+    }
+    if (id === 'west-northwest' && m['west-northwest']) {
+      const nw = m['west-northwest']
+      buildCoreLayer(id, (batch, decor, block) => {
+        nw.milmontDetails(batch, map, block)
+        if (lots.directory) nw.dixonLanding(batch, map, lots, decor, block)
+      })
+    }
+    if (id === 'sierra-foothills' && m['sierra-foothills'] && map.data.corridor?.id === 'sierra-loop' && !verges) {
+      verges = m['sierra-foothills'].sierraVerges(scene, map, mobile)
+      if (lastX < 1e5) verges(lastX, lastZ)
+    }
+  }
+
+  function onDistrictReady(id: DistrictId) {
+    applyLoaded(id)
+    const entry = DISTRICT_REGISTRY.find((d) => d.id === id)
+    if (!entry) return
+    let marked = false
+    for (const k of active.keys()) {
+      if (entry.bounds === null || cellIntersectsBounds(k, STRIDE, entry.bounds)) {
+        dirtyKeys.add(k)
+        marked = true
+      }
+    }
+    if (marked) {
+      hasPending = true
+      dirty = true
+    }
+  }
+
+  // Apply any chunks already cached before this scenery instance was constructed.
+  for (const entry of DISTRICT_REGISTRY) {
+    if (mods[entry.id] !== undefined) applyLoaded(entry.id)
+  }
+
+  function ensurePrefetch(x: number, z: number) {
+    for (const id of districtsNear(x, z, PREFETCH_MARGIN, map.data.corridor?.id)) {
+      if (getLoadedDistricts()[id] === undefined) {
+        ensureDistrict(id, onDistrictReady).catch(() => {})
+      }
+    }
+  }
+
+  function buildCell(k: number) {
+    const prev = active.get(k)
+    if (prev) {
+      prev.detachDriveways()
+      prev.batch.destroy(scene)
+      active.delete(k)
+    }
+    dirtyKeys.delete(k)
+    active.set(
+      k,
+      district(
+        scene,
+        map,
+        { buildings: buildings.get(k) ?? [], grounds: [], trees: trees.get(k) },
+        roofs,
+        k,
+        getLoadedDistricts(),
+        core.batch,
+        rows.get(k),
+        coreObstructed,
+        freeway,
+      ),
+    )
+  }
+
   let lastX = 1e6,
     lastZ = 1e6
   function update(x: number, z: number) {
-    verges(x,z)
-    if (Math.hypot(lastX - x, lastZ - z) < 16) return
-    lastX = x
-    lastZ = z
-    refresh(core.batch, x, z)
-    for (const [key, area] of active) {
-      if (dist(x, z, key) > (mobile ? 737 : 802)) {
-        area.detachDriveways()
-        area.batch.destroy(scene)
-        active.delete(key)
+    verges?.(x, z)
+    const move = Math.hypot(lastX - x, lastZ - z)
+    if (move < 16 && !hasPending && !dirty) return
+    const jump = move >= JUMP_DISTANCE
+    if (move >= 16) {
+      lastX = x
+      lastZ = z
+      ensurePrefetch(x, z)
+      refresh(core.batch, x, z)
+      for (const layer of coreLayers.values()) refresh(layer.batch, x, z)
+      for (const [key, area] of active) {
+        if (dist(x, z, key) > (mobile ? 737 : 802)) {
+          area.detachDriveways()
+          area.batch.destroy(scene)
+          active.delete(key)
+          dirtyKeys.delete(key)
+        }
       }
     }
+    dirty = false
+
+    // Collect missing or dirty in-range districts and sort closest-first.
+    const missing: { k: number; d: number }[] = []
     const home = bucket(x, z)
     for (let j = -4; j <= 4; j++)
       for (let i = -4; i <= 4; i++) {
         const k = home + i + STRIDE * j
-        if (!keys.has(k) || dist(x, z, k) > 670 || active.has(k)) continue
-        active.set(
-          k,
-          district(
-            scene,
-            map,
-            { buildings: buildings.get(k) ?? [], grounds: [], trees: trees.get(k) },
-            roofs,
-            k,
-            core.batch,
-            rows.get(k),
-            core.collision,
-            freeway,
-          ),
-        )
+        if (!keys.has(k)) continue
+        const d = dist(x, z, k)
+        if (d > 670) continue
+        if (!active.has(k) || dirtyKeys.has(k)) missing.push({ k, d })
       }
+    missing.sort((a, b) => a.d - b.d)
+
+    let outerBuilt = 0
+    const t0 = performance.now()
+    let remaining = false
+    for (let idx = 0; idx < missing.length; idx++) {
+      const { k, d } = missing[idx]
+      if (!jump && d > COLLISION_SYNC_RADIUS) {
+        if (outerBuilt >= OUTER_BUILD_MAX_COUNT || performance.now() - t0 >= OUTER_BUILD_BUDGET_MS) {
+          remaining = true
+          break
+        }
+        outerBuilt++
+      }
+      buildCell(k)
+    }
+    hasPending = remaining
+
     nearby.length = 0
     for (const [k, v] of active) {
       refresh(v.batch, x, z)
@@ -818,11 +968,16 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
   }
   function collision(x: number, z: number, r: number) {
     if (core.collision(x, z, r, true)) return true
+    for (const layer of coreLayers.values()) if (layer.collision(x, z, r, true)) return true
     for (const v of nearby) if (v.collision(x, z, r, true)) return true
     return false
   }
   function collide(x: number, z: number, r: number): Contact | null {
     let best = core.collide(x, z, r, true)
+    for (const layer of coreLayers.values()) {
+      const hit = layer.collide(x, z, r, true)
+      if (hit && (!best || hit.depth > best.depth)) best = hit
+    }
     for (const v of nearby) {
       const hit = v.collide(x, z, r, true)
       if (hit && (!best || hit.depth > best.depth)) best = hit
@@ -837,6 +992,11 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
       shadows: stat.shadows.slice(),
       lights: stat.lights.slice(),
     }
+    for (const layer of coreLayers.values()) {
+      result.shadows.push(...layer.decor.shadows)
+      result.lights.push(...layer.decor.lights)
+      result.paving.push(...layer.decor.paving)
+    }
     for (const [k, area] of active) {
       if (dist(x + size / 2, z + size / 2, k) > size * 0.71 + 205) continue
       const a = area.decor
@@ -849,5 +1009,8 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
   function collectRails(x: number, z: number, contact: BarrierContact) {
     for (const v of nearby) v.rails.collect(x, z, contact.candidates)
   }
-  return { collision, collide, flats, update, collectRails }
+  function preload(x: number, z: number, margin = STARTUP_PRELOAD_MARGIN) {
+    return preloadDistricts(x, z, margin, map.data.corridor?.id, onDistrictReady)
+  }
+  return { collision, collide, flats, update, collectRails, preload }
 }

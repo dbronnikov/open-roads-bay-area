@@ -34,6 +34,26 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
       Camera feel<span></span><i aria-hidden="true"></i>
     </button>
+    <button id="driveShift" role="switch" aria-label="Transmission" class="driveSetting" title="Toggle Automatic or Manual shifting">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M12 5v14M18 5v7M6 12h12"/><circle cx="6" cy="5" r="1.5"/><circle cx="12" cy="5" r="1.5"/><circle cx="18" cy="5" r="1.5"/><circle cx="6" cy="19" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+      Transmission<span></span><i aria-hidden="true"></i>
+    </button>
+    <button id="driveWeather" type="button" aria-label="Weather" class="driveSetting" title="Dry during time trials" aria-description="Cycles Dry, Wet, and Rain in free roam. Time trials stay Dry.">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h10a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.2 6 3.5 3.5 0 0 0 7 15ZM9 18l-1 3m5-3-1 3m5-3-1 3"/></svg>
+      Weather <kbd>O</kbd><span></span><b aria-hidden="true">›</b>
+    </button>
+    <button id="driveTraffic" type="button" aria-label="Traffic density" class="driveSetting" title="Cycles Off, Light, Normal, and Heavy in free roam.">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17l1.5-5h9L18 17M8 12l1-3h6l1 3"/><circle cx="8" cy="17" r="1.5"/><circle cx="16" cy="17" r="1.5"/></svg>
+      Traffic <kbd>N</kbd><span></span><b aria-hidden="true">›</b>
+    </button>
+    <button id="driveTelemetry" role="switch" aria-label="Telemetry HUD" class="driveSetting" title="Toggle live telemetry overlay (U)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16v-4m4 4V8m4 8v-6m4 6V5"/></svg>
+      Telemetry <kbd>U</kbd><span></span><i aria-hidden="true"></i>
+    </button>
+    <button id="driveMirrors" role="switch" aria-label="Cockpit mirrors" class="driveSetting" title="Desktop only. Toggle live cockpit mirrors.">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="8" rx="3"/><path d="M12 15v3m-3 0h6"/></svg>
+      Cockpit mirrors<span></span><i aria-hidden="true"></i>
+    </button>
     <button id="driveGarage" class="driveSetting" aria-haspopup="dialog" aria-controls="garage" title="Change car or handling in Garage">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.5"/><path d="M2.3 10c5-2 14.4-2 19.4 0M2 12c5 0 8 4 8 10m12-10c-5 0-8 4-8 10"/></svg>
       Handling <kbd>G</kbd><span></span><b aria-hidden="true">›</b>
@@ -54,6 +74,12 @@
           <div><dt>Brake · hold to reverse</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div>
           <div><dt>Steer</dt><dd><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd></dd></div>
           <div><dt>Handbrake</dt><dd><kbd>Space</kbd></dd></div>
+          <div><dt>Shift up / down</dt><dd><kbd>E</kbd> / <kbd>Q</kbd></dd></div>
+          <div><dt>Clutch (manual)</dt><dd><kbd>Left Shift</kbd></dd></div>
+          <div><dt>Driving assists</dt><dd><kbd>X</kbd></dd></div>
+          <div><dt>Telemetry HUD</dt><dd><kbd>U</kbd></dd></div>
+          <div><dt>Cycle weather</dt><dd><kbd>O</kbd></dd></div>
+          <div><dt>Traffic density</dt><dd><kbd>N</kbd></dd></div>
           <div><dt>Change camera</dt><dd><kbd>C</kbd></dd></div>
           <div><dt>Reset on road</dt><dd><kbd>R</kbd></dd></div>
           <div><dt>Return to Ayer St</dt><dd><kbd>Shift</kbd> + <kbd>R</kbd></dd></div>
@@ -77,6 +103,9 @@
           <div><dt>Brake · hold to reverse</dt><dd>Left trigger <kbd>LT / L2</kbd></dd></div>
           <div><dt>Steer</dt><dd>Left stick</dd></div>
           <div><dt>Handbrake</dt><dd>Bottom button <kbd>A / ×</kbd></dd></div>
+          <div><dt>Shift down / up (manual)</dt><dd><kbd>LB</kbd> / <kbd>RB</kbd></dd></div>
+          <div><dt>Clutch (manual)</dt><dd><kbd>X / □</kbd></dd></div>
+          <div><dt>Driving assists</dt><dd><kbd>D-pad ↑</kbd></dd></div>
         </dl>
         <p class="driveNote">Press a button on a standard gamepad while the game has focus. Use the keyboard, mouse or touch for menus.</p>
       </div>

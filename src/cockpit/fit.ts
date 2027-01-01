@@ -1,9 +1,9 @@
-import type { Vehicle } from '../vehicles'
+import type { Vehicle } from '../vehicles.ts'
 
 // All offsets are measured in metres in the exterior's local frame, +Z aft.
 // The column and cluster offsets are positive distances forward of the eye.
 // Register a fit only after the corresponding wheel, cluster and dash exist.
-function seat(
+export function seat(
   left: number,
   height: number,
   aft: number,
@@ -17,7 +17,7 @@ function seat(
 }
 export type Seat = ReturnType<typeof seat>
 // prettier-ignore
-const seats:Partial<Record<Vehicle['id'],Seat>>={
+const seats: Record<string, Seat> = {
   nsx91:  seat(.374,.996,.125,.514,.311,.365,.736,.217),
   z3m:    seat(.361,1.094,.325,.522,.339,.375,.738,.266),
   gt310:  seat(.354,1.067,.238,.514,.328,.36,.737,.228),
@@ -36,4 +36,9 @@ const seats:Partial<Record<Vehicle['id'],Seat>>={
   crown:  seat(.398,1.196,.018,.561,.355,.388,.803,.317),
   tundra: seat(.417,1.641,-.108,.564,.372,.39,.827,.36),
 }
-export const fitFor = (spec: Vehicle) => seats[spec.id === 'z3m99' ? 'z3m' : spec.id]
+
+export function registerSeat(id: string, fit: Seat): void {
+  seats[id] = fit
+}
+
+export const fitFor = (spec: Vehicle): Seat | undefined => seats[spec.id === 'z3m99' ? 'z3m' : spec.id]

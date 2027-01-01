@@ -58,6 +58,7 @@ export type Streets = {
 }
 export type Segment = {
   clover?: [Section, Section]
+  bank?: [number, number] // signed cross-slope tan(angle) at [start, end]; + helps right turn
   a: Point
   b: Point
   road: Road
@@ -249,6 +250,57 @@ export class Terrain {
     for (const c of [...(data.controls ?? []), ...cloverMeters(this)])
       put(this.controlTiles, bucket(c.x, c.z), c)
     for (const j of this.junctions) put(this.junctionTiles, bucket(j.p[0], j.p[1]), j)
+    this.computeSuperelevation()
+  }
+  // Derive smooth Caltrans-style curvature banking for freeway ramps, mainline
+  // curves, and rural canyon roads whose baked elevation grid is cross-flat.
+  private computeSuperelevation() {
+    const byWay = new Map<number, Segment[]>()
+    for (const s of this.segments) {
+      if (!s.road.freeway && !s.road.rural) continue
+      let list = byWay.get(s.road.way)
+      if (!list) {
+        list = []
+        byWay.set(s.road.way, list)
+      }
+      list.push(s)
+    }
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+    for (const segs of byWay.values()) {
+      const n = segs.length
+      if (n < 2) continue
+      const road = segs[0].road
+      const gain = road.freeway === 'ramp' ? 3.6 : road.freeway === 'main' ? 4.0 : 1.6
+      const maxE = road.freeway === 'ramp' ? 0.095 : road.freeway === 'main' ? 0.06 : 0.04
+      const raw = new Float64Array(n + 1)
+      for (let i = 1; i < n; i++) {
+        const prev = segs[i - 1]
+        const next = segs[i]
+        if (prev.b !== next.a) continue
+        const dH = wrap(next.heading - prev.heading)
+        const ds = Math.max(1, 0.5 * (prev.l + next.l))
+        raw[i] = clamp((dH / ds) * gain, -maxE, maxE)
+      }
+      // 3-point weighted smooth; fade ends toward zero so transitions are seamless.
+      const smooth = new Float64Array(n + 1)
+      for (let i = 1; i < n; i++) {
+        smooth[i] = 0.25 * raw[i - 1] + 0.5 * raw[i] + 0.25 * raw[i + 1]
+      }
+      for (let i = 0; i < n; i++) {
+        const e0 = smooth[i]
+        const e1 = smooth[i + 1]
+        if (Math.abs(e0) > 0.002 || Math.abs(e1) > 0.002) {
+          segs[i].bank = [e0, e1]
+        }
+      }
+    }
+  }
+  roadBank(seg: Segment, t: number, yaw: number): number {
+    if (!seg.bank) return 0
+    const u = Math.max(0, Math.min(1, t))
+    const slope = seg.bank[0] + (seg.bank[1] - seg.bank[0]) * u
+    return Math.atan(slope) * Math.cos(yaw - seg.heading)
   }
   roadsNear(x: number, z: number, r: number) {
     return Array.from(new Set(local(this.tiles, x, z, r + 6)))

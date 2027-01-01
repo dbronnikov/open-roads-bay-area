@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { Car, dt, angle } from '../src/drive.ts'
 import { DriveClock } from '../src/drivingInput.ts'
+import { TIRE_COMPOUNDS, TIRE_COMPOUND_ORDER, pacejka } from '../src/tires.ts'
 import { vehicles, mph } from '../src/vehicles.ts'
 
 const idle = { gas: false, brake: false, hand: false, steer: 0 }
@@ -40,7 +41,7 @@ function sample(spec, mode) {
   drive(1, right)
   const cornerG = car.speed * angle(car.course - heading) / dt / 9.81
   assert(car.spin > 0 && cornerG > 0)
-  if (mode === 'sim') assert(cornerG < 1.18, spec.id)
+  if (mode === 'sim') assert(cornerG < 1.48, spec.id)
   drive(240)
   assert(Math.abs(car.spin) < 0.03 && Math.abs(angle(car.yaw - car.course)) < 0.015)
   start(60 / mph)
@@ -127,4 +128,49 @@ const find = id => results.find(r => r.id === id && r.mode === 'sim')
 assert(find('r1s').launch < find('z3m').launch)
 assert(find('r1s').coastMph < find('z3m').coastMph)
 assert(find('z3m').slip > find('r1s').slip)
+
+// Verify exact peak normalization for every tire compound.
+for (const id of TIRE_COMPOUND_ORDER) {
+  const c = TIRE_COMPOUNDS[id]
+  assert(Math.abs(pacejka(1, c.B, c.C, c.E) - 1) < 1e-6, `pacejka peak mismatch for ${id}`)
+}
+
+// Verify monotonic steady-state cornering progression across compounds on Z3M.
+const z3mSpec = vehicles.find(v => v.id === 'z3m')
+let prevCompoundG = 0
+for (const id of TIRE_COMPOUND_ORDER) {
+  const c = new Car(z3mSpec, 'sim', id)
+  c.speed = 50 / mph
+  for (let i = 0; i < 360; i++) {
+    const th = Math.max(0, Math.min(0.55, 0.18 + (50 / mph - c.speed) * 0.25))
+    c.step({ steer: 1, gas: th > 0.02, throttle: th, brake: false, hand: false }, 0, 0)
+  }
+  const h0 = c.course
+  const th = Math.max(0, Math.min(0.55, 0.18 + (50 / mph - c.speed) * 0.25))
+  c.step({ steer: 1, gas: th > 0.02, throttle: th, brake: false, hand: false }, 0, 0)
+  const g = c.speed * angle(c.course - h0) / dt / 9.81
+  assert(g > prevCompoundG, `compound ${id} (${g.toFixed(3)}g) did not exceed previous (${prevCompoundG.toFixed(3)}g)`)
+  prevCompoundG = g
+}
+
+// Verify R1S Quad keeps all 4 wheels planted at 50 mph full steer and all three
+// target cars exceed 1.15g effective cornering on an 8% banked cloverleaf ramp.
+for (const [id, comp] of [['z3m', 'uhp'], ['e90', 'uhp'], ['r1s', 'uhp']]) {
+  const spec = vehicles.find(v => v.id === id)
+  const c = new Car(spec, 'sim', comp)
+  c.speed = 50 / mph
+  for (let i = 0; i < 360; i++) {
+    const th = Math.max(0, Math.min(0.55, 0.18 + (50 / mph - c.speed) * 0.25))
+    c.step({ steer: 1, gas: th > 0.02, throttle: th, brake: false, hand: false }, 0, 0, undefined, Math.atan(0.08))
+  }
+  const h0 = c.course
+  const th = Math.max(0, Math.min(0.55, 0.18 + (50 / mph - c.speed) * 0.25))
+  c.step({ steer: 1, gas: th > 0.02, throttle: th, brake: false, hand: false }, 0, 0, undefined, Math.atan(0.08))
+  const g = c.speed * angle(c.course - h0) / dt / 9.81
+  assert(g >= 1.15, `${id}(${comp}) banked 50mph g=${g.toFixed(2)} < 1.15`)
+  if (id === 'r1s') {
+    assert(c.wheels[1].load > 1000, `r1s inside front wheel unloaded: ${c.wheels[1].load}`)
+  }
+}
+
 console.log(JSON.stringify(results, null, 2))

@@ -30,11 +30,20 @@ export function hud(map: Terrain, car: Car) {
     gear = el('gear')
   gear.setAttribute('role', 'group')
   gear.setAttribute('aria-label', 'Gear')
+  const metaEl = el('meta')
+  const metaTextNode = document.createTextNode('')
+  metaEl.textContent = ''
+  metaEl.append(metaTextNode)
   let lastMph = -1,
     lastGear = '',
     lastSlide = false,
     lastVehicle = '',
-    lastFrac = -1
+    lastFrac = -1,
+    lastManual = false,
+    lastShiftAlert = false,
+    lastShiftFlash = false,
+    lastMeta = '',
+    lastPillsKey = ''
   function meter() {
     const { spec } = car
     if (lastVehicle !== spec.id) {
@@ -44,15 +53,36 @@ export function hud(map: Terrain, car: Car) {
     const v = Math.abs(car.speed),
       mph = Math.round(v * toMph)
     const sim = car.handling === 'sim'
+    const manual = sim && car.transmission === 'manual'
     const label = sim ? car.gearText() : gearLabel(spec, car.speed, lastGear)
     const useRpm = sim && label !== 'D' && car.gear > 0 && car.redline > 0
     const fraction = useRpm
       ? clamp((car.rpm - 750) / (car.redline - 750), 0, 1)
       : Math.min(1, v / spec.topSpeed)
     const slide = car.drift > 0.39
-    if (mph === lastMph && label === lastGear && slide === lastSlide && Math.abs(fraction - lastFrac) < 0.008) return
+    const shiftAlert =
+      manual && car.gear > 0 && car.redline > 0 && (car.revLimiter || car.rpm / car.redline > 0.92)
+    const shiftFlash = shiftAlert && Math.floor(performance.now() / 90) % 2 === 0
+    if (
+      mph === lastMph &&
+      label === lastGear &&
+      slide === lastSlide &&
+      manual === lastManual &&
+      shiftAlert === lastShiftAlert &&
+      shiftFlash === lastShiftFlash &&
+      Math.abs(fraction - lastFrac) < 0.008
+    )
+      return
     if (mph !== lastMph) speed.textContent = String(mph)
     if (label !== lastGear) gear.textContent = label
+    if (manual !== lastManual || label !== lastGear) {
+      gear.classList.toggle('manual-gear', manual && /^\d+$/.test(label))
+      dash.classList.toggle('manual-mode', manual)
+    }
+    if (shiftAlert !== lastShiftAlert || shiftFlash !== lastShiftFlash) {
+      dash.classList.toggle('shift-alert', shiftAlert)
+      dash.classList.toggle('shift-flash', shiftFlash)
+    }
     if (slide !== lastSlide) {
       unit.textContent = slide ? 'SLIDE' : 'MPH'
       dash.classList.toggle('sliding', slide)
@@ -60,11 +90,14 @@ export function hud(map: Terrain, car: Car) {
     lastMph = mph
     lastGear = label
     lastSlide = slide
+    lastManual = manual
+    lastShiftAlert = shiftAlert
+    lastShiftFlash = shiftFlash
     lastFrac = fraction
     const g = dial,
       from = 2.45,
       da = 3 * Math.PI - 2 * from,
-      accent = slide ? '#ff9372' : '#ffbc55'
+      accent = shiftAlert ? (shiftFlash ? '#fffaf0' : '#ff3b30') : slide ? '#ff9372' : '#ffbc55'
     g.clearRect(0, 0, 520, 430)
     g.save()
     g.translate(260, 216)
@@ -109,7 +142,31 @@ export function hud(map: Terrain, car: Car) {
       location.classList.toggle('parked', street.startsWith('Parked · '))
     }
     const mode = car.handling === 'sim' ? (car.assists ? 'SIM   /   ' : 'SIM · OFF   /   ') : ''
-    setText('meta', mode + heading + '   /   ' + Math.round(elevation) + (mode && mobile ? ' M' : ' M ELEV.'))
+    const metaText = mode + heading + '   /   ' + Math.round(elevation) + (mode && mobile ? ' M' : ' M ELEV.')
+    if (metaText !== lastMeta) {
+      metaTextNode.data = metaText
+      lastMeta = metaText
+    }
+    const weatherTag = car.weather === 'rain' ? 'RAIN' : car.weather === 'wet' ? 'WET' : ''
+    const brakeHot =
+      Math.max(car.brakeTempFront, car.brakeTempRear) > 0.72 || car.brakeFade < 0.98
+    const pillsKey = weatherTag + '|' + (brakeHot ? 'HOT' : '')
+    if (pillsKey !== lastPillsKey) {
+      lastPillsKey = pillsKey
+      for (const old of metaEl.querySelectorAll('.meta-pill')) old.remove()
+      if (weatherTag) {
+        const pill = document.createElement('span')
+        pill.className = 'meta-pill ' + (weatherTag === 'RAIN' ? 'meta-rain' : 'meta-wet')
+        pill.textContent = weatherTag
+        metaEl.append(pill)
+      }
+      if (brakeHot) {
+        const pill = document.createElement('span')
+        pill.className = 'meta-pill meta-hot'
+        pill.textContent = 'BRAKE HOT'
+        metaEl.append(pill)
+      }
+    }
     el('guide').style.opacity = car.odometer > 40 ? '0' : '1'
     if (performance.now() > toastTime)
       setText('toast', margin > 1 ? (mobile ? 'Off road  ·  Tap reset' : 'Off road  ·  R to reset') : '')

@@ -1,10 +1,11 @@
 import type { Course } from './course.ts'
-import { recordedHere, validScore, validateGhost, type Ghost, type RaceKey, type Score } from './ghost.ts'
+import { MAX_RUN_MS, recordedHere, validScore, validateGhost, type Ghost, type RaceKey, type Score } from './ghost.ts'
 export {
   Recorder,
   sampleGhost,
   exportGhost,
   importGhost,
+  ghostFileLimit,
   MAX_RUN_MS,
   MAX_FILE_BYTES,
   RULES_VERSION,
@@ -73,10 +74,10 @@ function rows(tx: IDBTransaction, key: RaceKey, carId?: string) {
 const fastest = (a: Score, b: Score) => a.timeMs - b.timeMs || a.id.localeCompare(b.id)
 
 export class LocalBoard {
-  list(key: RaceKey, carId?: string): Promise<Score[]> {
+  list(key: RaceKey, carId?: string, maxRunMs = MAX_RUN_MS): Promise<Score[]> {
     return transaction(['scores'], false, (tx, done) => {
       const req = rows(tx, key, carId)
-      req.onsuccess = () => done(req.result.filter(validScore).sort(fastest))
+      req.onsuccess = () => done(req.result.filter((s: Score) => validScore(s, maxRunMs)).sort(fastest))
     })
   }
 

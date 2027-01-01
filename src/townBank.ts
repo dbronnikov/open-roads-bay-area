@@ -3,7 +3,7 @@ import type { Batches } from './batch'
 import type { Flat } from './ground'
 import type { Lots, Terrain } from './map'
 import type { Block } from './storefronts'
-import { modeledSuites } from './observedSites'
+import { modeledSuites } from './districtLoader'
 import { bankRoof } from './townRoof'
 
 const x0 = -1397,

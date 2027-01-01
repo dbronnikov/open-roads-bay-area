@@ -491,7 +491,13 @@ function noise() {
   tex.needsUpdate = true
   return tex
 }
-export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: number, size: number) => Flat, rails: BarrierGrid) {
+export function ground(
+  scene: T.Scene,
+  map: Terrain,
+  flats: (x: number, z: number, size: number) => Flat,
+  rails: BarrierGrid,
+  streamed = false,
+) {
   const {
     bounds: { x: x0, z: z0, nx, nz, step, size },
   } = map.data
@@ -499,7 +505,7 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
   const mobile = document.documentElement.classList.contains('touch-ui')
   const geo = new T.PlaneGeometry(size, size, n, n)
   geo.rotateX(-Math.PI / 2)
-  const far = mobile && n % 2 === 0 ? distantGrid(size, n) : geo
+  const far = (mobile || streamed) && n % 2 === 0 ? distantGrid(size, n) : geo
   // PlaneGeometry has the SW–NE diagonal; UV v must increase southward.
   const uv = geo.attributes.uv
   for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
@@ -518,8 +524,8 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
   const night = new URLSearchParams(location.search).has('night') && !location.search.includes('daylight')
   const updateLaguna = lagunaWalk(scene, map, flats, roadLights, grain, night)
   const updateMilmont = milmontChannel(scene, map, grain, roadLights, night, location.search.includes('daylight'), mobile)
-  const updateFelter = map.data.corridor ? felterBanks(scene, map, grain, roadLights, night) : undefined
-  const hills = map.data.corridor ? vista(scene, map, fogColor) : undefined
+  let updateFelter = map.data.corridor ? felterBanks(scene, map, grain, roadLights, night) : undefined
+  let hills = map.data.corridor ? vista(scene, map, fogColor) : undefined
   const release = (t: T.CanvasTexture) => {
     t.dispose()
     // Safari may retain a detached canvas backing store until a later GC.
@@ -637,7 +643,29 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
   }
   let lastX = 1e5,
     lastZ = 1e5
-  return (
+  type PendingTile = { tx: number; tz: number; key: number; res: number; d: number }
+  let pending: PendingTile[] = []
+  const applyTile = (item: PendingTile) => {
+    const { tx, tz, key, res } = item
+    const old = tiles.get(key)
+    if (!old) {
+      tiles.set(key, create(tx, tz, res))
+      return true
+    }
+    if (old.res !== res && (mobile || old.res < res || item.d > 310)) {
+      const t = old.mesh.material.uniforms.surface
+      release(t.value)
+      t.value = surface(tx, tz, res)
+      if ((mobile || streamed) && (old.res === 128) !== (res === 128)) {
+        old.mesh.geometry.dispose()
+        old.mesh.geometry = shape(tx, tz, res)
+      }
+      old.res = res
+      return true
+    }
+    return false
+  }
+  const update = (
     x: number,
     z: number,
     heading: number,
@@ -645,6 +673,7 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
     spec: Vehicle,
     y: number,
     focus?: T.Vector3,
+    flush = false,
   ) => {
     roadLights.carY.value = y
     hills?.update(y)
@@ -652,7 +681,9 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
     footprint.value.set(spec.width * 0.54, spec.length * 0.5)
     car.set(x, z, Math.sin(heading), -Math.cos(heading))
     brake.value = +braking
+    let detailUpdated = false
     if (Math.hypot(x - origin.value.x, z - origin.value.y) > 6.5) {
+      detailUpdated = true
       const res = mobile ? 1024 : 1280
       const snap = mobile ? res / 40 : 16
       const cx = Math.round(x * snap) / snap,
@@ -667,60 +698,100 @@ export function ground(scene: T.Scene, map: Terrain, flats: (x: number, z: numbe
       x = focus.x
       z = focus.z
     }
-    if (Math.hypot(lastX - x, lastZ - z) < 20) return
-    lastX = x
-    lastZ = z
-    updateLaguna(x, z)
-    updateMilmont(x, z)
-    // Evict first, especially on map jumps where there may be no overlap.
-    for (const [key, { mesh }] of tiles) {
-      if (Math.hypot(mesh.position.x - x, mesh.position.z - z) <= 860) continue
+    const moved = Math.hypot(lastX - x, lastZ - z)
+    const isJump = flush || lastX > 1e4 || moved >= 120
+    if (isJump || moved >= 20) {
+      lastX = x
+      lastZ = z
+      updateLaguna(x, z)
+      updateMilmont(x, z)
+      // Evict first, especially on map jumps where there may be no overlap.
+      for (const [key, { mesh }] of tiles) {
+        if (Math.hypot(mesh.position.x - x, mesh.position.z - z) <= 860) continue
+        scene.remove(mesh)
+        mesh.geometry.dispose()
+        release(mesh.material.uniforms.surface.value)
+        mesh.material.dispose()
+        tiles.delete(key)
+      }
+      const col = Math.floor((x - x0) / size),
+        row = Math.floor((z - z0) / size)
+      const radius = Math.ceil(790 / size)
+      const region = map.data.corridor
+      const lastCol = region ? (region.east - x0) / size : nx
+      pending = []
+      for (let j = Math.max(0, row - radius); j <= Math.min(nz - 1, row + radius); j++)
+        for (let i = Math.max(0, col - radius); i <= Math.min(lastCol - 1, col + radius); i++) {
+          const tx = x0 + i * size,
+            tz = z0 + j * size,
+            d = Math.hypot(tx + size / 2 - x, tz + size / 2 - z)
+          if (i >= nx && (!region || tz < region.top || tz >= region.bottom)) continue
+          const key = i + j * lastCol,
+            old = tiles.get(key)
+          if (d >= 790) continue
+          // Hysteresis stops a turn at a grid boundary repeatedly reallocating
+          // the largest canvases. Mobile still keeps the 40 m paint overlay.
+          const close = old?.res === 1024 ? 234 : 198
+          const middle = (old?.res ?? 0) > 128 ? 408 : 360
+          const res = mobile
+            ? d < close
+              ? 1024
+              : d < middle
+                ? 384
+                : 128
+            : d < 200
+              ? 1536
+              : d < 360
+                ? 512
+                : 128
+          if (!old || (old.res !== res && (mobile || old.res < res || d > 310))) {
+            pending.push({ tx, tz, key, res, d })
+          }
+        }
+      // Build closest tiles first so the driving corridor is always ready immediately.
+      pending.sort((a, b) => a.d - b.d)
+    }
+    if (!pending.length) return
+    if (isJump) {
+      for (const item of pending) applyTile(item)
+      pending = []
+      return
+    }
+    // During continuous driving, build near tiles (d <= 250 m) immediately and
+    // time-slice outer-ring builds/resizes (<= 6 ms, max 2 tiles/frame).
+    // Defer outer builds by one frame when the 40 m detail canvas also redrew.
+    const t0 = performance.now()
+    let outerBuilt = 0
+    const remaining: PendingTile[] = []
+    for (let i = 0; i < pending.length; i++) {
+      const item = pending[i]
+      if (item.d <= 250) {
+        applyTile(item)
+        continue
+      }
+      if (detailUpdated || outerBuilt >= 2 || (outerBuilt > 0 && performance.now() - t0 >= 6)) {
+        for (let k = i; k < pending.length; k++) remaining.push(pending[k])
+        break
+      }
+      if (applyTile(item)) outerBuilt++
+    }
+    pending = remaining
+  }
+  update.enableCorridor = () => {
+    if (!map.data.corridor) return
+    updateFelter ??= felterBanks(scene, map, grain, roadLights, night)
+    hills ??= vista(scene, map, fogColor)
+    // Rebuild existing tile keys under the expanded east stride & re-attach vista strength.
+    const oldEntries = [...tiles.values()]
+    for (const { mesh } of oldEntries) {
       scene.remove(mesh)
       mesh.geometry.dispose()
       release(mesh.material.uniforms.surface.value)
       mesh.material.dispose()
-      tiles.delete(key)
     }
-    const col = Math.floor((x - x0) / size),
-      row = Math.floor((z - z0) / size)
-    const radius = Math.ceil(790 / size)
-    const region = map.data.corridor
-    const lastCol = region ? (region.east - x0) / size : nx
-    for (let j = Math.max(0, row - radius); j <= Math.min(nz - 1, row + radius); j++)
-      for (let i = Math.max(0, col - radius); i <= Math.min(lastCol - 1, col + radius); i++) {
-        const tx = x0 + i * size,
-          tz = z0 + j * size,
-          d = Math.hypot(tx + size / 2 - x, tz + size / 2 - z)
-        if (i >= nx && (!region || tz < region.top || tz >= region.bottom)) continue
-        const key = i + j * lastCol,
-          old = tiles.get(key)
-        if (d >= 790) continue
-        // Hysteresis stops a turn at a grid boundary repeatedly reallocating
-        // the largest canvases. Mobile still keeps the 40 m paint overlay.
-        const close = old?.res === 1024 ? 234 : 198
-        const middle = (old?.res ?? 0) > 128 ? 408 : 360
-        const res = mobile
-          ? d < close
-            ? 1024
-            : d < middle
-              ? 384
-              : 128
-          : d < 200
-            ? 1536
-            : d < 360
-              ? 512
-              : 128
-        if (!old) tiles.set(key, create(tx, tz, res))
-        else if (old.res !== res && (mobile || old.res < res || d > 310)) {
-          const t = old.mesh.material.uniforms.surface
-          release(t.value)
-          t.value = surface(tx, tz, res)
-          if (mobile && (old.res === 128) !== (res === 128)) {
-            old.mesh.geometry.dispose()
-            old.mesh.geometry = shape(tx, tz, res)
-          }
-          old.res = res
-        }
-      }
+    tiles.clear()
+    pending = []
+    lastX = lastZ = 1e5
   }
+  return update
 }

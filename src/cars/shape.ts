@@ -1,8 +1,9 @@
-import type { Vehicle } from '../vehicles'
+import type { LegacyVehicleId, Vehicle } from '../vehicles'
 
 // Reuse the E36/8 skin only. Dynamics, saved ID, model year and voice belong
 // to the selected trim throughout the rest of the game.
-export type BodySpec = Omit<Vehicle, 'id'> & { id: Exclude<Vehicle['id'], 'z3m99'> }
+export type LegacyBodyId = Exclude<LegacyVehicleId, 'z3m99'>
+export type BodySpec = Omit<Vehicle, 'id'> & { id: string }
 export function bodySpec(vehicle: Vehicle): BodySpec {
   return { ...vehicle, id: vehicle.id === 'z3m99' ? 'z3m' : vehicle.id }
 }
@@ -40,7 +41,7 @@ function shape(
   return { nose, chin, deck, apron, cowl, waist, header, roofEnd, rear, pillar, roofWidth, haunch }
 }
 // prettier-ignore
-export const profiles:Record<BodySpec['id'],Section> = {
+export const profiles: Record<LegacyBodyId, Section> = {
   //              Front     Rear        Cowl   Belt   Glass and roof Z    B-post Width Flare
   frs:    shape(.68,.13,   .935,.155,   -.91,  .825,  -.164, .535, 1.61,   .413, .678, .079),
   s2000:  shape(.665,.135, .895,.16,    -.675, .805,  -.09,  0,    1.026,  .683, .746, .051),
@@ -66,14 +67,41 @@ export function smooth(a: number, b: number, v: number) {
   const t = sat((v - a) / (b - a))
   return t * t * (3 - 2 * t)
 }
+function fallbackSection(spec: Vehicle): Section {
+  const L = spec.length / 2
+  const H = spec.height
+  const tall = H > 1.56
+  const low = H < 1.32
+  const nose = Math.min(H * 0.62, tall ? 1.05 : low ? 0.62 : 0.76)
+  const chin = tall ? 0.24 : low ? 0.12 : 0.15
+  const deck = Math.min(H * 0.76, tall ? 1.2 : low ? 0.9 : 0.98)
+  const apron = tall ? 0.27 : low ? 0.16 : 0.19
+  const cowl = -L * (tall ? 0.47 : low ? 0.41 : 0.46)
+  const waist = H * (tall ? 0.64 : 0.63)
+  const header = -L * (tall ? 0.16 : low ? 0.08 : 0.17)
+  const roofEnd = L * (tall ? 0.72 : 0.36)
+  const rear = L * (tall ? 0.92 : 0.74)
+  const pillar = tall ? 0.14 : 0.42
+  const roofWidth = tall ? 0.8 : 0.73
+  const haunch = low ? 0.065 : 0.032
+  return shape(nose, chin, deck, apron, cowl, waist, header, roofEnd, rear, pillar, roofWidth, haunch)
+}
+
 export function design(vehicle: Vehicle) {
   const spec = bodySpec(vehicle)
-  const { id } = spec,
-    p = profiles[id]
-  const sporty = id === 'gt310' || id === 'z06' || id === 'miata' || id === 'frs' || id === 's2000' || id === 'z3m'
-  const truck = id === 'tundra',
-    boxy = truck || id === 'r1s',
-    tall = boxy || id === 'etron'
+  const { id } = spec
+  const p = Object.hasOwn(profiles, id) ? profiles[id as LegacyBodyId] : fallbackSection(spec)
+  const sporty =
+    id === 'gt310' ||
+    id === 'z06' ||
+    id === 'miata' ||
+    id === 'frs' ||
+    id === 's2000' ||
+    id === 'z3m' ||
+    (!Object.hasOwn(profiles, id) && spec.height < 1.34)
+  const truck = id === 'tundra' || (!Object.hasOwn(profiles, id) && spec.length > 5.2 && spec.height > 1.75),
+    boxy = truck || id === 'r1s' || (!Object.hasOwn(profiles, id) && spec.height > 1.78),
+    tall = boxy || id === 'etron' || (!Object.hasOwn(profiles, id) && spec.height > 1.56)
   const W = spec.width / 2,
     L = spec.length / 2,
     A = spec.wheelbase / 2,
@@ -94,7 +122,14 @@ export function design(vehicle: Vehicle) {
     arch,
     H: id === 'r1s' ? 1.878 : spec.height,
     open: !p.roofEnd,
-    four: id === 'sti04' || id === 'evo9' || id === 'crown' || tall || id === 'e90' || id === 'prius',
+    four:
+      id === 'sti04' ||
+      id === 'evo9' ||
+      id === 'crown' ||
+      tall ||
+      id === 'e90' ||
+      id === 'prius' ||
+      (!Object.hasOwn(profiles, id) && spec.length > 4.45),
   }
 }
 export type Design = ReturnType<typeof design>

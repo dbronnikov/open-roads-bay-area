@@ -38,9 +38,20 @@ export function createDiscovery(map: Terrain, catalog: readonly Course[], storag
     } catch { /* Storage may be disabled. Keep unlocks for this session. */ }
   }
   const unlocked = (course: Course) => known.has(course.id)
+  function sync(catalog: readonly Course[]) {
+    const next = catalog.filter(c => validStart(map, c))
+    for (const { id } of next) {
+      if (known.has(id)) continue
+      try {
+        if ((storage ?? localStorage).getItem(key(id)) === '1') known.add(id)
+      } catch { /* Storage may be disabled. Keep unlocks for this session. */ }
+    }
+    courses.splice(0, courses.length, ...next)
+  }
   return {
     courses,
     unlocked,
+    sync,
     nearby(car: Driver, hit: Hit) {
       return courses.find(c => unlocked(c) && inRange(car, hit, c, 32))
     },

@@ -142,6 +142,10 @@ export const voices: Record<string, Voice> = {
   etron: { motor: { hzPerMps: 8.35, pair: 1.93, level: 0.041, regen: 0.23, edge: 0.14 } },
 }
 
+export function registerVoice(id: string, voice: Voice): void {
+  voices[id] = voice
+}
+
 export function voiceFor(spec: Vehicle): Voice {
   if (Object.hasOwn(voices, spec.id)) return voices[spec.id]
   if (spec.engine.toLowerCase().includes('electric')) return voices.etron

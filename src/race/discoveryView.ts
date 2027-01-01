@@ -69,8 +69,19 @@ export function raceDiscovery(scene: T.Scene, map: Terrain, car: Car, entries: r
   button.setAttribute('aria-keyshortcuts', 'B')
   button.innerHTML = '<kbd>B</kbd><span>Racing<strong></strong></span>'
   document.querySelector('#hud aside')!.prepend(button)
+  function sync(catalog: readonly Course[]) {
+    state.sync(catalog)
+    for (const course of state.courses) {
+      if (markers.some(m => m.course.id === course.id)) continue
+      const marker = new T.Sprite()
+      marker.visible = false
+      scene.add(marker)
+      markers.push({ marker, course })
+    }
+  }
   return {
     ...state,
+    sync,
     button,
     draw(hit: Hit, free: boolean) {
       const near = free && state.nearby(car, hit)

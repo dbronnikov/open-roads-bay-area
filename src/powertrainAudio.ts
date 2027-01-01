@@ -10,6 +10,8 @@ export interface SimAudioState {
   gear: number
   load: number
   shiftCut: boolean
+  revBlip?: boolean
+  revLimiter?: boolean
 }
 
 // Fourier sum of one complete 720° cycle. Ignitions are equally spaced.
@@ -130,13 +132,15 @@ export function powertrainAudio(ctx: BaseAudioContext, master: GainNode, noise: 
     const elapsed = fresh ? 0 : Math.min(.5, Math.max(0, now - previous))
     const v = Math.abs(speed)
     const { ice, motor, box } = voice
-    let load: number, cut: boolean
+    let load: number, cut: boolean, blip = false, limiter = false
     if (real) {
       load = unit(real.load)
       const index = Math.max(0, real.gear - 1)
       if (previous >= 0 && index > gear && real.gear > 0) shiftTime = now
       gear = index
       cut = real.shiftCut
+      blip = !!real.revBlip
+      limiter = !!real.revLimiter
     } else {
       load = unit(throttle)
       const index = gearIndex(spec, speed, gear)
@@ -145,7 +149,8 @@ export function powertrainAudio(ctx: BaseAudioContext, master: GainNode, noise: 
       cut = now - shiftTime < .095
     }
     previous = now
-    const demand = cut ? 0 : load
+    const limCut = limiter && Math.sin(now * 14 * Math.PI * 2) < 0
+    const demand = (cut && !blip) || limCut ? 0 : blip ? Math.max(load, .85) : load
     release = Math.max(0, release * Math.exp(-elapsed * 6), pedal - demand)
     pedal = demand
     ramp(cabin.frequency, inside ? 2450 : 9200, .09)
@@ -181,16 +186,16 @@ export function powertrainAudio(ctx: BaseAudioContext, master: GainNode, noise: 
     const coast = (1 - demand) * smooth(v / 9)
     const cam = ice.cam ? .55 + .74 * smooth((rpm - ice.cam + 180) / 360) * demand : 1
     const bypass = ice.bypass ? demand * smooth((rpm - ice.bypass + 350) / 700) : 0
-    const response = box ? (cut ? .035 : .052) : .24
+    const response = box ? (blip ? .024 : cut || limiter ? .028 : .052) : .24
     pitchAt(tail.frequency, rpm / 120, response)
     pitchAt(ports.frequency, rpm / 120, response)
-    ramp(variation.gain, 510 + ice.wobble * 1850 * (1 - r) ** 2)
-    ramp(pipe.frequency, 175 + (290 + 1620 * ice.edge + 980 * bypass) * r * (.58 + .56 * demand) + 180 * release)
-    ramp(exhaust, lit * (.103 + r * .059 + .09 * demand + .067 * bypass - coast * .051) * (inside ? .85 : 1), .028)
+    ramp(variation.gain, 510 + ice.wobble * 1850 * (1 - r) ** 2 + (limiter ? 420 : 0))
+    ramp(pipe.frequency, 175 + (290 + 1620 * ice.edge + 980 * bypass) * r * (.58 + .56 * demand) + 180 * release + (blip ? 320 : 0))
+    ramp(exhaust, lit * (.103 + r * .059 + .09 * demand + .067 * bypass + (blip ? .065 : 0) - coast * .051 - (limCut ? .075 : 0)) * (inside ? .85 : 1), limiter ? .012 : .028)
     ramp(chamber.frequency, ice.box * (.78 + .38 * r) * cam)
-    ramp(induction, lit * ice.draw * cam * (.023 + (.18 + .26 * r) * demand) * (inside ? 1.21 : 1), .028)
+    ramp(induction, lit * ice.draw * cam * (.023 + (.18 + .26 * r) * demand + (blip ? .09 : 0)) * (inside ? 1.21 : 1), .028)
     ramp(rush.frequency, 235 + ice.edge * (380 + 1250 * r))
-    ramp(air, lit * (.047 + .205 * demand * r + .13 * release + .054 * coast))
+    ramp(air, lit * (.047 + .205 * demand * r + .13 * release + .054 * coast + (blip ? .11 : 0)))
     if (ice.turbo) {
       const target = demand * smooth((rpm - 1450) / 2100)
       spool += (target - spool) * (1 - Math.exp(-elapsed * (target > spool ? 4.7 : 7)))

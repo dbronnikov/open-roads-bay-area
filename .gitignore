@@ -9,4 +9,5 @@ data/*.osm.part
 
 data/*.pbf
 data/*.pbf.part
+data/raw-cars/
 __pycache__/

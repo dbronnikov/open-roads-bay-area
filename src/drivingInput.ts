@@ -21,6 +21,9 @@ export interface GamepadActions {
   map: () => void
   reset: (home: boolean) => void
   assists: () => void
+  manual?: boolean
+  shiftUp?: () => void
+  shiftDown?: () => void
 }
 
 function axis(value: number, dead: number) {
@@ -38,7 +41,9 @@ function edge(pad: Gamepad, index: number) {
 }
 
 // Standard mapping only. Left stick steer, RT gas, LT brake/reverse,
-// A/B handbrake, Y camera, LB/Select reset, RB assists toggle, Start map.
+// A/B handbrake, Y camera, Start map.
+// Auto mode: LB/Select reset, RB assists toggle.
+// Manual mode: LB shift down, RB shift up, X clutch, D-pad Up assists, Select reset.
 // Preserve digital precedence and the exact keyboard/touch shape when no
 // controller is active.
 export function withGamepad(digital: Controls, actions?: GamepadActions): Controls {
@@ -53,17 +58,26 @@ export function withGamepad(digital: Controls, actions?: GamepadActions): Contro
   }
   for (const pad of pads) {
     if (!pad?.connected || pad.mapping !== 'standard') continue
+    const manual = !!actions?.manual
     if (actions) {
       if (edge(pad, 3)) actions.camera()
       if (edge(pad, 9)) actions.map()
-      if (edge(pad, 8) || edge(pad, 4)) actions.reset(false)
-      if (edge(pad, 5)) actions.assists()
+      if (manual) {
+        if (edge(pad, 4)) actions.shiftDown?.()
+        if (edge(pad, 5)) actions.shiftUp?.()
+        if (edge(pad, 12)) actions.assists()
+        if (edge(pad, 8)) actions.reset(false)
+      } else {
+        if (edge(pad, 8) || edge(pad, 4)) actions.reset(false)
+        if (edge(pad, 5)) actions.assists()
+      }
     }
     const stick = axis(pad.axes[0] ?? 0, 0.1)
     const throttle = axis(pad.buttons[7]?.value ?? 0, 0.04)
     const pressure = axis(pad.buttons[6]?.value ?? 0, 0.04)
     const hand = !!(pad.buttons[0]?.pressed || pad.buttons[1]?.pressed)
-    if (!(stick || throttle || pressure || hand)) continue
+    const clutch = manual && !!pad.buttons[2]?.pressed
+    if (!(stick || throttle || pressure || hand || clutch)) continue
     const input = { ...digital }
     if (!input.steer) input.steer = stick * (0.6 + 0.4 * stick * stick)
     if (!input.gas && !input.brake) {
@@ -76,6 +90,7 @@ export function withGamepad(digital: Controls, actions?: GamepadActions): Contro
       }
     }
     if (hand) input.hand = true
+    if (clutch) input.clutch = true
     return input
   }
   return digital

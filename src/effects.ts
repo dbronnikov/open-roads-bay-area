@@ -8,6 +8,7 @@ import type { Terrain, Road } from './map'
 export function effects(scene: T.Scene, map: Terrain) {
   let ticks = 0,
     lastSmoke = -4,
+    lastSpray = -3,
     lastMark = -1,
     seed = 493
   const lastMarks = [-1, -1, -1, -1]
@@ -126,12 +127,98 @@ export function effects(scene: T.Scene, map: Terrain) {
     }),
   )
 
+  // Translucent water-spray mist in wet/rain and warm dust plumes off-road.
+  const spray = batch(
+    128,
+    0.85,
+    ['origin', 'motion', 'tint'],
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { clock: time },
+      vertexShader: `
+      attribute vec4 origin, motion, tint;
+      uniform float clock;
+      varying vec2 p;
+      varying vec4 vTint;
+      varying float opacity;
+      void main() {
+        float age = min(.85, clock - origin.w);
+        float spread = 1. - exp(-3.4 * age);
+        vec3 world = origin.xyz + motion.xyz * spread * .48;
+        world.y += age * (.55 + tint.w * .35);
+        vec4 center = viewMatrix * vec4(world, 1.);
+        float angle = origin.w * 43. + 2.1 * age;
+        float c = cos(angle), s = sin(angle);
+        p = mat2(c, s, -s, c) * position.xy * 2.;
+        vTint = tint;
+        opacity = motion.w * smoothstep(0., .04, age) * (1. - smoothstep(.08, .85, age));
+        opacity *= smoothstep(.7, 2.2, -center.z);
+        center.xy += position.xy * (.42 + 1.45 * spread) * step(.001, opacity);
+        gl_Position = projectionMatrix * center;
+      }`,
+      fragmentShader: `
+      varying vec2 p;
+      varying vec4 vTint;
+      varying float opacity;
+      void main() {
+        vec2 q = p + .07 * sin(p.yx * 5. + p * 2.5);
+        float soft = 1. - smoothstep(.01, .86, dot(q,q));
+        gl_FragColor = vec4(vTint.rgb, .3 * opacity * soft * soft);
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+
   const ends = Array.from({ length: 8 }, () => new T.Vector3())
-  function step(car: Car, road: Road) {
+  function step(car: Car, road: Road, off = 0) {
     time.value = ++ticks / 120
     const s = Math.sin(car.yaw),
       c = Math.cos(car.yaw)
     const puff = ticks - lastSmoke >= 4
+    const sprayPuff = ticks - lastSpray >= 3
+    const speedAbs = Math.abs(car.speed)
+    const isWetWeather = car.weather === 'wet' || car.weather === 'rain'
+    const wetAsphalt = isWetWeather && car.surfaceKind === 'asphalt'
+    const offRoadDust = off > 0.2 || car.surfaceKind !== 'asphalt'
+    const markScale = wetAsphalt ? (car.weather === 'rain' ? 0.35 : 0.55) : 1
+
+    if (sprayPuff && (wetAsphalt || offRoadDust)) {
+      const peakSlip = car.handling === 'sim' ? Math.max(...car.wheels.map((w) => w.skid)) : car.drift
+      const wantSpray = wetAsphalt && (speedAbs > 10 || peakSlip > 0.14)
+      const wantDust = offRoadDust && (speedAbs > 4 || peakSlip > 0.12)
+      if (wantSpray || wantDust) {
+        const rear = axleFit(car.spec, false)
+        const emitIntensity = wantDust
+          ? Math.min(1, 0.28 + speedAbs / 24 + peakSlip * 0.65)
+          : Math.min(1, (car.weather === 'rain' ? 0.42 : 0.22) + (speedAbs - 10) / 36 + peakSlip * 0.45)
+        const r = wantDust ? (isWetWeather ? 0.46 : 0.68) : 0.78
+        const g = wantDust ? (isWetWeather ? 0.39 : 0.56) : 0.85
+        const b = wantDust ? (isWetWeather ? 0.32 : 0.41) : 0.94
+        const driftFlag = wantDust ? 1 : 0.2
+        for (let wheel = 0; wheel < 2; wheel++) {
+          const side = wheel * 2 - 1
+          const axle = rear.z,
+            offset = (side * rear.track) / 2
+          const x = car.x - axle * s + offset * c,
+            z = car.z + axle * c + offset * s
+          const slot = spray.take()
+          const outward = side * (0.7 + random() * 1.4)
+          const back = -car.speed * (0.14 + 0.12 * random())
+          spray.attrs[0].setXYZW(slot, x, map.roadHeight(x, z, road) + 0.1, z, time.value)
+          spray.attrs[1].setXYZW(
+            slot,
+            outward * c + back * Math.sin(car.course),
+            0.55 + random() * (wantDust ? 0.9 : 1.15),
+            outward * s - back * Math.cos(car.course),
+            emitIntensity,
+          )
+          spray.attrs[2].setXYZW(slot, r, g, b, driftFlag)
+        }
+        lastSpray = ticks
+      }
+    }
+
     if (car.handling === 'sim') {
       let emittedPuff = false
       for (let i = 0; i < 4; i++) {
@@ -146,7 +233,7 @@ export function effects(scene: T.Scene, map: Terrain) {
           offset = (side * fit.track) / 2
         const x = car.x - axle * s + offset * c,
           z = car.z + axle * c + offset * s
-        const intensity = Math.sqrt(skid)
+        const intensity = Math.sqrt(skid) * markScale
         const mark = lastMarks[i] < 0 || car.odometer - lastMarks[i] >= 0.32
         if (mark) {
           const slot = lastMarks[i] < 0 ? -1 : marks.take()
@@ -159,7 +246,7 @@ export function effects(scene: T.Scene, map: Terrain) {
           }
           lastMarks[i] = car.odometer
         }
-        if (puff) {
+        if (puff && !wetAsphalt && !offRoadDust) {
           const slot = smoke.take(),
             outward = side * (1.1 + random() * 1.8)
           const carry = car.speed * (0.13 + 0.13 * random())
@@ -169,7 +256,7 @@ export function effects(scene: T.Scene, map: Terrain) {
             outward * c + carry * Math.sin(car.course),
             0.8 + random(),
             outward * s - carry * Math.cos(car.course),
-            intensity,
+            Math.sqrt(skid),
           )
           emittedPuff = true
         }
@@ -183,7 +270,7 @@ export function effects(scene: T.Scene, map: Terrain) {
     }
     const mark = lastMark < 0 || car.odometer - lastMark >= 0.32
     if (!mark && !puff) return
-    const intensity = Math.sqrt(car.drift)
+    const intensity = Math.sqrt(car.drift) * markScale
     const rear = axleFit(car.spec, false)
     for (let wheel = 0; wheel < 2; wheel++) {
       const side = wheel * 2 - 1
@@ -201,7 +288,7 @@ export function effects(scene: T.Scene, map: Terrain) {
           if (slot >= 0) marks.attrs[2 + edge].setXYZW(slot, point.x, point.y, point.z, time.value)
         }
       }
-      if (puff) {
+      if (puff && !wetAsphalt && !offRoadDust) {
         const slot = smoke.take(),
           outward = side * (1.1 + random() * 1.8)
         const carry = car.speed * (0.13 + 0.13 * random())
@@ -211,7 +298,7 @@ export function effects(scene: T.Scene, map: Terrain) {
           outward * c + carry * Math.sin(car.course),
           0.8 + random(),
           outward * s - carry * Math.cos(car.course),
-          intensity,
+          Math.sqrt(car.drift),
         )
       }
     }
@@ -221,14 +308,17 @@ export function effects(scene: T.Scene, map: Terrain) {
   function draw() {
     marks.draw()
     smoke.draw()
+    spray.draw()
   }
   function reset() {
     marks.clear()
     smoke.clear()
+    spray.clear()
     ticks = time.value = 0
     lastMark = -1
     lastMarks.fill(-1)
     lastSmoke = -4
+    lastSpray = -3
     seed = 493
   }
   return { step, draw, reset }

@@ -112,9 +112,20 @@ export function gt310Deck(u: number, t: number) {
 export function gt310Dash(
   { shell, z, deck, sideX, dark, steel, gap, pad, metal, box, vent, rotary }: Dash,
   screen: (x: number, y: number, z: number, w: number, h: number) => void,
-) {
+): T.Mesh | undefined {
   const Z = z + 0.101
+  const before = shell.children.length
   mirrorPair(shell, dark, pad, vec(0.734, 0.858, -0.513), vec(0.876, 0.929, -0.421), 0.1, 0.056, 0.026, 1)
+  const leftMirror = shell.children.slice(before).find(
+    (o): o is T.Mesh =>
+      o instanceof T.Mesh &&
+      o.material instanceof T.MeshBasicMaterial &&
+      o.material.vertexColors &&
+      (() => {
+        o.geometry.computeBoundingBox()
+        return (o.geometry.boundingBox?.min.x ?? 0) < 0
+      })(),
+  )
   for (const s of [-1, 1]) {
     rail(shell, steps(12, -0.42, 0.36).map(v => {
       const u = 0.44 * s + v
@@ -167,4 +178,5 @@ export function gt310Dash(
   }
   rail(shell, [vec(0, y - 0.008, depth + 0.043), vec(0, y + 0.034, depth + 0.043)], 0.0016, solid('#ffd929'))
   box(steel, 0, y - 0.014, depth + 0.041, 0.034, 0.014, 0.002, 0.001)
+  return leftMirror
 }

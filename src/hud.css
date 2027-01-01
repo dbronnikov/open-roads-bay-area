@@ -28,6 +28,35 @@
   border-radius: 0.17em;
   font: italic 800 1em/1 'Barlow Condensed';
 }
+.drive-hud #gear.manual-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.08em;
+  width: auto;
+  min-width: 1.62em;
+  padding-inline: 0.22em;
+}
+.drive-hud #gear.manual-gear::before {
+  content: 'M';
+  font-size: 0.64em;
+  font-weight: 800;
+  opacity: 0.78;
+}
+.drive-hud #dash.shift-alert {
+  filter: drop-shadow(0 0 12px #ff3b30cc);
+}
+.drive-hud #dash.shift-flash {
+  filter: drop-shadow(0 0 16px #fffaf0cc);
+}
+.drive-hud #dash.shift-alert #gear {
+  background: #ff3b30;
+  color: #fffaf0;
+}
+.drive-hud #dash.shift-flash #gear {
+  background: #fffaf0;
+  color: #151719;
+}
 .drive-hud #unit {
   top: 73%;
   color: var(--instrument-paper);
@@ -91,6 +120,34 @@ html:not(.touch-ui) .drive-hud #unit {
   letter-spacing: 0.06em;
   margin-top: 3px;
   line-height: 1.25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.drive-hud #meta .meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font: 600 0.76em/1.35 'IBM Plex Mono', monospace;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.drive-hud #meta .meta-wet {
+  color: #bae6fd;
+  background: #0284c747;
+  border: 1px solid #7dd3fc66;
+}
+.drive-hud #meta .meta-rain {
+  color: #e0f2fe;
+  background: #0369a16b;
+  border: 1px solid #68c3ff88;
+}
+.drive-hud #meta .meta-hot {
+  color: #ffdad4;
+  background: #dc262666;
+  border: 1px solid #ff6b5788;
 }
 .drive-hud .pin {
   flex: none;

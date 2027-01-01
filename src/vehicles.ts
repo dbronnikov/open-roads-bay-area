@@ -1,7 +1,27 @@
 // US-market inspirations. Dimensions in metres, mass in kg, power in hp.
 // The dynamics are game tunes, including the simulated speed limit in mph.
+export type LegacyVehicleId =
+  | 'z3m99'
+  | 'frs'
+  | 's2000'
+  | '135i'
+  | 'e46'
+  | 'e90'
+  | 'r1s'
+  | 'z3m'
+  | 'prius'
+  | 'etron'
+  | 'miata'
+  | 'tundra'
+  | 'z06'
+  | 'evo9'
+  | 'crown'
+  | 'sti04'
+  | 'gt310'
+  | 'nsx91'
+
 export interface Vehicle {
-  id: 'z3m99' | 'frs' | 's2000' | '135i' | 'e46' | 'e90' | 'r1s' | 'z3m' | 'prius' | 'etron' | 'miata' | 'tundra' | 'z06' | 'evo9' | 'crown' | 'sti04' | 'gt310' | 'nsx91'
+  id: string
   localOnly?: boolean
   make: string
   model: string
@@ -33,7 +53,7 @@ export interface Vehicle {
 }
 
 export const mph = 2.236936
-export const vehicles: readonly Vehicle[] = [
+export const vehicles: Vehicle[] = [
   {
     id: 'frs', make: 'Scion', model: 'FR-S', year: 2013, color: '#ff642c',
     engine: '2.0 L flat-four', drive: 'RWD',
@@ -197,6 +217,19 @@ export const vehicles: readonly Vehicle[] = [
     steering: 6.98, understeer: 0.0054, grip: 12.65, rotation: 1.15, roll: 0.84,
   },
 ]
+
+const vehicleIndexById = new Map<string, number>(vehicles.map((v, i) => [v.id, i]))
+
+// Register or update a vehicle spec in-place in O(1) so 100-200+ car fleets share one live array.
+export function registerVehicleSpec(spec: Vehicle): void {
+  const idx = vehicleIndexById.get(spec.id)
+  if (idx !== undefined) {
+    vehicles[idx] = spec
+  } else {
+    vehicleIndexById.set(spec.id, vehicles.length)
+    vehicles.push(spec)
+  }
+}
 
 // New cars require explicit ranking approval before local times can be posted.
 export const localOnly = (id: string) => vehicles.some(v => v.id === id && v.localOnly)

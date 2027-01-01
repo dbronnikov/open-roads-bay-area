@@ -144,7 +144,7 @@ export function atlas(
   viewBuilding: (site: Lot) => void,
   viewRail: (view: RailView) => void,
 ) {
-  const index = new RoadIndex(map)
+  let index = new RoadIndex(map)
   const tracks = railMap(map.rail)
   const canvas = el('big') as HTMLCanvasElement,
     g = canvas.getContext('2d')!
@@ -203,9 +203,9 @@ export function atlas(
   hover.hidden = true
   canvas.after(hover)
   const { profiles, points, boundary } = map.data
-  const region = map.data.corridor
-  const corridor = region && corridorMap(region, index)
-  const specials = [...(region?.anchors ?? []), ...places].map((p) => {
+  let region = map.data.corridor
+  let corridor = region && corridorMap(region, index)
+  const resolveSpecial = (p: (typeof places)[number]) => {
     const pool = p.way
       ? index.streets.filter((r) => r.way === p.way)
       : p.ref
@@ -214,20 +214,25 @@ export function atlas(
           ? index.streets
           : map.parking?.roads
     return { ...index.pick(p.x, p.z, pool), siteId: 'id' in p ? p.id : undefined, label: p.name, yaw: p.yaw, aliases: p.aliases, ref: p.ref }
-  })
+  }
+  const specials = [...(region?.anchors ?? []), ...places].map(resolveSpecial)
   // Routes from either direction end at the driveway. Start here keeps a
   // southbound approach that gives the driver time to line up for the turn.
   const garageStop = specials.find((p) => p.label === bayName)
   const garageSpawn = garageStop && { ...garageStop }
   if (garageStop) Object.assign(garageStop, index.pick(...bayPoint(0, -18), [garageStop.road]))
   // Keep the road approach for Start here, but route to the one-way aisle.
-  const preserve = specials.find(p => p.label === 'Sierra Vista Preserve')
-  const preserveSpawn = preserve && { ...preserve }
-  const vistaRoads = map.parking?.roads.filter(r => r.way === sierraAisle)
-  if (preserve && vistaRoads?.length) {
-    Object.assign(preserve, index.pick(...vistaLot(18, -9.4), vistaRoads))
-    preserve.aliases = (preserve.aliases ?? '') + ' Sierra Vista parking summit parking'
+  let preserve = specials.find(p => p.label === 'Sierra Vista Preserve')
+  let preserveSpawn = preserve && { ...preserve }
+  let vistaRoads = map.parking?.roads.filter(r => r.way === sierraAisle)
+  const wirePreserveParking = () => {
+    vistaRoads = map.parking?.roads.filter(r => r.way === sierraAisle)
+    if (preserve && vistaRoads?.length) {
+      Object.assign(preserve, index.pick(...vistaLot(18, -9.4), vistaRoads))
+      preserve.aliases = (preserve.aliases ?? '') + ' Sierra Vista parking summit parking'
+    }
   }
+  wirePreserveParking()
   const catalog = destinations(directory ?? { businesses: [], centers: [] })
   // The directory can carry a shorter school name. Resolve by mapped outline so
   // map taps, filtered results and old place IDs share the same street arrival.
@@ -1509,7 +1514,11 @@ export function atlas(
     }
     cue.hidden = false
   }
-  function radar(c: CanvasRenderingContext2D, course?: import('./race/course').Course) {
+  function radar(
+    c: CanvasRenderingContext2D,
+    course?: import('./race/course').Course,
+    rival?: { x: number; z: number; yaw: number },
+  ) {
     gps()
     // Pull back at speed to show the next exit before the lanes split.
     const s = 1.12 - 0.4 * clamp((Math.abs(car.speed) - 14) / 23, 0, 1)
@@ -1628,6 +1637,23 @@ export function atlas(
       c.fillStyle = peach
       c.fill()
     }
+    if (rival) {
+      c.save()
+      c.translate(rival.x, rival.z)
+      c.rotate(rival.yaw)
+      c.beginPath()
+      c.moveTo(0, -28)
+      c.lineTo(19, 20)
+      c.lineTo(0, 12)
+      c.lineTo(-19, 20)
+      c.closePath()
+      c.strokeStyle = ink
+      c.lineWidth = 10
+      c.stroke()
+      c.fillStyle = '#ff6b4a'
+      c.fill()
+      c.restore()
+    }
     c.restore()
     carIcon(c, 210, 225, 0, 2)
     c.restore()
@@ -1683,5 +1709,21 @@ export function atlas(
     }
     return fallback
   }
-  return { open, radar, clear, startAt, parkingLabel, raceStarts, raceRoute, routePoints: () => path?.points }
+  function refreshCorridor() {
+    if (region || !map.data.corridor) return
+    index = new RoadIndex(map)
+    region = map.data.corridor
+    corridor = corridorMap(region, index)
+    const added = region.anchors.map(resolveSpecial)
+    specials.unshift(...added)
+    for (const p of added) pinned.add(p.label)
+    preserve = specials.find((p) => p.label === 'Sierra Vista Preserve')
+    preserveSpawn = preserve && { ...preserve }
+    wirePreserveParking()
+    if (!pause.hidden) {
+      list()
+      render()
+    }
+  }
+  return { open, radar, clear, startAt, parkingLabel, raceStarts, raceRoute, refreshCorridor, routePoints: () => path?.points }
 }

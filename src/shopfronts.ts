@@ -6,7 +6,7 @@ import type { Flat } from './ground'
 import { glazing } from './storefronts'
 import { isMilmontWorks } from './milmontWorks.ts'
 import { mccarthyRanch } from './mccarthyRanch'
-import { modeledSuites } from './observedSites'
+import { modeledSuites } from './districtLoader'
 
 type Block = (x: number, z: number, w: number, d: number, yaw?: number) => void
 const ink = '#343446',

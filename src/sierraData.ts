@@ -30,9 +30,33 @@ export type Habitat = {
   at: (x: number, z: number) => Cover
   uniforms: Record<string, T.IUniform>
 }
-export let habitat: Habitat
+function blankTexture(a: number) {
+  const tex = new T.DataTexture(new Uint8Array([0, 0, 0, a]), 1, 1, T.RGBAFormat)
+  tex.magFilter = tex.minFilter = T.LinearFilter
+  tex.needsUpdate = true
+  return tex
+}
+
+const defaultUniforms: Record<string, T.IUniform> = {
+  svCover: { value: blankTexture(0) },
+  svShadows: { value: blankTexture(255) },
+  svRect: { value: new T.Vector4(0, 0, 0, 0) },
+  svCenter: { value: new T.Vector2(-1e5, -1e5) },
+  svDay: { value: typeof location !== 'undefined' && location.search.includes('daylight') ? 1 : 0 },
+}
+
+export let habitat: Habitat = {
+  sections: [],
+  bins: new Map<number, Section[]>(),
+  at: () => ({ trees: 0, scrub: 0, soil: 0, weight: 0 }),
+  uniforms: defaultUniforms,
+}
+
+let habitatLoaded = false
+export const isHabitatLoaded = () => habitatLoaded
 
 export async function loadVerges() {
+  if (habitatLoaded) return
   const f = await fetch('./data/regions/sierra-verges.bin')
   if (!f.ok || !f.body) throw Error('Missing Sierra cover')
   const bytes = new Uint8Array(
@@ -92,16 +116,18 @@ export async function loadVerges() {
       weight: field[k + 3] / 255,
     }
   }
+  // Mutate shared uniform objects in place so already-compiled shaders pick up
+  // the real cover/rect textures without recompiling or losing references.
+  defaultUniforms.svCover.value = tex
+  ;(defaultUniforms.svRect.value as T.Vector4).set(x - 2.5, z - 2.5, 1 / (w * 5), 1 / (h * 5))
+  defaultUniforms.svDay.value = location.search.includes('daylight') ? 1 : 0
   habitat = {
     at,
     bins,
     sections,
-    uniforms: {
-      svCover: { value: tex },
-      svRect: { value: new T.Vector4(x - 2.5, z - 2.5, 1 / (w * 5), 1 / (h * 5)) },
-      svDay: { value: location.search.includes('daylight') ? 1 : 0 },
-    },
+    uniforms: defaultUniforms,
   }
+  habitatLoaded = true
 }
 
 // The canvas already follows the draped pavement. Tie shoulder marks to the

@@ -175,7 +175,7 @@ const fragmentShader = /* glsl */ `
   }
 `
 
-export function makeSky(scene: THREE.Scene, hills: THREE.BufferGeometry, daylight: boolean, night = false): (camera: THREE.Camera) => void {
+export function makeSky(scene: THREE.Scene, hills: THREE.BufferGeometry, daylight: boolean, night = false): (camera: THREE.PerspectiveCamera) => void {
   let seed = 87163
   const noise = Uint8Array.from({ length: 48 * 240 }, () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -219,6 +219,7 @@ export function makeSky(scene: THREE.Scene, hills: THREE.BufferGeometry, dayligh
     // corners, even with a wide aspect ratio or steeply tilted camera.
     const p = camera.projectionMatrix.elements
     const r2 = 1 / (p[0] * p[0]) + 1 / (p[5] * p[5])
-    east.visible = camera.getWorldDirection(direction).x >= -Math.sqrt(r2 / (1 + r2))
+    // The foothills bypass frustum culling and only contribute beyond 520 m.
+    east.visible = camera.far >= 520 && camera.getWorldDirection(direction).x >= -Math.sqrt(r2 / (1 + r2))
   }
 }

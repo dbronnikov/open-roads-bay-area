@@ -1,6 +1,14 @@
 import type { Pose } from '../drive.ts'
 import type { Point, Road, Streets, Terrain } from '../map.ts'
 
+export const MAX_RUN_MS = 240_000
+export const MAX_FILE_BYTES = 160_000
+
+export function ghostFileLimit(maxRunMs: number): number {
+  if (maxRunMs <= MAX_RUN_MS) return MAX_FILE_BYTES
+  return Math.max(MAX_FILE_BYTES, Math.ceil(((Math.ceil(maxRunMs / 50) + 1) * 22) / 3) * 4 + 2048)
+}
+
 export type CourseDefinition = {
   id: string
   version: number
@@ -11,6 +19,8 @@ export type CourseDefinition = {
   checkpoints: readonly number[]
   length: number // centreline metres from grid to finish
   halfWidth: number
+  maxRunMs?: number
+  maxFileBytes?: number
 }
 
 export const calaveras: CourseDefinition = {
@@ -77,10 +87,22 @@ export function makeCourse(map: Terrain, def = calaveras) {
 
 export function courseOnPath(map: Terrain, def: Timing, path: Path) {
   const { id, version, name, length, halfWidth } = def
+  const maxRunMs = def.maxRunMs ?? MAX_RUN_MS
+  const maxFileBytes = def.maxFileBytes ?? ghostFileLimit(maxRunMs)
   const legs = trace(map, def, path)
-  const roads = new Set(legs.filter((l) => l.end >= 0 && l.s <= length).map((l) => l.road))
+  const timed = legs.filter((l) => l.end >= 0 && l.s <= length)
+  const roads = new Set(timed.map((l) => l.road))
+  const courseNodes = new Set<number>()
+  for (const road of roads) for (const node of road.chain) courseNodes.add(node)
   function at(s: number): Gate {
-    const l = legs.find((l) => l.end >= s)!
+    let lo = 0,
+      hi = legs.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (legs[mid].end < s) lo = mid + 1
+      else hi = mid
+    }
+    const l = legs[lo]
     const x = l.x + (s - l.s) * l.tx
     const z = l.z + (s - l.s) * l.tz
     return { s, x, z, y: map.roadHeight(x, z, l.road), yaw: Math.atan2(l.tx, -l.tz), halfWidth, road: l.road }
@@ -95,12 +117,37 @@ export function courseOnPath(map: Terrain, def: Timing, path: Path) {
   ]
   const points = [point(start), ...between(0, length)]
   const runout = between(length, length + 45)
+  let low = Infinity,
+    peak = -Infinity
+  for (const [, , y] of points) {
+    if (y < low) low = y
+    if (y > peak) peak = y
+  }
 
-  function project(x: number, z: number) {
+  const cellSize = 64
+  const pad = Math.max(halfWidth + 8, 16)
+  const cellKey = (cx: number, cz: number) => cx + 1_000_000 * cz
+  const grid = new Map<number, typeof timed>()
+  for (const l of timed) {
+    const bx = l.x + (l.end - l.s) * l.tx,
+      bz = l.z + (l.end - l.s) * l.tz
+    const x0 = Math.floor((Math.min(l.x, bx) - pad) / cellSize)
+    const x1 = Math.floor((Math.max(l.x, bx) + pad) / cellSize)
+    const z0 = Math.floor((Math.min(l.z, bz) - pad) / cellSize)
+    const z1 = Math.floor((Math.max(l.z, bz) + pad) / cellSize)
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const k = cellKey(cx, cz)
+        let bucket = grid.get(k)
+        if (!bucket) grid.set(k, (bucket = []))
+        bucket.push(l)
+      }
+    }
+  }
+  function scan(list: typeof timed, x: number, z: number) {
     let best = Infinity,
       s = 0
-    for (const l of legs) {
-      if (l.end < 0 || l.s > length) continue
+    for (const l of list) {
       const dx = x - l.x,
         dz = z - l.z
       const t = Math.max(0, Math.min(l.end - l.s, dx * l.tx + dz * l.tz))
@@ -110,7 +157,23 @@ export function courseOnPath(map: Terrain, def: Timing, path: Path) {
         s = l.s + t
       }
     }
-    return { s, d: Math.sqrt(best) }
+    return { best, s }
+  }
+  function project(x: number, z: number) {
+    const bucket = grid.get(cellKey(Math.floor(x / cellSize), Math.floor(z / cellSize)))
+    let res = bucket ? scan(bucket, x, z) : { best: Infinity, s: 0 }
+    if (res.best > pad * pad) res = scan(timed, x, z)
+    return { s: res.s, d: Math.sqrt(res.best) }
+  }
+  function acceptsRoad(road: Road, s: number, d: number): boolean {
+    if (roads.has(road)) return true
+    if (road.parking) return false
+    const expected = at(Math.max(0, Math.min(length, s))).road
+    if (!!road.deck !== !!expected.deck || (road.layer ?? 0) !== (expected.layer ?? 0)) return false
+    return (
+      d <= Math.min(halfWidth, expected.width / 2) &&
+      (courseNodes.has(road.chain[0]) || courseNodes.has(road.chain.at(-1)!))
+    )
   }
   // File readers may reserve a small quantisation allowance. Never use a
   // pose's claimed elevation to select which road to compare it with.
@@ -123,7 +186,27 @@ export function courseOnPath(map: Terrain, def: Timing, path: Path) {
     // the edge of the pavement when decoding a locally recorded pose.
     return d <= road.width / 2 + epsilon || roads.has(map.driveHit(x, z, road).seg.road)
   }
-  return { id, version, name, length, rise, start, gates, halfWidth, points, runout, roads, at, project, contains }
+  return {
+    id,
+    version,
+    name,
+    length,
+    rise,
+    peak,
+    low,
+    maxRunMs,
+    maxFileBytes,
+    start,
+    gates,
+    halfWidth,
+    points,
+    runout,
+    roads,
+    at,
+    project,
+    acceptsRoad,
+    contains,
+  }
 }
 
 export function gateDistance(gate: Gate, p: Pick<Pose, 'x' | 'z'>) {
@@ -160,10 +243,10 @@ export class CourseRun {
     const p = this.previous
     const gate = c.gates[this.passed]
     if (!gate || ![x, z, yaw].every(Number.isFinite)) return { invalid: 'Invalid position' }
-    if (!c.roads.has(road)) return { invalid: 'Wrong road' }
+    const { s, d } = c.project(x, z)
+    if (!c.acceptsRoad(road, s, d)) return { invalid: 'Wrong road' }
     // Even the fastest car travels <0.74 m/tick. Include contact correction.
     if (Math.hypot(x - p.x, z - p.z) > 1.1) return { invalid: 'Position jump' }
-    const { s, d } = c.project(x, z)
     if (d > c.halfWidth) return { invalid: 'Left the course' }
     if (s < -0.5 || s < this.furthest - 3) return { invalid: 'Wrong way' }
     const prior = c.gates[this.passed - 1]

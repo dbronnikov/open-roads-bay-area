@@ -70,9 +70,20 @@ export function sti04Wheel({ pad, puck, mark, hide, black, dark, metal }: Spokes
 export function sti04Dash(
   { shell, deck, z, sideX, dark, gap, metal, steel, pad, light, box, vent, rotary }: Dash,
   roundVent: (x: number, y: number, z: number, r: number) => void,
-) {
+): T.Mesh | undefined {
   const Z = z + 0.112
+  const before = shell.children.length
   mirrorPair(shell, dark, pad, vec(0.735, 0.954, -0.7), vec(0.903, 1, -0.626), 0.112, 0.066, 0.033, 0.747)
+  const leftMirror = shell.children.slice(before).find(
+    (o): o is T.Mesh =>
+      o instanceof T.Mesh &&
+      o.material instanceof T.MeshBasicMaterial &&
+      o.material.vertexColors &&
+      (() => {
+        o.geometry.computeBoundingBox()
+        return (o.geometry.boundingBox?.min.x ?? 0) < 0
+      })(),
+  )
   for (const s of [-1, 1]) {
     rail(shell, steps(16, -0.411, 0.34).map(v => {
       const u = v + 0.448 * s
@@ -111,4 +122,5 @@ export function sti04Dash(
   box(metal, 0, deck + 0.032, z - 0.047, 0.152, 0.043, 0.018, 0.008)
   box(gap, 0, deck + 0.033, z - 0.04, 0.136, 0.03, 0.017, 0.007)
   for (const i of [-2, -1, 1, 2]) box(steel, i * 0.013, deck + 0.033, z - 0.031, 0.009, 0.003, 0.002, 0)
+  return leftMirror
 }

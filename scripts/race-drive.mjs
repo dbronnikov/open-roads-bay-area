@@ -26,7 +26,7 @@ export function drive(map, course, handling, inputTicks = 1) {
   const alpha = 1 - Math.exp(-dt * 8), side = track / wheelbase
   const controls = []
   let u
-  for (let tick = 0; tick < MAX_RUN_MS / 1000 / dt; tick++) {
+  for (let tick = 0; tick < (course.maxRunMs ?? MAX_RUN_MS) / 1000 / dt; tick++) {
     assert.equal(trial.before(car), 'drive')
     const { x, z, yaw } = car
     const dx = Math.sin(yaw) * wheelbase / 2, dz = -Math.cos(yaw) * wheelbase / 2

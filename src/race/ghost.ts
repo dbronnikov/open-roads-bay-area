@@ -1,12 +1,11 @@
 import { angle, lerp, type Handling } from '../drive.ts'
 import { vehicles } from '../vehicles.ts'
-import { gateDistance, type Course } from './course.ts'
+import { gateDistance, ghostFileLimit, MAX_FILE_BYTES, MAX_RUN_MS, type Course } from './course.ts'
 
 // Increment independently for physics / timing changes and file layout changes.
 export const RULES_VERSION = 2
 const format = 'mah-ghost-v1'
-export const MAX_RUN_MS = 240_000
-export const MAX_FILE_BYTES = 160_000
+export { MAX_RUN_MS, MAX_FILE_BYTES, ghostFileLimit }
 
 export interface RaceKey {
   segmentId: string
@@ -41,10 +40,13 @@ export function recordedHere(ghost: Ghost) {
 }
 
 export class Recorder {
-  private data = new DataView(new ArrayBuffer((MAX_RUN_MS / interval + 1) * stride))
+  private data: DataView<ArrayBuffer>
+  private maxRunMs: number
   private count = 0
 
-  constructor(start: GhostPose) {
+  constructor(start: GhostPose, maxRunMs = MAX_RUN_MS) {
+    this.maxRunMs = maxRunMs
+    this.data = new DataView(new ArrayBuffer((Math.ceil(maxRunMs / interval) + 1) * stride))
     this.write(0, start)
   }
 
@@ -61,14 +63,14 @@ export class Recorder {
 
   step(elapsedMs: number, pose: GhostPose) {
     const ms = Math.round(elapsedMs)
-    if (ms === this.count * interval && ms <= MAX_RUN_MS) this.write(ms, pose)
+    if (ms === this.count * interval && ms <= this.maxRunMs) this.write(ms, pose)
   }
 
   finish(key: RaceKey, carId: string, splitsMs: number[], pose: GhostPose): Ghost {
     const timeMs = splitsMs.at(-1)!
     // A finish just after a full sample can round down to its timestamp.
     if (timeMs === (this.count - 1) * interval) this.count--
-    if (timeMs > MAX_RUN_MS || this.count !== Math.ceil(timeMs / interval))
+    if (timeMs > this.maxRunMs || this.count !== Math.ceil(timeMs / interval))
       throw Error('Incomplete ghost recording.')
     this.write(timeMs, pose)
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(
@@ -119,13 +121,13 @@ function check(ok: boolean, message = 'Invalid ghost file.') {
   if (!ok) throw Error(message)
 }
 
-export function validScore(s: Score) {
+export function validScore(s: Score, maxRunMs = MAX_RUN_MS) {
   return (
     typeof s.id === 'string' &&
     vehicles.some((v) => v.id === s.carId) &&
     Number.isSafeInteger(s.timeMs) &&
     s.timeMs > 0 &&
-    s.timeMs <= MAX_RUN_MS &&
+    s.timeMs <= maxRunMs &&
     Array.isArray(s.splitsMs) &&
     s.splitsMs.at(-1) === s.timeMs &&
     s.splitsMs.every((t, i) => Number.isSafeInteger(t) && t > (s.splitsMs[i - 1] ?? 0))
@@ -136,13 +138,14 @@ export function validScore(s: Score) {
 // player's inputs or the authenticity of a time.
 export function validateGhost(ghost: Ghost, course: Course) {
   const { score, track } = ghost
+  const maxRunMs = course?.maxRunMs ?? MAX_RUN_MS
   check(
     score.segmentId === course.id &&
       score.courseVersion === course.version &&
       score.rulesVersion === RULES_VERSION &&
       ['arcade', 'sim'].includes(score.handling),
   )
-  check(validScore(score) && score.splitsMs.length === course.gates.length, 'Invalid ghost times or car.')
+  check(validScore(score, maxRunMs) && score.splitsMs.length === course.gates.length, 'Invalid ghost times or car.')
   const topSpeed = vehicles.find((v) => v.id === score.carId)!.topSpeed
   const last = Math.ceil(score.timeMs / interval)
   check(track instanceof ArrayBuffer && track.byteLength === (last + 1) * stride, 'Incomplete ghost track.')
@@ -203,7 +206,9 @@ export function exportGhost({ score, track }: Ghost) {
 }
 
 export async function importGhost(file: Blob, key: RaceKey, course: Course): Promise<Ghost> {
-  check(file.size <= MAX_FILE_BYTES, 'Ghost file exceeds 160 KB.')
+  const maxRunMs = course?.maxRunMs ?? MAX_RUN_MS
+  const maxFileBytes = course?.maxFileBytes ?? ghostFileLimit(maxRunMs)
+  check(file.size <= maxFileBytes, 'Ghost file exceeds ' + Math.round(maxFileBytes / 1000) + ' KB.')
   let obj
   try {
     obj = JSON.parse(await file.text())

@@ -1,5 +1,6 @@
 import { defaultVehicle, type Vehicle } from './vehicles'
 import { powertrainAudio, type SimAudioState } from './powertrainAudio'
+import type { SurfaceKind, Weather } from './surfacePhysics'
 export { gearLabel } from './powertrain'
 
 // All signals are local. Keep one graph alive and ramp its parameters between frames.
@@ -41,6 +42,9 @@ function engineGraph(ctx: AudioContext) {
   const surface = ctx.createGain()
   surface.connect(master)
   const road = level(filter(noise, 'lowpass', 625, -4), surface)
+  const wetHiss = level(filter(noise, 'highpass', 2400, 0.7), surface)
+  const gravelRumble = level(filter(noise, 'bandpass', 260, 0.9), surface)
+  const rainAmbient = level(filter(noise, 'bandpass', 1450, 0.45))
   const pass = filter(noise, 'bandpass', 680, 0.84)
   const pan = ctx.createStereoPanner()
   pass.connect(pan)
@@ -61,6 +65,9 @@ function engineGraph(ctx: AudioContext) {
     engine,
     surface: surface.gain,
     road,
+    wetHiss,
+    gravelRumble,
+    rainAmbient,
     squeal,
     tires,
     thud,
@@ -112,9 +119,11 @@ export class Motor {
     brake = 0,
     cockpit = false,
     real?: SimAudioState,
+    weather: Weather = 'dry',
+    surfaceKind: SurfaceKind = 'asphalt',
   ) {
     if (!this.nodes) return
-    const { ctx, master, engine, surface, road, squeal, tires } = this.nodes
+    const { ctx, master, engine, surface, road, wetHiss, gravelRumble, rainAmbient, squeal, tires } = this.nodes
     const now = ctx.currentTime
     const v = Math.abs(speed)
     const ramp = (p: AudioParam, to: number, tau = 0.06) => p.setTargetAtTime(to, now, tau)
@@ -124,6 +133,9 @@ export class Motor {
       engine.reset()
       ramp(tires, 0, 0.025)
       ramp(road, 0, 0.025)
+      ramp(wetHiss, 0, 0.025)
+      ramp(gravelRumble, 0, 0.025)
+      ramp(rainAmbient, 0, 0.025)
       return
     }
 
@@ -132,6 +144,10 @@ export class Motor {
     engine.update(speed, speed < -0.1 ? brake : throttle, brake, cockpit, real)
     ramp(surface, cockpit ? 0.68 : 1, 0.085)
     ramp(road, Math.min(0.31, v * 0.007))
+    const wetAsphalt = (weather === 'wet' || weather === 'rain') && surfaceKind === 'asphalt'
+    ramp(wetHiss, wetAsphalt ? Math.min(0.18, v * (weather === 'rain' ? 0.0055 : 0.0038)) : 0, 0.09)
+    ramp(gravelRumble, surfaceKind !== 'asphalt' ? Math.min(0.24, v * (surfaceKind === 'dirt' ? 0.0095 : 0.0075)) : 0, 0.08)
+    ramp(rainAmbient, weather === 'rain' ? (cockpit ? 0.055 : 0.085) : 0, 0.14)
     ramp(squeal.frequency, 1080 + v * 14 - drift * 270)
     ramp(tires, Math.sqrt(drift) * 0.72, 0.045)
   }

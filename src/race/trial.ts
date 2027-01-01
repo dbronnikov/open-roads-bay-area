@@ -42,6 +42,7 @@ export class Trial {
   readonly key: RaceKey
   readonly carId: string
   readonly splits: number[] = []
+  private readonly maxRunMs: number
   private state: { route: CourseRun; recorder: Recorder } | PracticeRun
   private previous: GhostPose
   private ticks = 0
@@ -50,7 +51,8 @@ export class Trial {
   constructor(course: Course, car: Car, pose: GhostPose) {
     this.key = rules(course, car)
     this.carId = car.spec.id
-    this.state = { route: new CourseRun(course), recorder: new Recorder(pose) }
+    this.maxRunMs = course.maxRunMs ?? MAX_RUN_MS
+    this.state = { route: new CourseRun(course), recorder: new Recorder(pose, this.maxRunMs) }
     this.previous = pose
   }
 
@@ -109,7 +111,7 @@ export class Trial {
       }
     }
     this.ticks++
-    if (this.elapsed >= MAX_RUN_MS) return { invalid: 'Time limit reached.' }
+    if (this.elapsed >= this.maxRunMs) return { invalid: 'Time limit reached.' }
     if (!(this.state instanceof PracticeRun)) this.state.recorder.step(this.elapsed, pose)
     this.previous = pose
     return {}

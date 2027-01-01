@@ -4,15 +4,16 @@ import * as T from 'three'
 import type { Batches } from './batch'
 import type { Lots, Terrain } from './map'
 import type { Flat } from './ground'
-import type { Merchant } from './commerce'
 import type { Block } from './storefronts'
 import { places } from './places'
 import { stations } from './stations'
 import { ledger, resolveSite } from './businessEvidence'
 import { install } from './installationArt'
 
+import { modeledSuites } from './districtLoader'
+export { modeledSuites }
+
 // Core models are registered before district shells and storefronts stream.
-export const modeledSuites = new WeakSet<Merchant>()
 const cream = '#e5dbca',
   metal = '#403e44',
   sill = '#908a80',

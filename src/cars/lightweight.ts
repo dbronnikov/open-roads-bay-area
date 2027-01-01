@@ -5,7 +5,7 @@ import type { Palette } from './finish'
 import type { Face } from './face'
 import { block, rail, patch, steps, vec } from './surface'
 import { axleFit } from './axles'
-import { seamX } from './rear'
+import { seamX } from './seam'
 import { lightweightGlass } from './lightweightGlass'
 
 // Longitudinal sections in mm: station, shoulder half-width, centreline,

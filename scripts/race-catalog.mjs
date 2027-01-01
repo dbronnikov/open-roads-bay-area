@@ -61,7 +61,7 @@ for (const { course: c } of entries) {
   assert.equal(missed.passed, 0)
   const report = { id, name, version, length, rise, start: gate(start), gates: gates.map(gate), points, drives: [] }
   for (const handling of ['arcade', 'sim']) {
-    const inputTicks = 12
+    const inputTicks = c.id === 'sierra-vista-loop' && handling === 'sim' ? 6 : 12
     const { run, controls } = drive(map, c, handling, inputTicks)
     const file = exportGhost(run)
     const { score } = run

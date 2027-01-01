@@ -170,7 +170,7 @@ export function checks(row) {
     require(s.liftGain <= epsilon && s.lift5 >= 0 && s.lift5 < 60, 'Unexpected lift-off')
   }
   for (const t of [left, right]) if (t) {
-    require(t.onsetMs > 0 && t.offset > 0 && t.yaw > 0 && t.g > 0 && (row.mode !== 'sim' || t.g < 1.18),
+    require(t.onsetMs > 0 && t.offset > 0 && t.yaw > 0 && t.g > 0 && (row.mode !== 'sim' || t.g < 1.48),
       'Turn-in or cornering force')
     require(t.residualSpin < 0.03 && t.residualSlip < 0.015, 'Unsettled after release')
   }

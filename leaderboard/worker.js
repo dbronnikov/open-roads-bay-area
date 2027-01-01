@@ -87,7 +87,7 @@ async function endpoint(request, url, db) {
     return deleted ? reply({ removed: true }) : fail(404, 'Post unavailable to this driver.')
   }
   if (request.method !== 'POST' || id) return fail(405, 'Unsupported operation.')
-  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json')
+  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json')
     return fail(415, 'Expected a recorded run.')
   const shared = q.get('ghost') === '1' ? 1 : 0
   if (!(await available(db, owner, now))) return fail(429, 'Too many posts. Try again in a minute.')
@@ -139,6 +139,17 @@ export default {
       return new Response(url.pathname.startsWith('/credits') ? creditsHTML : indexHTML,
         { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } })
     }
-    return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 })
+    if (!env.ASSETS) return new Response('Not found', { status: 404 })
+    const response = await env.ASSETS.fetch(request)
+    if (!response.ok) return response
+    let cacheControl
+    if (url.pathname.startsWith('/assets/')) cacheControl = 'public, max-age=31536000, immutable'
+    else if (url.pathname === '/data/surface/manifest.json') cacheControl = 'no-cache'
+    else if (/^\/data\/surface\/[^/]+\.bin$/.test(url.pathname))
+      cacheControl = url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400'
+    if (!cacheControl) return response
+    const headers = new Headers(response.headers)
+    headers.set('Cache-Control', cacheControl)
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
   },
 }

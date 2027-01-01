@@ -2,7 +2,7 @@ import { tundraWheel } from './tundraWheel'
 import { axleFit } from './axles'
 import * as T from 'three'
 import type { Vehicle } from '../vehicles'
-import { bodySpec, type BodySpec } from './shape'
+import { bodySpec, type LegacyBodyId } from './shape'
 import { sti04Wheels } from './sti04Wheels'
 import { gt310Wheels } from './gt310Wheels'
 
@@ -31,7 +31,7 @@ const alloy = 0xced1da,
   graphite = 0x505566,
   iron = 0x262736
 // prettier-ignore
-const designs: Record<BodySpec['id'], Wheel> = {
+const designs: Record<LegacyBodyId, Wheel> = {
   sti04: sti04Wheels,
   gt310: gt310Wheels,
   frs: { inches: 17, mm: 215, count: 5, pair: true, face: machined, shoulder: 0x2e3038, caliper: 0x949092,
@@ -644,13 +644,22 @@ function finish(radius: number, half: number, truck: boolean) {
   })
 }
 
+function fallbackWheelDesign(spec: Vehicle): Wheel {
+  if (spec.height > 1.72) return designs.r1s
+  if (spec.engine.toLowerCase().includes('electric')) return designs.etron
+  if (spec.power >= 420) return designs.gt310
+  if (spec.power >= 280) return designs.e90
+  if (spec.height < 1.34) return designs.s2000
+  return designs.e46
+}
+
 export function addWheels(root: T.Group, vehicle: Vehicle) {
   const spec = bodySpec(vehicle)
   const wheels: { steer: T.Group; roll: T.Group; front: boolean; restY: number }[] = []
   for (const front of [true, false]) {
     // Each axle shares geometry. The opposite side is mirrored along X so
     // directional spokes and tread agree when rolling forwards.
-    const design = designs[spec.id]
+    const design = Object.hasOwn(designs, spec.id) ? designs[spec.id as LegacyBodyId] : fallbackWheelDesign(spec)
     const early = spec.id === 'z3m' && spec.year < 2001
     const { wheel, caliper, half } = castWheel(
       spec, early ? { ...design, face: alloy, shoulder: 0xa9afbb } : design, front,

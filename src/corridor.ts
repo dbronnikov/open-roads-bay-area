@@ -1,5 +1,6 @@
-import { STRIDE, type Lot, type Lots, type Point, type Road, type Streets } from './map.ts'
+import { STRIDE, bucket, put, type Lot, type Lots, type Point, type Road, type Segment, type Streets, type Terrain } from './map.ts'
 import type { Destination } from './places.ts'
+import { connectSierraParking, sierraSurface } from './sierraParking.ts'
 
 type Region = {
   id: string
@@ -151,4 +152,88 @@ export async function loadCorridor(id: string) {
     }
     return combined
   }
+}
+
+export type CorridorMount = Awaited<ReturnType<typeof loadCorridor>>
+
+// Dynamically attach a deferred corridor (e.g. sierra-loop) to a live Terrain
+// instance when the player drives east toward the foothills or jumps there.
+export function attachCorridorToTerrain(
+  map: Terrain,
+  lots: Lots,
+  roofs: Uint16Array,
+  mount: CorridorMount,
+) {
+  if (map.data.corridor) return roofs
+  const oldProfilesLen = map.data.profiles.length
+  const oldControlsLen = map.data.controls?.length ?? 0
+  const combined = mount(map.data, map.grid, lots, roofs)
+  const attached = map.data.corridor as Corridor | undefined
+
+  // Connect Sierra Vista Preserve parking aisle & apron if parking layer exists.
+  if (map.parking && attached?.id === 'sierra-loop') {
+    const ids = new Map<number, number>()
+    map.data.points.forEach((p, i) => {
+      if (p[3]) ids.set(p[3], i)
+    })
+    const addedRoads: Road[] = []
+    connectSierraParking(map.data.points, ids, addedRoads, (x, z) => map.height(x, z))
+    map.parking.roads.push(...addedRoads)
+    map.data.profiles.push(...addedRoads)
+    const xs = sierraSurface[0].map((p) => p[0])
+    const zs = sierraSurface[0].map((p) => p[1])
+    map.parking.surfaces.add(sierraSurface, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs))
+  }
+
+  // Index newly added roads & segments into Terrain spatial tables.
+  const { points, profiles } = map.data
+  for (let ri = oldProfilesLen; ri < profiles.length; ri++) {
+    const road = profiles[ri]
+    const touched = new Set<number>()
+    for (const index of road.chain) {
+      const p = points[index]
+      const k = bucket(p[0], p[1])
+      if (!touched.has(k)) {
+        put(map.tiles, k, road)
+        touched.add(k)
+      }
+    }
+    let at = 0
+    for (let i = 1; i < road.chain.length; i++) {
+      const a = points[road.chain[i - 1]]
+      const b = points[road.chain[i]]
+      const dx = b[0] - a[0]
+      const dz = b[1] - a[1]
+      const l = Math.hypot(dx, dz)
+      const s: Segment = { a, b, dx, dz, l, road, at, heading: Math.atan2(dx, -dz) }
+      map.segments.push(s)
+      if (!road.parking) put(map.segmentTiles, bucket(a[0], a[1]), s)
+      for (
+        let j = Math.floor((Math.min(a[1], b[1]) - 35) / 48);
+        j <= Math.floor((Math.max(a[1], b[1]) + 35) / 48);
+        j++
+      ) {
+        for (
+          let k = Math.floor((Math.min(a[0], b[0]) - 35) / 48);
+          k <= Math.floor((Math.max(a[0], b[0]) + 35) / 48);
+          k++
+        ) {
+          const key = k + STRIDE * j
+          let list = map.buckets.get(key)
+          if (!list) {
+            list = []
+            map.buckets.set(key, list)
+          }
+          list.push(s)
+        }
+      }
+      at += l
+    }
+  }
+  const controls = map.data.controls ?? []
+  for (let ci = oldControlsLen; ci < controls.length; ci++) {
+    const c = controls[ci]
+    put(map.controlTiles, bucket(c.x, c.z), c)
+  }
+  return combined
 }

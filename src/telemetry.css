@@ -1,0 +1,74 @@
+/* Toggleable live Canvas telemetry card. Clear of minimap, speedometer,
+   race clock/actions, toast, street readout, and mobile touch pads. */
+#simTelemetry {
+  position: absolute;
+  right: max(2vw, env(safe-area-inset-right));
+  top: calc(3.9vh + max(58px, 4.5 * var(--s)) + 68px);
+  width: 248px;
+  height: 225px;
+  border-radius: var(--mah-radius, 10px);
+  border: 1px solid #fff4dc2e;
+  background: #141618e0;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px #08090c59;
+  pointer-events: none;
+  z-index: 2;
+}
+
+#simTelemetry[hidden],
+#hud[hidden] #simTelemetry,
+#hud[inert] #simTelemetry,
+body.viewing #simTelemetry,
+body:has(#garage[open]) #simTelemetry,
+body:has(#driveMenu[open]) #simTelemetry {
+  display: none;
+}
+
+body.racing #simTelemetry {
+  top: calc(3vh + 58px);
+}
+
+@media (max-height: 760px) and (min-width: 720px) {
+  html:not(.touch-ui) #simTelemetry {
+    width: 222px;
+    height: 202px;
+    top: calc(3.4vh + max(52px, 4.2 * var(--s)) + 62px);
+  }
+}
+
+@media (max-width: 970px) {
+  html:not(.touch-ui) #simTelemetry {
+    width: 208px;
+    height: 189px;
+  }
+}
+
+/* Mobile portrait: tuck under right-side street readout / cue column. */
+.touch-ui #simTelemetry {
+  right: var(--right);
+  top: calc(var(--ceiling) + var(--utility) + var(--map) + 28px);
+  width: 176px;
+  height: 160px;
+}
+
+.touch-ui body.racing #simTelemetry,
+body.racing .touch-ui #simTelemetry {
+  top: calc(var(--ceiling) + var(--utility) + 12px);
+}
+
+/* Mobile landscape: right side below top-right utility buttons. */
+@media (orientation: landscape) {
+  .touch-ui #simTelemetry {
+    right: var(--right);
+    top: calc(var(--ceiling) + var(--utility) + 8px);
+    width: 172px;
+    height: 156px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 450px) {
+  .touch-ui #simTelemetry {
+    width: 148px;
+    height: 134px;
+  }
+}

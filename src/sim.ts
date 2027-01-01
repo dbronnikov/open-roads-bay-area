@@ -1,16 +1,41 @@
 // 4-wheel sprung-body Pacejka simulation with 6-DOF chassis (heave/pitch/roll),
-// 4-corner spring-damper + ARBs, Ackermann steering, drivetrain/LSD, and ABS.
+// 4-corner spring-damper + ARBs, camber thrust, Ackermann + slip-aware steering,
+// drivetrain/LSD/torque vectoring, drift envelope, ABS, and road banking.
 // Pure math (no DOM/WebGL) so Node 24 TS-stripping runs it directly.
 import { clamp, lerp, type Car, type Controls } from './drive.ts'
-import { tireForces, type TireSpec } from './tires.ts'
+import {
+  TIRE_COMPOUNDS,
+  defaultTireCompound,
+  tireForces,
+  type TireCompoundId,
+  type TireSpec,
+} from './tires.ts'
 import { getProfile } from './drivetrain.ts'
+import { stepBrakeThermal, surfaceModifiers } from './surfacePhysics.ts'
 import type { Vehicle } from './vehicles.ts'
 
 const SUBSTEPS = 2
 const SUB_DT = 1 / 120 / SUBSTEPS
 const G = 9.81
+const DEG2RAD = Math.PI / 180
 const follow = (value: number, goal: number, rate: number, stepDt = SUB_DT) =>
   lerp(value, goal, 1 - Math.exp(-stepDt * rate))
+
+export interface ChassisTune {
+  frontBias: number
+  cgScale: number
+  freqScale: number
+  rearArbBias: number
+  arbScale?: number
+  brakeBias: number
+  frontMuScale: number
+  rearMuScale: number
+  camberFrontDeg?: number
+  camberRearDeg?: number
+  oemTire?: TireCompoundId
+  downforceClA: number // aerodynamic downforce coefficient × area (m²)
+  downforceFrontShare: number // fraction of downforce on front axle (0..1)
+}
 
 export interface ChassisParams {
   frontBias: number
@@ -25,42 +50,160 @@ export interface ChassisParams {
   cStatic: [number, number, number, number]
   kArbFront: number
   kArbRear: number
+  brakeBias: number
+  downforceClA: number
+  downforceFrontShare: number
   travel: number
   wheelInertia: number
+  tireCompound: TireCompoundId
+  wetGripScale: number
+  camberFrontRad: number
+  camberRearRad: number
+  camberRollGain: number
   tireFront: TireSpec
   tireRear: TireSpec
   // Wheel coordinates relative to CG: [forward, right]
   coords: [[number, number], [number, number], [number, number], [number, number]]
 }
 
-// Static front weight distribution tuned per vehicle architecture.
-function frontWeightBias(spec: Vehicle): number {
-  const id: string = spec.id
-  if (id === 'nsx91') return 0.42 // mid-engine
-  if (id === 'gt310') return 0.38 // rear-engine
-  if (id === 'sti04') return 0.58 // AWD front-biased boxer
-  if (id === 'tundra') return 0.55
-  if (id === '135i') return 0.52
-  if (spec.drive === 'FWD') return 0.58
-  if (spec.drive === 'RWD') return 0.5
-  return 0.52
+// Bespoke per-car chassis balance, ARB bias, camber, EV low-CG, tire stagger, and aero downforce.
+export const CHASSIS_TUNES: Record<string, ChassisTune> = {
+  frs: {
+    frontBias: 0.5, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.44, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.02, camberFrontDeg: 1.4, camberRearDeg: 1.6,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  s2000: {
+    frontBias: 0.5, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.43, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.04, camberFrontDeg: 1.6, camberRearDeg: 2.0,
+    downforceClA: 0.14, downforceFrontShare: 0.4,
+  },
+  '135i': {
+    frontBias: 0.52, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.4, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.04, camberFrontDeg: 1.4, camberRearDeg: 1.8,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  e46: {
+    frontBias: 0.5, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.43, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.04, camberFrontDeg: 1.6, camberRearDeg: 1.9,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  e90: {
+    frontBias: 0.5, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.43, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.04, camberFrontDeg: 1.8, camberRearDeg: 2.0,
+    downforceClA: 0.16, downforceFrontShare: 0.42,
+  },
+  r1s: {
+    frontBias: 0.52, cgScale: 0.78, freqScale: 1.2, rearArbBias: 0.42, arbScale: 1.6, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.04, camberFrontDeg: 1.5, camberRearDeg: 1.7,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  z3m: {
+    frontBias: 0.5, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.44, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.04, camberFrontDeg: 1.7, camberRearDeg: 2.2,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  prius: {
+    frontBias: 0.58, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.33, brakeBias: 0.65,
+    frontMuScale: 0.94, rearMuScale: 0.99, camberFrontDeg: 0.8, camberRearDeg: 1.0,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  etron: {
+    frontBias: 0.52, cgScale: 0.86, freqScale: 1.0, rearArbBias: 0.38, arbScale: 1.05, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.04, camberFrontDeg: 1.2, camberRearDeg: 1.4,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  miata: {
+    frontBias: 0.5, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.43, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.03, camberFrontDeg: 1.5, camberRearDeg: 1.8,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  tundra: {
+    frontBias: 0.55, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.35, brakeBias: 0.65,
+    frontMuScale: 0.93, rearMuScale: 0.98, camberFrontDeg: 0.6, camberRearDeg: 0.5,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  z06: {
+    frontBias: 0.5, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.44, brakeBias: 0.65,
+    frontMuScale: 1.01, rearMuScale: 1.05, camberFrontDeg: 2.0, camberRearDeg: 1.9,
+    downforceClA: 0.3, downforceFrontShare: 0.4,
+  },
+  evo9: {
+    frontBias: 0.52, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.43, brakeBias: 0.65,
+    frontMuScale: 1.0, rearMuScale: 1.04, camberFrontDeg: 1.9, camberRearDeg: 1.7,
+    downforceClA: 0.34, downforceFrontShare: 0.35,
+  },
+  crown: {
+    frontBias: 0.5, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.36, brakeBias: 0.65,
+    frontMuScale: 0.94, rearMuScale: 0.99, camberFrontDeg: 0.7, camberRearDeg: 0.6,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  z3m99: {
+    frontBias: 0.5, cgScale: 1.0, freqScale: 1.0, rearArbBias: 0.44, brakeBias: 0.65,
+    frontMuScale: 0.99, rearMuScale: 1.03, camberFrontDeg: 1.6, camberRearDeg: 2.1,
+    downforceClA: 0, downforceFrontShare: 0.5,
+  },
+  nsx91: {
+    frontBias: 0.42, cgScale: 0.98, freqScale: 1.01, rearArbBias: 0.44, brakeBias: 0.63,
+    frontMuScale: 0.97, rearMuScale: 1.05, camberFrontDeg: 1.7, camberRearDeg: 2.1,
+    downforceClA: 0.24, downforceFrontShare: 0.38,
+  },
+  sti04: {
+    frontBias: 0.58, cgScale: 0.99, freqScale: 1.0, rearArbBias: 0.41, brakeBias: 0.64,
+    frontMuScale: 1.0, rearMuScale: 1.04, camberFrontDeg: 1.7, camberRearDeg: 1.6,
+    downforceClA: 0.32, downforceFrontShare: 0.36,
+  },
+  gt310: {
+    frontBias: 0.38, cgScale: 0.97, freqScale: 1.04, rearArbBias: 0.45, brakeBias: 0.63,
+    frontMuScale: 1.02, rearMuScale: 1.05, camberFrontDeg: 2.2, camberRearDeg: 2.1,
+    downforceClA: 0.52, downforceFrontShare: 0.39,
+  },
 }
 
-export function deriveChassis(spec: Vehicle): ChassisParams {
+export function registerChassisTune(id: string, tune: ChassisTune): void {
+  CHASSIS_TUNES[id] = tune
+}
+
+function getChassisTune(spec: Vehicle): ChassisTune {
+  if (Object.hasOwn(CHASSIS_TUNES, spec.id)) return CHASSIS_TUNES[spec.id]
+  const isEv = spec.engine.toLowerCase().includes('electric') || spec.regen >= 1.0
+  const isTall = spec.height > 1.65
+  const isSporty = spec.height < 1.5 && spec.power / Math.max(0.45, spec.mass / 1000) >= 145
+  return {
+    frontBias: spec.drive === 'FWD' ? 0.58 : spec.drive === 'RWD' ? 0.5 : 0.52,
+    cgScale: isEv ? 0.84 : 1.0,
+    freqScale: isEv && isTall ? 1.08 : 1.0,
+    rearArbBias: clamp(0.32 + (spec.rotation - 0.5) * 0.16, 0.32, 0.45),
+    arbScale: isEv ? (isTall ? 1.35 : 1.15) : 1.0,
+    brakeBias: 0.65,
+    frontMuScale: isSporty ? 1.0 : 0.96,
+    rearMuScale: spec.drive === 'RWD' ? 1.04 : 1.03,
+    camberFrontDeg: isSporty ? 1.6 : 1.0,
+    camberRearDeg: isSporty ? 1.8 : 1.1,
+    downforceClA: 0,
+    downforceFrontShare: 0.5,
+  }
+}
+
+export function deriveChassis(spec: Vehicle, tireCompound?: TireCompoundId): ChassisParams {
   const m = spec.mass
   const L = spec.wheelbase
   const T = spec.track
   const R = spec.tireRadius
-  const frontBias = frontWeightBias(spec)
+  const tune = getChassisTune(spec)
+  const compoundId = tireCompound ?? tune.oemTire ?? defaultTireCompound(spec)
+  const comp = TIRE_COMPOUNDS[compoundId]
+
+  const frontBias = tune.frontBias
   const frontAxle = L * (1 - frontBias)
   const rearAxle = L * frontBias
-  const cgHeight = clamp(spec.height * 0.345, 0.41, 0.78)
+  const cgHeight = clamp(spec.height * 0.345 * tune.cgScale, 0.38, 0.76)
   const Iz = (m * (spec.length ** 2 + spec.width ** 2)) / 11.5
   const Ipitch = m * L * L * 0.24
   const Iroll = m * T * T * 0.28
 
   // Suspension natural frequency scales inversely with body roll tuning.
-  const freq = clamp(2.15 / Math.sqrt(spec.roll), 1.35, 2.35)
+  const freq = clamp((2.15 / Math.sqrt(spec.roll)) * tune.freqScale, 1.35, 2.65)
   const w0 = 2 * Math.PI * freq
   const zeta = 0.46
   const mF = (m * frontBias) / 2
@@ -72,45 +215,45 @@ export function deriveChassis(spec: Vehicle): ChassisParams {
   const cStaticF = (mF * G) / kF
   const cStaticR = (mR * G) / kR
 
-  const arbBase = 0.55 * (kF + kR) * 0.5
-  const rearShare = clamp(0.32 + (spec.rotation - 0.5) * 0.32, 0.24, 0.62)
+  // Raised base ARB share ensures realistic front/rear roll-stiffness balance.
+  const arbBase = 0.85 * (kF + kR) * 0.5 * (tune.arbScale ?? 1.0)
+  const rearShare = clamp(tune.rearArbBias, 0.28, 0.52)
   const kArbFront = arbBase * (1 - rearShare)
   const kArbRear = arbBase * rearShare
 
   const travel = spec.height > 1.6 ? 0.14 : 0.095
-  const wheelInertia = Math.max(2.0, 0.5 * (spec.height > 1.6 ? 34 : 24) * R * R)
+  const wheelMass = spec.mass > 4000 ? 68 : spec.height > 1.6 ? 34 : 24
+  const wheelInertia = Math.max(2.0, 0.5 * wheelMass * R * R)
 
-  // Map nominal grip rating onto physical peak friction coefficient mu.
-  const baseMu = clamp(0.68 + spec.grip * 0.042, 0.86, 1.32)
-  const peakAngle = clamp(0.165 - spec.grip * 0.0025, 0.125, 0.16)
-  // Rear-biased sports cars (NSX, GT3) run staggered rear tire width for extra rear grip.
-  const id: string = spec.id
-  const staggeredRear = id === 'gt310' ? 1.1 : id === 'nsx91' ? 1.06 : 1.0
-  const rearMuScale =
-    (spec.drive === 'RWD' ? clamp(1.03 - (spec.rotation - 0.9) * 0.08, 0.95, 1.04) : 1.0) * staggeredRear
-  const longBias = spec.drive === 'AWD' || spec.drive === '4WD' ? 1.14 : 1.12
+  const longBias = spec.drive === 'AWD' || spec.drive === '4WD' ? 1.08 : 1.06
+  // Keep rear peakSlipAngle >= front (1.02x) so rear never drops off the Pacejka
+  // peak before the front under steady-state cornering or steering release.
   const tireFront: TireSpec = {
-    mu: baseMu,
-    peakSlipRatio: 0.12,
-    peakSlipAngle: peakAngle * (spec.drive === 'AWD' || spec.drive === '4WD' ? 0.96 : 0.94),
-    B: 1.48,
-    C: 1.46,
-    E: 0.35,
-    loadSensitivity: 0.11,
+    mu: comp.mu * tune.frontMuScale,
+    peakSlipRatio: comp.peakSlipRatio,
+    peakSlipAngle: comp.peakSlipAngle,
+    B: comp.B,
+    C: comp.C,
+    E: comp.E,
+    loadSensitivity: comp.loadSensitivity,
     refLoad: mF * G,
     longBias,
   }
   const tireRear: TireSpec = {
-    mu: baseMu * rearMuScale,
-    peakSlipRatio: 0.12,
-    peakSlipAngle: peakAngle * (spec.drive === 'RWD' ? 1.05 : 0.98),
-    B: 1.42,
-    C: 1.44,
-    E: 0.35,
-    loadSensitivity: 0.11,
+    mu: comp.mu * tune.rearMuScale,
+    peakSlipRatio: comp.peakSlipRatio,
+    peakSlipAngle: comp.peakSlipAngle * 1.02,
+    B: comp.B,
+    C: comp.C,
+    E: comp.E,
+    loadSensitivity: comp.loadSensitivity,
     refLoad: mR * G,
     longBias: longBias + 0.02,
   }
+
+  const camberFrontRad = (tune.camberFrontDeg ?? (spec.height > 1.6 ? 1.0 : 1.5)) * DEG2RAD
+  const camberRearRad = (tune.camberRearDeg ?? (spec.height > 1.6 ? 1.0 : 1.6)) * DEG2RAD
+  const camberRollGain = spec.height > 1.6 ? 0.65 : 0.55
 
   return {
     frontBias,
@@ -125,8 +268,16 @@ export function deriveChassis(spec: Vehicle): ChassisParams {
     cStatic: [cStaticF, cStaticF, cStaticR, cStaticR],
     kArbFront,
     kArbRear,
+    brakeBias: tune.brakeBias,
+    downforceClA: tune.downforceClA,
+    downforceFrontShare: tune.downforceFrontShare,
     travel,
     wheelInertia,
+    tireCompound: compoundId,
+    wetGripScale: comp.wetScale,
+    camberFrontRad,
+    camberRearRad,
+    camberRollGain,
     tireFront,
     tireRear,
     coords: [
@@ -144,6 +295,7 @@ export function stepSim(
   off: number,
   grade: number,
   surface?: (x: number, z: number) => number,
+  bank = 0,
 ) {
   const gasIn = clamp(typeof input.gas === 'boolean' ? (input.gas ? (input.throttle ?? 1) : 0) : Number(input.gas), 0, 1)
   const brakeIn = clamp(
@@ -162,15 +314,35 @@ export function stepSim(
   const m = spec.mass
   const R = spec.tireRadius
   const allWheel = spec.drive === 'AWD' || spec.drive === '4WD'
-  const surfaceGrip = 1 - off * (allWheel ? 0.2 : 0.32)
+  const physLock = car.getLock()
 
+  let snappedStop = false
   for (let stepIdx = 0; stepIdx < SUBSTEPS; stepIdx++) {
     const v = Math.abs(car.vx)
+    const vTotal = Math.hypot(car.vx, car.vz)
+    const beta = vTotal > 1.5 && car.vx > 0.5 ? Math.atan2(car.vz, car.vx) : 0
+    const betaFront = vTotal > 1.5 && car.vx > 0.5 ? Math.atan2(car.vz + car.spin * ch.frontAxle, car.vx) : 0
+    const absBeta = Math.abs(beta)
+    const mod = surfaceModifiers(car.weather, off, v, allWheel)
+    const compoundWet =
+      car.weather !== 'dry' && off <= 0.15
+        ? lerp(1, ch.wetGripScale, car.weather === 'rain' ? 1 : 0.7)
+        : 1
+    const surfaceGrip = mod.gripScale * compoundWet
+    car.surfaceKind = mod.kind
+    car.hydroplane = mod.hydroplane
     const sign = v < 0.005 ? 0 : Math.sign(car.vx)
-    const reversing = brakeIn > 0.05 && (car.vx < -0.005 || (v <= 0.02 && car.stopTime > 0.22))
-    const brakeOpposes = (brakeIn > 0.05 && sign > 0) || (gasIn > 0.05 && sign < 0)
-    const throttle = brakeOpposes ? 0 : reversing ? brakeIn : gasIn
-    const brakePedal = brakeOpposes ? (sign > 0 ? brakeIn : gasIn) : 0
+    const manualReverseGear =
+      car.transmission === 'manual' && p.kind === 'ice' && dtDrive.gear === -1 && gasIn > 0.05 && car.vx <= 0.15
+    const brakeReverse =
+      brakeIn > 0.05 &&
+      (car.vx < -0.005 || (v <= 0.02 && car.stopTime > 0.22)) &&
+      !(car.transmission === 'manual' && dtDrive.gear === -1 && gasIn > 0.05)
+    const reversing = manualReverseGear || brakeReverse
+    const brakeOpposes =
+      !manualReverseGear && ((brakeIn > 0.05 && sign > 0) || (gasIn > 0.05 && sign < 0 && !reversing))
+    const throttle = snappedStop || brakeOpposes ? 0 : manualReverseGear ? gasIn : reversing ? brakeIn : gasIn
+    const brakePedal = snappedStop ? 0 : brakeOpposes ? (sign > 0 ? brakeIn : gasIn) : 0
     const coast = throttle <= 0.01 && brakePedal <= 0.01 && handIn <= 0.01
     car.throttleLoad = throttle
     car.setLastThrottle(throttle)
@@ -185,10 +357,78 @@ export function stepSim(
       (brakeIn > 0.05 && v < 0.1) ||
       (coast && spec.regen > 1.3 && v > 1)
 
-    // Steering rack & Ackermann wheel angles.
+    // Steering rack, slip-aware grip steering with caster self-alignment, and
+    // counter-steer drift envelope when deeply sideways.
     const response = spec.steering * (!steerIn ? 2 : steerIn * car.rack < 0 ? 1.9 : 1)
     car.rack = lerp(car.rack, steerIn, 1 - Math.exp(-response * SUB_DT))
-    const centerSteer = car.rack * car.steeringRange(v)
+    const baseRange = car.steeringRange(v)
+    let centerSteer = car.rack * baseRange
+
+    // High-speed slip-aware grip steering prevents full-lock keyboard/stick
+    // input from overshooting into 20° understeer plow while preserving exact
+    // curb-to-curb low-speed steering below 8 m/s.
+    if (v > 8 && car.vx > 6) {
+      const frontFlowAngle = Math.atan2(car.vz + ch.frontAxle * car.spin, car.vx)
+      const slipAllowance = ch.tireFront.peakSlipAngle * (car.assists ? 1.06 : 1.18)
+      const gripBlend = clamp((v - 8) / 8, 0, 1)
+      const rackMag = Math.abs(car.rack)
+      const bodySlip = Math.atan2(car.vz, car.vx)
+      const minSteer = frontFlowAngle - slipAllowance
+      const maxSteer = frontFlowAngle + slipAllowance
+      const clampedRaw = clamp(centerSteer, minSteer, maxSteer)
+      const fullGripSteer = frontFlowAngle + Math.sign(car.rack) * slipAllowance
+      const fullBlend = clamp((rackMag - 0.7) / 0.3, 0, 1)
+      const counterAssist =
+        car.assists && handIn <= 0.05 && Math.abs(bodySlip) > 0.08 ? bodySlip * 0.45 : 0
+      let target = lerp(clampedRaw, fullGripSteer, fullBlend) + counterAssist
+      // Physical positive-caster self-alignment ONLY when hands are off the wheel
+      // (steerIn near 0) so it never cancels active driver steering on medium corners.
+      if (Math.abs(steerIn) < 0.05 && frontFlowAngle * car.spin < 0) {
+        const releaseBlend = clamp((0.28 - rackMag) / 0.28, 0, 1)
+        const casterGain = car.assists ? 0.95 : 0.9
+        target = lerp(target, frontFlowAngle * casterGain, releaseBlend)
+      }
+      centerSteer = lerp(centerSteer, clamp(target, -physLock, physLock), gripBlend)
+    }
+
+    // Drift counter-steer envelope takes over smoothly above 0.115 rad (~6.6°)
+    // body slip, preserving catchable Sport drifts and unlocked Assists Off lock.
+    const driftActive = handIn > 0.05 || (throttle > 0.18 && absBeta > 0.13)
+    const slideBlend =
+      driftActive
+        ? clamp((absBeta - 0.115) / 0.085, 0, 1) * clamp((car.vx - 2.5) / 3, 0, 1)
+        : 0
+    const maxPhysLock = clamp(car.steeringRange(0) * 1.35, 0.62, 0.8)
+    if (slideBlend > 0) {
+      const counterSign = Math.sign(beta) // -1 for right drift, +1 for left drift
+      const isCounter = car.rack * counterSign > 0
+      if (car.assists) {
+        const casterAngle = clamp(betaFront * 0.52, -maxPhysLock * 0.85, maxPhysLock * 0.85)
+        const driftYawRate = -car.spin * counterSign
+        const catchExtra =
+          throttle > 0.18 ? clamp((driftYawRate - 0.45) * 0.14, -0.04, 0.12) : 0.1
+        const counterTarget =
+          counterSign * clamp(Math.abs(betaFront) + catchExtra, baseRange, maxPhysLock)
+        const intoTarget = -counterSign * baseRange
+        const driftSteer = isCounter
+          ? lerp(casterAngle, counterTarget, Math.abs(car.rack))
+          : lerp(casterAngle, intoTarget, Math.abs(car.rack))
+        centerSteer = lerp(centerSteer, driftSteer, slideBlend)
+      } else {
+        const naturalCaster = clamp(betaFront * 0.35, -maxPhysLock * 0.8, maxPhysLock * 0.8)
+        const counterRange = clamp(
+          Math.abs(betaFront) + Math.min(baseRange, 0.14),
+          baseRange,
+          maxPhysLock,
+        )
+        const counterTarget = counterSign * counterRange
+        const intoTarget = -counterSign * baseRange
+        const driftSteer = isCounter
+          ? lerp(naturalCaster, counterTarget, Math.abs(car.rack))
+          : lerp(naturalCaster, intoTarget, Math.abs(car.rack))
+        centerSteer = lerp(centerSteer, driftSteer, slideBlend)
+      }
+    }
     car.wheel = centerSteer
     let deltaFL = centerSteer
     let deltaFR = centerSteer
@@ -226,6 +466,12 @@ export function stepSim(
         dh[i] = clamp(hs[i] - plane, -0.14, 0.14)
       }
     }
+    // Blend curvature-derived Caltrans superelevation only where terrain cross-slope
+    // was flattened during baking so we never double-count banked roads.
+    if (bank !== 0) {
+      const bankBlend = clamp(1 - Math.abs(roadRoll) / 0.05, 0, 1)
+      roadRoll += bank * bankBlend
+    }
 
     // 4-corner suspension forces + anti-roll bars.
     const comp = [0, 0, 0, 0]
@@ -260,6 +506,21 @@ export function stepSim(
       tRollSusp += rx * f
     }
 
+    // Speed-squared aerodynamic downforce distributed to front/rear tire loads.
+    if (ch.downforceClA > 0) {
+      const df = 0.5 * 1.225 * ch.downforceClA * car.vx * car.vx
+      const dfF = df * ch.downforceFrontShare * 0.5
+      const dfR = df * (1 - ch.downforceFrontShare) * 0.5
+      loads[0] += dfF
+      loads[1] += dfF
+      loads[2] += dfR
+      loads[3] += dfR
+      car.wheels[0].load = loads[0]
+      car.wheels[1].load = loads[1]
+      car.wheels[2].load = loads[2]
+      car.wheels[3].load = loads[3]
+    }
+
     // Smooth slide state tracks handbrake / RWD power-on rotation.
     const push = clamp((v - 3.5) / 7, 0, 1)
     const loadSlide = throttle > 0.05 && !brakeOpposes ? push * car.rack * car.rack : 0
@@ -271,7 +532,7 @@ export function stepSim(
           : 0
     car.slide = lerp(car.slide, targetSlide, 1 - Math.exp(-SUB_DT * (handIn > 0.05 ? 9 : 3.3)))
 
-    // Drivetrain torque per wheel (N·m).
+    // Drivetrain torque per wheel (N·m), with optional active torque vectoring.
     const omegas = [
       car.wheels[0].omega,
       car.wheels[1].omega,
@@ -281,28 +542,38 @@ export function stepSim(
     const driveT = dtDrive.step(
       SUB_DT,
       spec,
-      reversing ? brakeIn : throttle,
+      throttle,
       reversing,
       omegas,
       car.vx,
       car.assists,
+      car.transmission,
+      input,
+      throttle > 0.18 ? beta : 0,
+      brakePedal > 0.05 || coast ? 0 : car.rack,
+      beta,
     )
     car.rpm = dtDrive.rpm
     car.gear = dtDrive.gear
     car.redline = dtDrive.redline
     car.shiftCut = dtDrive.shiftTimer > 0
+    car.clutch = dtDrive.clutch
+    car.revLimiter = dtDrive.revLimiter
+    car.revBlip = dtDrive.revBlip
 
-    // Brake & handbrake torques with optional ABS.
-    const maxBrakeT = spec.brake * m * R * 1.12
-    const frontBrakeT = maxBrakeT * 0.65 * 0.5 * brakePedal
-    const rearBrakeT = maxBrakeT * 0.35 * 0.5 * brakePedal
-    const handBrakeT = maxBrakeT * 0.72 * handIn
+    // Brake & handbrake torques with optional ABS and thermal fade.
+    const maxBrakeT = spec.brake * m * R * 1.12 * car.brakeFade
+    const frontBrakeT = maxBrakeT * ch.brakeBias * 0.5 * brakePedal
+    const rearBrakeT = maxBrakeT * (1 - ch.brakeBias) * 0.5 * brakePedal
+    const handBrakeT = maxBrakeT * (allWheel ? 0.56 : 0.72) * handIn
 
     // Evaluate Pacejka tire forces for all 4 wheels.
     let totalFx = 0
     let totalFz = 0
     let yawTorque = 0
     let maxSkid = 0
+    let brakePowerF = 0
+    let brakePowerR = 0
     for (let i = 0; i < 4; i++) {
       const w = car.wheels[i]
       const [rf, rx] = ch.coords[i]
@@ -317,10 +588,26 @@ export function stepSim(
       const tireSpec = i < 2 ? ch.tireFront : ch.tireRear
       let gripScale = surfaceGrip
       if (i >= 2 && handIn > 0.05) {
-        const drop = spec.drive === 'AWD' || spec.drive === '4WD' ? 0.33 : 0.31 - 0.05 * Math.min(spec.rotation, 1.3)
+        const drop =
+          spec.drive === 'AWD' || spec.drive === '4WD'
+            ? 0.48
+            : 0.31 - 0.05 * Math.min(spec.rotation, 1.3)
         gripScale *= lerp(1, drop, handIn)
       }
-      const f = tireForces(vLong, vLat, w.omega, R, loads[i], gripScale, tireSpec)
+      const camberStatic = i < 2 ? ch.camberFrontRad : ch.camberRearRad
+      const camberRight = (rx < 0 ? camberStatic : -camberStatic) - ch.camberRollGain * car.roll
+      const f = tireForces(
+        vLong,
+        vLat,
+        w.omega,
+        R,
+        loads[i],
+        gripScale,
+        tireSpec,
+        mod.peakAngleScale,
+        mod.stiffnessScale,
+        camberRight,
+      )
       w.slipAngle = f.slipAngle
       w.slipRatio = f.slipRatio
       w.skid = f.skid
@@ -328,12 +615,18 @@ export function stepSim(
 
       // ABS modulates brake torque if a wheel starts locking up.
       let tBrake = i < 2 ? frontBrakeT : rearBrakeT + handBrakeT
-      if (car.assists && i < 2 && brakePedal > 0.1 && f.slipRatio < -0.15 && v > 2) {
-        tBrake *= clamp(1 + (f.slipRatio + 0.15) * 4, 0.25, 1)
+      if (car.assists && i < 2 && brakePedal > 0.1 && f.slipRatio < -0.14 && v > 2) {
+        tBrake *= clamp(1 + (f.slipRatio + 0.14) * 4, 0.25, 1)
       }
-      if (car.assists && i >= 2 && handIn <= 0.05 && brakePedal > 0.1 && f.slipRatio < -0.15 && v > 2) {
-        tBrake *= clamp(1 + (f.slipRatio + 0.15) * 4, 0.3, 1)
+      if (car.assists && i >= 2 && handIn <= 0.05 && brakePedal > 0.1 && f.slipRatio < -0.14 && v > 2) {
+        tBrake *= clamp(1 + (f.slipRatio + 0.14) * 4, 0.3, 1)
       }
+
+      // Track friction-brake dissipation (subtracting EV/hybrid regen share when braking).
+      const regenT = spec.regen > 0 && brakePedal > 0.01 ? Math.max(0, -driveT[i]) : 0
+      const caliperPower = Math.max(0, tBrake - regenT) * Math.abs(w.omega)
+      if (i < 2) brakePowerF += caliperPower
+      else brakePowerR += caliperPower
 
       // Cap tire longitudinal force to the physical torque source:
       // caliper + engine/regen torque during braking, or commanded axle torque
@@ -373,10 +666,24 @@ export function stepSim(
       yawTorque += rf * Fr - rx * Ff + f.aligning
     }
 
+    // Update rotor temperatures & fade after evaluating all 4 wheels.
+    const thermal = stepBrakeThermal(
+      car.brakeTempFront,
+      car.brakeTempRear,
+      brakePowerF,
+      brakePowerR,
+      v,
+      SUB_DT,
+      spec,
+    )
+    car.brakeTempFront = thermal.frontTemp
+    car.brakeTempRear = thermal.rearTemp
+    car.brakeFade = thermal.fade
+
     // Aerodynamic drag, rolling resistance, and off-road resistance.
     const aeroDrag = 0.613 * spec.aero * car.vx * Math.abs(car.vx)
     const rolling = m * (0.26 + (coast ? 0.31 : 0))
-    const offDrag = m * off * (allWheel ? 0.66 : 1) * (2.2 + 0.025 * car.vx * car.vx)
+    const offDrag = m * mod.rollingDrag
     const resist = aeroDrag + (v > 0.05 ? sign * (rolling + offDrag) : 0)
     totalFx -= resist
 
@@ -385,27 +692,51 @@ export function stepSim(
     if (!holdBrake) totalFx -= m * G * Math.sin(roadPitch)
     totalFz += m * G * Math.sin(roadRoll)
 
-    // Sport stability / yaw-damping assist.
-    if (car.assists && handIn <= 0.05 && v > 4) {
-      const slip = Math.atan2(car.vz, Math.abs(car.vx))
-      if (Math.abs(slip) > 0.06) {
-        yawTorque += slip * ch.Iz * (4.5 + 3.5 * clamp(Math.abs(slip) / 0.3, 0, 1))
+    // Refined MDM-style Sport stability assist: never fights normal powered
+    // cornering slip angles (up to 7.5°+); prevents tail-out snap on highway
+    // lift-off coasting while preserving the on-throttle Sport drift envelope (~35°).
+    if (car.assists && handIn <= 0.05 && vTotal > 4) {
+      const slip = Math.atan2(car.vz, Math.max(Math.abs(car.vx), 0.5))
+      const absSlip = Math.abs(slip)
+      const driftPower = throttle > 0.18 ? clamp((absSlip - 0.13) / 0.085, 0, 1) : 0
+      const gripAssist = 1 - driftPower
+      if (gripAssist > 0) {
+        const slipStart = throttle <= 0.05 ? 0.055 : 0.13
+        if (absSlip > slipStart) {
+          const excess = absSlip - slipStart
+          const gain = throttle <= 0.05 ? 16.5 + 8.0 * clamp(excess / 0.2, 0, 1) : 6.0 + 4.0 * clamp(excess / 0.25, 0, 1)
+          yawTorque += Math.sign(slip) * excess * ch.Iz * gain * gripAssist
+        }
+        if ((Math.abs(steerIn) < 0.08 && Math.abs(car.rack) < 0.12) || steerIn * car.spin < 0) {
+          yawTorque -= car.spin * ch.Iz * (steerIn * car.spin < 0 ? 3.5 : 1.6) * gripAssist
+        }
       }
-      if ((coast && Math.abs(steerIn) < 0.1) || steerIn * car.spin < 0) {
-        yawTorque -= car.spin * ch.Iz * (coast ? 2.4 : 4.2)
+      if (driftPower > 0) {
+        const driftEnv = 0.61
+        if (absSlip > driftEnv) {
+          const over = Math.sign(slip) * (absSlip - driftEnv)
+          yawTorque +=
+            over * ch.Iz * (6.5 + 8.0 * clamp((absSlip - driftEnv) / 0.35, 0, 1)) * driftPower
+        }
+        if (car.spin * slip < 0 && Math.abs(car.spin) > 0.9) {
+          const excessSpin = Math.sign(car.spin) * (Math.abs(car.spin) - 0.9)
+          yawTorque -= excessSpin * ch.Iz * 2.6 * driftPower
+        }
       }
     }
-    yawTorque -= car.spin * ch.Iz * (0.45 + (coast ? 0.45 : 0)) * clamp((v - 2) / 5, 0, 1)
+    // Minimal numerical damping during grip cornering (no fake lift-off understeer);
+    // progressive rotational damping only in deep slides (|beta| > 7.5°) so
+    // unassisted drifting remains catchable without affecting grip handling.
+    const deepSlideDamp = 0.56 * clamp((absBeta - 0.13) / 0.1, 0, 1)
+    yawTorque -= car.spin * ch.Iz * (0.06 + deepSlideDamp) * clamp((v - 2) / 5, 0, 1)
 
     if (spec.drive === 'FWD' && throttle > 0.1 && push > 0.2) {
       yawTorque *= 1 - 0.16 * throttle * push
     }
-    if (spec.drive === 'RWD' && throttle > 0.2 && car.slide > 0.05 && handIn <= 0.05) {
-      yawTorque += Math.sign(car.rack) * car.slide * ch.Iz * 0.5
-    }
     if (handIn > 0.05 && v > 4 && Math.abs(car.rack) > 0.05) {
       const spinCap = clamp(1 - Math.abs(car.spin) / 1.45, 0, 1)
-      yawTorque += Math.sign(car.rack) * handIn * push * spinCap * ch.Iz * (0.48 + 0.25 * spec.rotation)
+      const hbScale = allWheel ? 0.22 + 0.25 * spec.rotation : 0.48 + 0.25 * spec.rotation
+      yawTorque += Math.sign(car.rack) * handIn * push * spinCap * ch.Iz * hbScale
     }
 
     // Integrate body-frame velocities with Coriolis coupling.
@@ -415,9 +746,10 @@ export function stepSim(
 
     // Clean dead-stop snap when braking or coasting to rest.
     if (
-      (brakeOpposes && sign * nextVx <= 0) ||
-      (coast && v < 0.08 && Math.abs(nextVx) < 0.08 && Math.abs(roadPitch) < 0.02)
+      (brakeOpposes && sign * nextVx <= 0.005) ||
+      (coast && vTotal < 0.08 && Math.abs(nextVx) < 0.08 && Math.abs(roadPitch) < 0.02)
     ) {
+      if (brakeOpposes) snappedStop = true
       car.vx = 0
       if (Math.abs(nextVz) < 0.2) car.vz = 0
       for (const w of car.wheels) w.omega = 0
@@ -432,19 +764,19 @@ export function stepSim(
       car.spin = nextSpin
     }
 
-    // Sprung-body heave, pitch (dive/squat), and roll (cornering lean).
-    const accelLong = clamp(totalFx / m, -14, 14)
-    const accelLat = clamp(totalFz / m, -14, 14)
-    const rollVisual = spec.roll
+    // Exact Newtonian sprung-body heave, pitch (dive/squat), and roll (cornering lean).
+    // Banking gravity relieves lateral overturning torque naturally.
+    const accelLong = clamp(totalFx / m, -16, 16)
+    const accelLat = clamp((totalFz - m * G * Math.sin(roadRoll)) / m, -16, 16)
     const heaveAcc = fHeave / m
-    const pitchAcc = (m * accelLong * ch.cgHeight * (0.65 + 0.35 * rollVisual) + tPitchSusp) / ch.Ipitch
-    const rollAcc = (m * accelLat * ch.cgHeight * (0.65 + 0.35 * rollVisual) + tRollSusp) / ch.Iroll
+    const pitchAcc = (m * accelLong * ch.cgHeight + tPitchSusp) / ch.Ipitch
+    const rollAcc = (m * accelLat * ch.cgHeight + tRollSusp) / ch.Iroll
     car.heaveVel = (car.heaveVel + heaveAcc * SUB_DT) * 0.985
     car.pitchVel = (car.pitchVel + pitchAcc * SUB_DT) * 0.975
     car.rollVel = (car.rollVel + rollAcc * SUB_DT) * 0.975
     car.heave = clamp(car.heave + car.heaveVel * SUB_DT, -ch.travel, ch.travel)
-    car.pitch = clamp(car.pitch + car.pitchVel * SUB_DT, -0.05, 0.05)
-    car.roll = clamp(car.roll + car.rollVel * SUB_DT, -0.065, 0.065)
+    car.pitch = clamp(car.pitch + car.pitchVel * SUB_DT, -0.06, 0.06)
+    car.roll = clamp(car.roll + car.rollVel * SUB_DT, -0.095, 0.095)
 
     // Integrate world pose.
     const sin = Math.sin(car.yaw)
@@ -458,18 +790,21 @@ export function stepSim(
 
     // Blend smoothly into pure kinematic Ackermann below ~2.2 m/s so tight
     // parking maneuvers match the vehicle's exact curb-to-curb turning circle.
-    if (v < 2.2 && handIn <= 0.05 && Math.abs(centerSteer) > 1e-4) {
+    if (v < 2.2 && vTotal < 3.2 && handIn <= 0.05 && Math.abs(centerSteer) > 1e-4) {
       const kYaw = (car.vx * Math.tan(centerSteer)) / spec.wheelbase
-      const kBlend = clamp((2.2 - v) / 1.2, 0, 1)
+      const kBlend = clamp((2.2 - v) / 1.2, 0, 1) * clamp((3.2 - vTotal) / 1.0, 0, 1)
       car.spin = lerp(car.spin, kYaw, kBlend * 0.65)
       car.vz *= 1 - kBlend * 0.65
     }
 
     // Track smoothed body accelerations for HUD/telemetry/tests.
-    car.longitudinal = follow(car.longitudinal, Math.hypot(car.vx, car.vz) > 0.05 ? totalFx / m : 0, 10)
+    car.longitudinal = follow(
+      car.longitudinal,
+      Math.hypot(car.vx, car.vz) > 0.05 ? totalFx / m : 0,
+      10,
+    )
     car.lateral = follow(car.lateral, totalFz / m, 12)
 
-    const vTotal = Math.hypot(car.vx, car.vz)
     const slipAngle = vTotal > 0.6 ? Math.abs(Math.atan2(car.vz, Math.abs(car.vx))) : 0
     const rawDrift = push * clamp((slipAngle - 0.095) * 2.75 + maxSkid * 0.28, 0, 1)
     car.drift = lerp(car.drift, rawDrift, 1 - Math.exp(-SUB_DT * 14))

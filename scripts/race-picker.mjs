@@ -153,6 +153,7 @@ try {
   await menu()
   await el('raceLocal').click()
   prior = reads.length
+  await page.waitForLoadState('networkidle')
   await page.clock.pauseAt(new Date(+base + 240000))
   await page.context().setOffline(true)
   await start()

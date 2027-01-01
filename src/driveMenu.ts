@@ -3,14 +3,26 @@ import markup from './driveMenu.html?raw'
 import type { Car } from './drive'
 import { el } from './hud'
 import type { Motor } from './sound'
+import { TIRE_COMPOUNDS } from './tires'
+import type { TrafficDensity } from './traffic'
 
-type Actions = {
+export type Actions = {
   freeze: () => void
   pause: (map: boolean) => void
   garage: () => void
   audio: () => void
   feel: () => 'road' | 'classic'
   toggleFeel: () => void
+  transmission?: () => 'auto' | 'manual'
+  toggleTransmission?: () => void
+  weather?: () => 'dry' | 'wet' | 'rain'
+  cycleWeather?: () => void
+  traffic?: () => TrafficDensity
+  cycleTraffic?: () => void
+  telemetry?: () => boolean
+  toggleTelemetry?: () => void
+  mirrors?: () => boolean
+  toggleMirrors?: () => void
   size: HTMLDialogElement
 }
 
@@ -54,6 +66,39 @@ export function driveMenu(car: Car, sound: Motor, actions: Actions) {
     el('driveFeel').setAttribute('aria-checked', String(road))
     el('driveFeel').querySelector('span')!.textContent = road ? 'Road' : 'Classic'
   }
+  function shiftState() {
+    const manual = (actions.transmission?.() ?? car.transmission) === 'manual'
+    el('driveShift').setAttribute('aria-checked', String(manual))
+    el('driveShift').querySelector('span')!.textContent = manual ? 'Manual' : 'Auto'
+  }
+  function weatherState() {
+    const raw = actions.weather?.() ?? car.weather
+    const label = raw === 'rain' ? 'Rain' : raw === 'wet' ? 'Wet' : 'Dry'
+    el('driveWeather').querySelector('span')!.textContent = label
+  }
+  function trafficState() {
+    const raw = actions.traffic?.() ?? 'normal'
+    const label = raw === 'off' ? 'Off' : raw === 'light' ? 'Light' : raw === 'heavy' ? 'Heavy' : 'Normal'
+    el('driveTraffic').querySelector('span')!.textContent = label
+  }
+  function telemetryState() {
+    const on = actions.telemetry?.() ?? false
+    el('driveTelemetry').setAttribute('aria-checked', String(on))
+    el('driveTelemetry').querySelector('span')!.textContent = on ? 'On' : 'Off'
+  }
+  function mirrorsState() {
+    const btn = el('driveMirrors') as HTMLButtonElement
+    const touch = document.documentElement.classList.contains('touch-ui')
+    btn.disabled = touch
+    if (touch) {
+      btn.setAttribute('aria-checked', 'false')
+      btn.querySelector('span')!.textContent = 'Desktop'
+      return
+    }
+    const on = actions.mirrors?.() ?? false
+    btn.setAttribute('aria-checked', String(on))
+    btn.querySelector('span')!.textContent = on ? 'On' : 'Off'
+  }
   function sizeState() {
     el('driveSize').querySelector('span')!.textContent =
       document.documentElement.dataset.touchSize === 'large' ? 'Large' : 'Default'
@@ -64,9 +109,15 @@ export function driveMenu(car: Car, sound: Motor, actions: Actions) {
     actions.freeze()
     el('driveCar').textContent = car.spec.make + ' ' + car.spec.model
     el('driveStreet').textContent = el('street').textContent
-    el('driveGarage').querySelector('span')!.textContent = car.handling === 'sim' ? 'Sim' : 'Arcade'
+    el('driveGarage').querySelector('span')!.textContent =
+      car.handling === 'sim' ? 'Sim · ' + TIRE_COMPOUNDS[car.tireCompound].shortName : 'Arcade'
     soundState()
     feelState()
+    shiftState()
+    weatherState()
+    trafficState()
+    telemetryState()
+    mirrorsState()
     sizeState()
     select(el(document.documentElement.classList.contains('touch-ui') ? 'driveTouch' : 'driveKeys'))
     dialog.showModal()
@@ -98,12 +149,41 @@ export function driveMenu(car: Car, sound: Motor, actions: Actions) {
     actions.toggleFeel()
     feelState()
   }
+  el('driveShift').onclick = () => {
+    actions.toggleTransmission?.()
+    shiftState()
+  }
+  el('driveWeather').onclick = () => {
+    actions.cycleWeather?.()
+    weatherState()
+  }
+  el('driveTraffic').onclick = () => {
+    actions.cycleTraffic?.()
+    trafficState()
+  }
+  el('driveTelemetry').onclick = () => {
+    actions.toggleTelemetry?.()
+    telemetryState()
+  }
+  el('driveMirrors').onclick = () => {
+    if ((el('driveMirrors') as HTMLButtonElement).disabled) return
+    actions.toggleMirrors?.()
+    mirrorsState()
+  }
   el('driveGarage').onclick = actions.garage
   el('driveSize').onclick = () => actions.size.showModal()
   actions.size.addEventListener('close', sizeState)
   dialog.onkeydown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    const action = { KeyM: 'driveMap', KeyF: 'driveSound', KeyG: 'driveGarage', KeyP: 'driveResume' }[e.code]
+    const action = {
+      KeyM: 'driveMap',
+      KeyF: 'driveSound',
+      KeyG: 'driveGarage',
+      KeyP: 'driveResume',
+      KeyU: 'driveTelemetry',
+      KeyO: 'driveWeather',
+      KeyN: 'driveTraffic',
+    }[e.code]
     if (!action) return
     e.preventDefault()
     e.stopPropagation()

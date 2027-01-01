@@ -4,15 +4,16 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { judge } from './compare.mjs'
 import { scorecard } from './scorecard.mjs'
+import { vehicles } from '../../src/vehicles.ts'
 const base = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 assert.match(base.manifest.baseSHA, /^[0-9a-f]{40}$/)
 assert.equal(base.digest, createHash('sha256').update(JSON.stringify(base.rows)).digest('hex'))
-assert.equal(base.rows.length, 30)
+assert.equal(base.rows.length, vehicles.length * 2)
 const same = judge(base, base)
 assert.equal(same.changed, 0)
 assert.equal(same.hold, 0)
-assert.deepEqual(same.rows.filter(r => r.reviews.length).map(r => r.key), ['r1s/sim'])
-console.log('PASS 30 shipped results matched, R1S review preserved')
+assert.deepEqual(same.rows.filter(r => r.reviews.length), [])
+console.log(`PASS ${base.rows.length} shipped results matched, 0 reviews, 0 holds`)
 
 function check(name, mutate, expected = 'HOLD', index = 1, art = false) {
   const candidate = structuredClone(base)

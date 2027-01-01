@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <title>Open Roads: Bay Area</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Choose from 18 cars and drive through the Bay Area starting in Milpitas at dusk. Explore the city, climb Calaveras Road and race 8 time-trial courses. Play with touch controls, gamepad or keyboard." />
+    <meta name="description" content="Choose from 18 cars and drive through the Bay Area starting in Milpitas at dusk. Explore the city, climb Calaveras Road and race 9 time-trial courses. Play with touch controls, gamepad or keyboard." />
     <meta name="robots" content="noindex" />
     <meta property="og:title" content="Open Roads: Bay Area" />
     <meta property="og:type" content="website" />
@@ -253,6 +253,10 @@
               <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 19 6-10 3 5 5-10 6 15Z"/></svg><span id="raceRise"></span></span>
               <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V4h16v10H4m6-10v10m5-10v10"/></svg><span id="raceGates"></span></span>
             </div>
+            <div id="raceFormat" role="group" aria-label="Race format" hidden>
+              <button id="raceFormatTrial" type="button" aria-pressed="true">Time trial</button>
+              <button id="raceFormatTouge" type="button" aria-pressed="false">Touge battle</button>
+            </div>
             <p id="raceDescription"></p>
             <canvas id="raceMap" aria-label="Route from start to finish with numbered checkpoints"></canvas>
             <div id="raceResult" hidden>
@@ -294,6 +298,23 @@
             </div>
             <select id="raceGhost" aria-label="Race against"></select>
             <p id="raceNote" role="status"></p>
+            <div id="tougeBox" hidden>
+              <div class="raceLine">
+                <h3>Touge battle</h3>
+                <span id="tougeBest"></span>
+              </div>
+              <div class="tougeTiers" role="group" aria-label="Rival difficulty">
+                <button id="tougeStreet" type="button" aria-pressed="false">Street</button>
+                <button id="tougeTouge" type="button" aria-pressed="true">Touge</button>
+                <button id="tougeAce" type="button" aria-pressed="false">Ace</button>
+              </div>
+              <div class="tougeCard">
+                <span class="raceEyebrow">Rival car</span>
+                <strong id="tougeRivalName"></strong>
+                <div id="tougeRivalMeta"></div>
+                <p id="tougeRivalRule"></p>
+              </div>
+            </div>
           </div>
         </div>
         <div class="raceFooter">
@@ -332,16 +353,105 @@
           </div>
           <button id="garageBack">Back <kbd>Esc</kbd></button>
         </div>
-        <div id="fleet" role="group" aria-label="Choose a vehicle"></div>
+        <div class="fleetPane">
+          <div class="fleetToolbar">
+            <label class="garageSearchWrap" for="garageSearch">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m15.5 15.5 5 5" />
+              </svg>
+              <input
+                type="search"
+                id="garageSearch"
+                placeholder="Search make, model, class…"
+                aria-label="Search vehicles"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="button" id="garageSearchClear" aria-label="Clear search" hidden>×</button>
+            </label>
+            <label class="garageSortWrap">
+              <span class="srOnly">Sort vehicles</span>
+              <select id="garageSort" aria-label="Sort vehicles">
+                <option value="featured">Featured</option>
+                <option value="pi">Class / PI</option>
+                <option value="power">Power</option>
+                <option value="weight">Weight</option>
+                <option value="sprint">0–60 mph</option>
+                <option value="top">Top speed</option>
+                <option value="year">Year</option>
+              </select>
+            </label>
+            <button type="button" id="garageRandom" class="garageRandom" aria-label="Surprise me: pick a random vehicle" title="Surprise me — random vehicle from current filter">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
+                <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+                <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+                <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+              </svg>
+              <span>Random</span>
+            </button>
+          </div>
+          <div class="fleetFilters">
+            <label class="garageMakeWrap">
+              <span class="srOnly">Filter by make</span>
+              <select id="garageMake" aria-label="Filter by make">
+                <option value="all">All Makes</option>
+              </select>
+            </label>
+            <div id="garageDrives" class="garageDrives" role="group" aria-label="Filter by drivetrain"></div>
+            <button type="button" id="garageGlbOnly" class="garageGlbToggle" aria-pressed="false" title="Show 1:1 GLB hero models only">
+              <i></i><span>1:1 GLB</span>
+            </button>
+          </div>
+          <div id="garageCategories" class="garageCategories" role="group" aria-label="Filter by category"></div>
+          <div id="fleet" role="group" aria-label="Choose a vehicle"></div>
+        </div>
         <div id="showroom">
           <div class="vehicleHeader" aria-live="polite" aria-atomic="true">
-            <div id="vehicleMake"></div>
-            <h3 id="vehicleName"></h3>
-            <div id="vehicleEngine"></div>
+            <div class="vehicleTitleBlock">
+              <div id="vehicleMake"></div>
+              <h3 id="vehicleName"></h3>
+              <div id="vehicleEngine"></div>
+            </div>
+            <div class="vehicleBadges">
+              <div class="vehicleBadgeRow">
+                <button type="button" id="vehicleFav" class="favToggle" aria-pressed="false" aria-label="Bookmark favorite vehicle" title="Favorite (F)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9Z"/></svg>
+                </button>
+                <div id="vehicleClass" class="piBadge piBadgeLarge" aria-label="Performance class"></div>
+              </div>
+              <div id="vehicleTier" class="tierBadge"></div>
+            </div>
           </div>
           <div class="stage">
             <canvas id="turntable" aria-label="Vehicle preview. Drag to rotate."></canvas>
-            <span><svg viewBox="0 0 32 18" aria-hidden="true"><path d="M10 14C-2 12-1 3 16 3s18 9 6 11M25 10l-4 4 5 2"/></svg>Drag to rotate</span>
+            <div id="stageLoading" class="stageLoading" role="status" hidden>Loading 3D…</div>
+            <div class="stageControls">
+              <button type="button" id="stageFlip" class="stageFlip" aria-label="Flip front and rear angle" title="Flip front / rear angle">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9m0-5v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15m0 5v-5h5"/></svg>
+                <span>Flip</span>
+              </button>
+              <span class="stageHint"><svg viewBox="0 0 32 18" aria-hidden="true"><path d="M10 14C-2 12-1 3 16 3s18 9 6 11M25 10l-4 4 5 2"/></svg>Drag to rotate</span>
+            </div>
+          </div>
+          <div id="paintBar" class="paintBar">
+            <div class="paintMeta">
+              <span class="paintLabel">Paint</span>
+              <strong id="paintName"></strong>
+              <span id="paintFinish" class="paintFinish"></span>
+            </div>
+            <div id="paintSwatches" class="paintSwatches" role="radiogroup" aria-label="OEM Factory Paint"></div>
+          </div>
+          <div id="tireBar" class="tireBar">
+            <div class="paintMeta tireMeta">
+              <span class="paintLabel">Tires</span>
+              <strong id="tireName"></strong>
+              <span id="tireBadge" class="paintFinish"></span>
+            </div>
+            <div id="tireOptions" class="tireOptions" role="radiogroup" aria-label="Tire compound"></div>
           </div>
           <dl id="performance">
             <div><dt>Power</dt><dd><b id="carPower"></b> hp</dd></div>

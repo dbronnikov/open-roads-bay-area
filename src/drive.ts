@@ -1,5 +1,8 @@
 import { deriveChassis, stepSim, type ChassisParams } from './sim.ts'
-import { Drivetrain } from './drivetrain.ts'
+import { Drivetrain, type Transmission } from './drivetrain.ts'
+export type { Transmission }
+import { surfaceModifiers, type SurfaceKind, type Weather } from './surfacePhysics.ts'
+import { defaultTireCompound, type TireCompoundId } from './tires.ts'
 import { defaultVehicle, type Vehicle } from './vehicles.ts'
 
 export interface Pose {
@@ -15,6 +18,9 @@ export interface Controls {
   gas: boolean
   brake: boolean
   hand: boolean
+  shiftUp?: boolean
+  shiftDown?: boolean
+  clutch?: boolean
 }
 export interface WheelState {
   omega: number // angular velocity (rad/s, +forward)
@@ -34,9 +40,11 @@ export const dt = 1 / 120
 const G = 9.81
 
 // Convert the outside front tire's curb radius to the bicycle model's
-// rear-axle radius. This keeps short wheelbases from getting double credit.
+// rear-axle radius. This keeps short wheelbases from getting double credit,
+// while guarding extra-long wheelbases (e.g. 10m school buses) against NaN.
 function steeringLock({ turnRadius, wheelbase, track }: Vehicle) {
-  const radius = Math.sqrt(turnRadius ** 2 - wheelbase ** 2) - track / 2
+  const effTurn = Math.max(turnRadius, wheelbase + track * 0.65)
+  const radius = Math.max(0.5, Math.sqrt(effTurn ** 2 - wheelbase ** 2) - track / 2)
   return Math.atan(wheelbase / radius)
 }
 
@@ -91,8 +99,20 @@ export class Car {
   redline = 7500
   throttleLoad = 0
   shiftCut = false
+  transmission: Transmission = 'auto'
+  clutch = 0
+  revLimiter = false
+  revBlip = false
   assists = true
+  // Weather persists across reset() and select(); thermal/surface state resets.
+  weather: Weather = 'dry'
+  surfaceKind: SurfaceKind = 'asphalt'
+  brakeTempFront = 0
+  brakeTempRear = 0
+  brakeFade = 1
+  hydroplane = 0
   wheels: [WheelState, WheelState, WheelState, WheelState] = makeWheels()
+  tireCompound: TireCompoundId
   spec: Vehicle
   private lock: number
   private chassis: ChassisParams
@@ -100,11 +120,12 @@ export class Car {
   private prevDh = [0, 0, 0, 0]
   private lastThrottle = 0
 
-  constructor(spec = defaultVehicle, handling: Handling = 'sim') {
+  constructor(spec = defaultVehicle, handling: Handling = 'sim', tireCompound?: TireCompoundId) {
     this.handling = handling
     this.spec = spec
+    this.tireCompound = tireCompound ?? defaultTireCompound(spec)
     this.lock = steeringLock(spec)
-    this.chassis = deriveChassis(spec)
+    this.chassis = deriveChassis(spec, this.tireCompound)
     this.reset(this)
   }
 
@@ -146,6 +167,18 @@ export class Car {
     return this.chassis
   }
   /** @internal */
+  getLock() {
+    return this.lock
+  }
+  isStockTires(): boolean {
+    return this.tireCompound === defaultTireCompound(this.spec)
+  }
+  setTireCompound(compound: TireCompoundId) {
+    if (this.tireCompound === compound) return
+    this.tireCompound = compound
+    this.chassis = deriveChassis(this.spec, compound)
+  }
+  /** @internal */
   getDrivetrain() {
     return this.drivetrain
   }
@@ -183,20 +216,24 @@ export class Car {
   }
 
   gearText(): string {
-    return this.drivetrain.gearLabel(this._speed, this.lastThrottle)
+    return this.drivetrain.gearLabel(this._speed, this.lastThrottle, this.transmission === 'manual')
   }
 
-  select(spec: Vehicle, handling = this.handling) {
+  select(spec: Vehicle, handling = this.handling, tireCompound?: TireCompoundId) {
     this.handling = handling
     this.spec = spec
+    this.tireCompound = tireCompound ?? defaultTireCompound(spec)
     this.lock = steeringLock(spec)
-    this.chassis = deriveChassis(spec)
+    this.chassis = deriveChassis(spec, this.tireCompound)
     this.reset(this)
   }
 
   steeringRange(speed: number) {
     const reduction = this.spec.understeer * speed * speed
-    if (this.handling === 'sim') return this.lock / (1 + 1.15 * reduction) + 0.018 * Math.min(1, speed / 20)
+    if (this.handling === 'sim') {
+      const k = 0.0045 + 0.35 * this.spec.understeer
+      return this.lock / (1 + k * speed * speed) + 0.02 * Math.min(1, speed / 20)
+    }
     return this.lock / (1 + reduction)
   }
 
@@ -208,8 +245,16 @@ export class Car {
     this.heave = this.heaveVel = this.pitch = this.pitchVel = this.roll = this.rollVel = 0
     this.braking = false
     this.shiftCut = false
+    this.clutch = 0
+    this.revLimiter = false
+    this.revBlip = false
     this.throttleLoad = this.lastThrottle = 0
     this.longitudinal = this.lateral = this.brakePressure = 0
+    this.surfaceKind = 'asphalt'
+    this.brakeTempFront = 0
+    this.brakeTempRear = 0
+    this.brakeFade = 1
+    this.hydroplane = 0
     this.prevDh = [0, 0, 0, 0]
     this.drivetrain.reset(this.spec)
     this.rpm = this.drivetrain.rpm
@@ -268,9 +313,15 @@ export class Car {
     return -vn
   }
 
-  step(input: Controls, off: number, grade: number, surface?: (x: number, z: number) => number) {
+  step(
+    input: Controls,
+    off: number,
+    grade: number,
+    surface?: (x: number, z: number) => number,
+    bank = 0,
+  ) {
     if (this.handling === 'sim') {
-      stepSim(this, input, off, grade, surface)
+      stepSim(this, input, off, grade, surface, bank)
     } else {
       this.arcade(input, off, grade)
       this.x += Math.sin(this._course) * this._speed * dt
@@ -299,10 +350,13 @@ export class Car {
       } else if (brake && (sign < 0 || this.stopTime > 0.22) && v < 9.5) thrust = -Math.min(5, spec.launch) * (input.pressure ?? 1)
     }
     const allWheel = spec.drive === 'AWD' || spec.drive === '4WD'
+    const mod = surfaceModifiers(this.weather, off, this._speed, allWheel)
+    this.surfaceKind = mod.kind
+    this.hydroplane = mod.hydroplane
     let drag = 0.26 + (0.613 * spec.aero * v * v) / spec.mass
-    drag += off * (allWheel ? 0.66 : 1) * (2.2 + 0.025 * v * v)
+    drag += mod.rollingDrag
     if (coast) drag += 0.31 + spec.regen * Math.min(v / 2, 1)
-    if (oppose) drag += spec.brake * ((brake ? input.pressure : input.throttle) ?? 1)
+    if (oppose) drag += spec.brake * this.brakeFade * ((brake ? input.pressure : input.throttle) ?? 1)
     if (hand) drag += spec.brake * 0.55
     if (v > 0.1 || thrust) thrust -= grade * 9.81
     const next = this._speed + (thrust - sign * drag) * dt
@@ -325,7 +379,8 @@ export class Car {
     this.spin = lerp(this.spin, target, 1 - Math.exp(-dt * agility * (9 - 3.1 * this.slide)))
     this._yaw += this.spin * dt
     const stress = clamp((v * Math.abs(this.spin) - 7) / 14, 0, 1)
-    const grip = spec.grip * (1 - 0.45 * stress) * (1 - 0.83 * this.slide) * (1 - off * 0.28)
+    const weatherGrip = this.weather === 'dry' ? 1 - off * 0.28 : mod.gripScale
+    const grip = spec.grip * (1 - 0.45 * stress) * (1 - 0.83 * this.slide) * weatherGrip
     const slip = angle(this._yaw - this._course)
     this._course = this._yaw - clamp(slip * Math.exp(-grip * dt), -1.1, 1.1)
     this.drift = push * clamp((Math.abs(slip) - 0.105) * 2.4 + this.slide * 0.31, 0, 1)

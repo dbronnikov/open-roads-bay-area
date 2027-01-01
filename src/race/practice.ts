@@ -33,9 +33,9 @@ export class PracticeRun {
     if (Math.hypot(x - before.x, z - before.z) > 1.1) return { invalid: 'Position jump' }
     const gate = course.gates[this.passed]
     const joined = this.onCourse
-    this.onCourse = course.roads.has(road) && course.contains(x, z, y)
+    const { s, d } = course.project(x, z)
+    this.onCourse = course.acceptsRoad(road, s, d) && course.contains(x, z, y)
     if (!gate || !this.onCourse) return {}
-    const { s } = course.project(x, z)
     this.progress = Math.max(0, Math.min(s, course.length))
     const next = course.gates[this.passed + 1]
     // Resume between gates after a miss. Don't let a shortcut across

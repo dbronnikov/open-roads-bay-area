@@ -3,7 +3,7 @@ import type { Batches } from './batch'
 import type { Lots, Terrain } from './map'
 import type { Flat } from './ground'
 import type { Block } from './storefronts'
-import { modeledSuites } from './observedSites'
+import { modeledSuites } from './districtLoader'
 
 // The six crowns on the Calaveras verge resolve as fans
 // in the April 2020 point cloud. Keep the baked height and trunk collision.

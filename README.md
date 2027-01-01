@@ -70,7 +70,7 @@ Press **C** or tap the camera button to cycle through chase, wide chase, hood an
 
 Try a U-turn in the Miata and the Tundra, then accelerate and lift off in the Prius and the R1S. The [vehicle settings](src/vehicles.ts) control power, drag, braking, weight, grip, steering and body roll. Models and tuning are stylized approximations. The garage times 0–60 mph with the game's physics on flat pavement. Turning radius refers to the outside front tire at full lock.
 
-The Garage supports **Arcade** and **Sim** handling (defaulting to **Sim**). Press **Drive** to save your choice in browser storage. Press **X** during driving to toggle driving assists (Sport / Off), and press **Space** or hold **Handbrake** in either mode. Open **Pause (P)** to switch **Camera feel** between **Classic** and **Road** (or pass `?feel=road` / `?feel=classic` in the URL).
+The Garage supports **Arcade** and **Sim** handling (defaulting to **Sim**). Press **Drive** to save your choice in browser storage. Open **Pause (P)** to switch **Camera feel** (**Classic** / **Road**, or `?feel=road` / `?feel=classic`), **Transmission** (**Auto** / **Manual**), **Weather** (**Dry** / **Wet** / **Rain**; time trials stay Dry), **Telemetry** (**U**, or `?telemetry=1` / `?telemetry=0`), and **Cockpit mirrors** (desktop). Press **X** during driving to toggle driving assists (Sport / Off), and press **Space** or hold **Handbrake** in either mode.
 
 ### Touch controls
 
@@ -88,13 +88,16 @@ Open the local server URL on a phone or tablet in either orientation. Use a brow
 | S / ↓ | Brake, then hold at rest to reverse |
 | G | Open the garage |
 | Space | Handbrake. Release and countersteer to recover a slide. |
+| E / Q | Shift up / down (Manual transmission) |
+| Left Shift | Clutch (Manual transmission) |
 | R / Shift-R | Reset on the current road / return to Ayer Street |
 | C / H / F / X | Cycle driving views / driving HUD / sound / driving assists |
+| U / O | Toggle live Telemetry HUD / cycle Weather (Dry, Wet, Rain) |
 | B | Open time trials (8 courses) |
 | T | Visit Milpitas Station or switch train cameras |
-| M / P or Esc | Open the map / pause & camera feel toggle / resume. Esc also exits while typing. |
+| M / P or Esc | Open the map / pause & sim settings (camera feel, transmission, weather, telemetry, cockpit mirrors) / resume. Esc also exits while typing. |
 
-Standard gamepads are also supported (left stick steer, RT gas, LT brake/reverse, A/B handbrake, Y camera, LB/Select reset, RB assists, Start map).
+Standard gamepads are also supported (left stick steer, RT gas, LT brake/reverse, A/B handbrake, Y camera, LB/RB shift down/up in Manual mode, X clutch, D-pad ↑ assists, Select reset, Start map).
 
 Click the minimap or press **M**. Drag to pan, scroll to zoom and click any road, including unnamed stretches. Search by street, shopping center or store name. **Start here** moves the car there. **Set route** keeps you where you are and adds directions. Use **Clear active route** to go back to free driving. Zoom in for one-way arrows and building outlines.
 

@@ -2,6 +2,7 @@ import type { Car } from '../drive'
 import { el } from '../hud'
 import type { Terrain } from '../map'
 import { vehicles, localOnly as localCar } from '../vehicles'
+import { TIRE_COMPOUNDS } from '../tires'
 import type { Course } from './course'
 import type { RaceEntry } from './catalog'
 import { exportGhost, importGhost, KEEP_PER_CAR, LocalBoard, type Ghost, type Score } from './records'
@@ -9,6 +10,15 @@ import { publicBoard } from './public'
 import { profile } from './preview'
 import type { PracticeFinish } from './practice'
 import { rules } from './trial'
+import {
+  gapOutLimit,
+  getTougeWin,
+  isTougeCourse,
+  pickRival,
+  TOUGE_TIERS,
+  type TougeDifficulty,
+  type TougeResult,
+} from './touge'
 
 export function time(ms: number) {
   const n = Math.round(ms)
@@ -38,10 +48,12 @@ export function racePanel(
   car: Car,
   testing: boolean,
   launch: (course: Course, best?: Score, ghost?: Ghost) => void,
+  launchTouge: (course: Course, difficulty: TougeDifficulty) => void,
   leave: () => void,
   garage: () => void,
   unlocked: (course: Course) => boolean,
   directions: (course: Course) => void,
+  prefetch?: (course: Course) => void,
 ) {
   const dialog = el('racePanel') as HTMLDialogElement
   const board = new LocalBoard()
@@ -55,12 +67,73 @@ export function racePanel(
   let entry = entries.find(e => e.course.id === stored) ?? entries[0]
   let course = entry.course
   const localOnly = () => course !== climb
+  const customTires = () => car.handling === 'sim' && !car.isStockTires()
   el('raceChooser').hidden = entries.length < 2
   for (const { course: c } of entries) selector.add(new Option(c.name, c.id))
+  let format: 'trial' | 'touge' = 'trial'
+  let difficulty: TougeDifficulty = 'touge'
+  const formatBox = el('raceFormat')
+  const tougeBox = el('tougeBox')
+  const formatButtons = {
+    trial: button('raceFormatTrial'),
+    touge: button('raceFormatTouge'),
+  }
+  const tierButtons: Record<TougeDifficulty, HTMLButtonElement> = {
+    street: button('tougeStreet'),
+    touge: button('tougeTouge'),
+    ace: button('tougeAce'),
+  }
+  function renderTougeBox() {
+    const canTouge = isTougeCourse(course)
+    if (!canTouge) format = 'trial'
+    const isMenu = dialog.dataset.state === 'course'
+    formatBox.hidden = !canTouge || !isMenu
+    const tougeActive = canTouge && format === 'touge'
+    formatButtons.trial.setAttribute('aria-pressed', String(!tougeActive))
+    formatButtons.touge.setAttribute('aria-pressed', String(tougeActive))
+    tougeBox.hidden = !tougeActive
+    dialog.classList.toggle('tougeMode', tougeActive)
+    for (const tier of ['street', 'touge', 'ace'] as const) {
+      tierButtons[tier].setAttribute('aria-pressed', String(difficulty === tier))
+    }
+    const rival = pickRival(course.id, car.spec.id, difficulty)
+    text('tougeRivalName', name(rival.id))
+    text('tougeRivalMeta', [rival.engine, rival.power + ' hp', rival.drive].join(' · '))
+    const gapRule = gapOutLimit(course)
+    text('tougeRivalRule', 'Gap-out knockout at ' + gapRule + ' m · First across finish wins')
+    const win = getTougeWin(course.id)
+    text(
+      'tougeBest',
+      win
+        ? 'Best cleared: ' + TOUGE_TIERS[win.bestTier].label + ' (+' + Math.round(win.bestMarginM) + ' m)'
+        : 'Not cleared yet',
+    )
+    const locked = !unlocked(course)
+    if (!locked && dialog.dataset.state === 'course') {
+      text('raceStart', tougeActive ? 'Start battle' : 'Start trial')
+    }
+  }
+  formatButtons.trial.onclick = () => {
+    format = 'trial'
+    renderTougeBox()
+  }
+  formatButtons.touge.onclick = () => {
+    if (!isTougeCourse(course)) return
+    format = 'touge'
+    renderTougeBox()
+  }
+  for (const tier of ['street', 'touge', 'ace'] as const) {
+    tierButtons[tier].onclick = () => {
+      difficulty = tier
+      renderTougeBox()
+    }
+  }
   function choose(next: RaceEntry) {
     entry = next
     course = entry.course
+    if (!isTougeCourse(course)) format = 'trial'
     try { localStorage.setItem(storageKey, course.id) } catch { /* Session only. */ }
+    prefetch?.(course)
     show()
   }
   selector.onchange = () => choose(entries[selector.selectedIndex] ?? entries[0])
@@ -124,7 +197,7 @@ export function racePanel(
     const choice = pick()
     const post = button('racePostSaved')
     // The finish already has its own Post time button.
-    post.hidden = localOnly() || publicTab || !choice || choice.id === latestId || testing || localCar(choice.carId)
+    post.hidden = localOnly() || publicTab || !choice || choice.id === latestId || testing || localCar(choice.carId) || customTires()
     if (choice) post.textContent = 'Post ' + time(choice.timeMs) + ' · ' + name(choice.carId)
   }
   function highlight() {
@@ -225,11 +298,12 @@ export function racePanel(
       imported = undefined
       selected = 'auto'
     }
-    if (car.spec.localOnly) publicTab = false
+    if (car.spec.localOnly || customTires()) publicTab = false
     const key = rules(course, car)
     const mode = key.handling === 'sim' ? 'Sim' : 'Arcade'
+    const tireSuffix = customTires() ? ' · ' + TIRE_COMPOUNDS[car.tireCompound].shortName : ''
     text('raceMode', mode)
-    text('raceVehicle', name(car.spec.id) + ' · ' + mode)
+    text('raceVehicle', name(car.spec.id) + ' · ' + mode + tireSuffix)
     const previous = filter.value
     filter.replaceChildren(new Option('All cars', ''))
     for (const v of vehicles) filter.add(new Option(name(v.id), v.id))
@@ -241,7 +315,7 @@ export function racePanel(
     await pending
     let rows: Score[] = []
     try {
-      rows = await board.list(key)
+      rows = await board.list(key, undefined, course.maxRunMs)
     } catch (error) {
       warning = errorText(error) + ' You can still race.'
     }
@@ -257,9 +331,16 @@ export function racePanel(
       start.focus({ preventScroll: true })
   }
 
-  function show(menu = true, result?: Ghost, reason?: string, practiceFinish?: PracticeFinish) {
+  function show(
+    menu = true,
+    result?: Ghost,
+    reason?: string,
+    practiceFinish?: PracticeFinish,
+    tougeResult?: TougeResult,
+  ) {
     // Changing courses on the result screen must still return to free drive.
     if (!dialog.open) fromMap = menu
+    if (menu && !tougeResult) format = 'trial'
     const locked = !unlocked(course)
     for (const [i, { course: c }] of entries.entries()) {
       const scope = c === climb ? 'Public + local' : unlocked(c) ? 'Local only' : 'Locked · Local only'
@@ -290,34 +371,75 @@ export function racePanel(
     const finished = result?.score
     latestId = finished?.id
     const personal = finished && (!best || finished.timeMs < best.timeMs)
-    dialog.dataset.state = menu ? 'course' : finished ? 'finish' : practiceFinish ? 'practice' : 'stopped'
+    dialog.dataset.state = tougeResult
+      ? tougeResult.outcome === 'win' ? 'touge-win' : 'touge-loss'
+      : menu ? 'course' : finished ? 'finish' : practiceFinish ? 'practice' : 'stopped'
     text('raceTitle', course.name)
     text(
       'raceTag',
-      menu
-        ? entry.tag
-        : finished
-          ? personal
-            ? 'New personal best'
-            : 'Finish time'
-          : practiceFinish ? 'Practice finish · invalid' : 'No time saved',
+      tougeResult
+        ? tougeResult.outcome === 'win'
+          ? tougeResult.reason === 'gap-out'
+            ? 'TOUGE VICTORY · GAP-OUT'
+            : 'TOUGE VICTORY'
+          : 'RIVAL WINS'
+        : menu
+          ? entry.tag
+          : finished
+            ? personal
+              ? 'New personal best'
+              : 'Finish time'
+            : practiceFinish ? 'Practice finish · invalid' : 'No time saved',
     )
     text('raceLength', km(course))
     const rise = Math.round(course.rise)
-    text('raceRise', (rise > 0 ? '+' : '') + rise + ' m')
+    const highEnd = Math.max(course.start.y, course.gates.at(-1)!.y)
+    const peak = course.peak ?? highEnd
+    text(
+      'raceRise',
+      peak - highEnd > 50
+        ? (rise >= 0 ? '+' : '') + rise + ' m · ' + Math.round(peak) + ' m peak'
+        : (rise > 0 ? '+' : '') + rise + ' m',
+    )
     const count = course.gates.length - 1
     text('raceGates', count + (count === 1 ? ' checkpoint' : ' checkpoints'))
     text('raceBack', fromMap ? 'Back to map' : practiceFinish ? 'Free Roam' : 'Free drive')
-    text('raceStart', locked ? 'Get directions' : menu ? 'Start trial' : practiceFinish ? 'Retry' : 'Restart')
+    text(
+      'raceStart',
+      locked
+        ? 'Get directions'
+        : tougeResult
+          ? 'Rematch'
+          : menu
+            ? format === 'touge' && isTougeCourse(course) ? 'Start battle' : 'Start trial'
+            : practiceFinish ? 'Retry' : 'Restart',
+    )
     el('raceMap').hidden = !!finished
     el('raceResult').hidden = menu
     el('raceRules').hidden = !menu || locked
-    const publish = result && !testing && !localOnly() && !localCar(result.score.carId)
+    const publish = !tougeResult && result && !testing && !localOnly() && !localCar(result.score.carId) && !customTires()
     button('racePublish').hidden = !publish
     button('racePublish').onclick = publish ? () => online.post(result) : null
-    el('raceExport').hidden = !finished
+    el('raceExport').hidden = !finished || !!tougeResult
     el('raceExport').onclick = null
-    if (practiceFinish) {
+    if (tougeResult) {
+      const margin = Math.round(Math.abs(tougeResult.gapM))
+      const gapText =
+        tougeResult.gapM >= 0
+          ? '+' + margin + ' m ahead'
+          : '−' + margin + ' m behind'
+      const reasonText =
+        tougeResult.reason === 'gap-out'
+          ? ' · Gap-out knockout'
+          : ''
+      text('raceFinish', time(tougeResult.elapsedMs))
+      text(
+        'raceMessage',
+        TOUGE_TIERS[tougeResult.difficulty].label +
+          ' vs ' + name(tougeResult.rivalCarId) +
+          ' · ' + gapText + reasonText,
+      )
+    } else if (practiceFinish) {
       text('raceFinish', time(practiceFinish.elapsedMs))
       text('raceMessage', practiceFinish.reason + ' · No time saved')
     } else {
@@ -360,6 +482,7 @@ export function racePanel(
           .catch((error) => message('Unsaved · ' + errorText(error)))
       }
     }
+    renderTougeBox()
     if (!dialog.open) dialog.showModal()
     dialog.querySelector('.raceBody')!.scrollTop = 0
     void refresh(menu)
@@ -436,6 +559,12 @@ export function racePanel(
       directions(course)
       return
     }
+    if (isTougeCourse(course) && format === 'touge') {
+      if (document.hidden) return
+      dialog.close()
+      launchTouge(course, difficulty)
+      return
+    }
     const token = generation
     lock(true)
     const choice = pick()
@@ -459,9 +588,13 @@ export function racePanel(
   }
   return {
     open(id?: string) {
+      format = 'trial'
       const choice = entries.find(e => e.course.id === id)
       if (choice) choose(choice)
-      else show()
+      else {
+        prefetch?.(course)
+        show()
+      }
     },
     show,
     active: () => dialog.open,

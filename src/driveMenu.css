@@ -140,7 +140,9 @@ body:is(.racing, .viewing) #hud #driveOpen, #hud[inert] #driveOpen {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 0 var(--x) 20px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--x) 16px;
   border-right: 1px solid var(--line);
 }
 #driveMenu .driveScene {
@@ -149,7 +151,7 @@ body:is(.racing, .viewing) #hud #driveOpen, #hud[inert] #driveOpen {
   padding: var(--x);
   display: grid;
   align-content: center;
-  flex: 1 0 145px;
+  flex: 0 0 112px;
   text-shadow: 0 2px 8px #08050690;
 }
 #driveMenu .driveMode {
@@ -202,8 +204,15 @@ body:is(.racing, .viewing) #hud #driveOpen, #hud[inert] #driveOpen {
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   padding: 0 2px;
-  min-height: 50px;
+  min-height: 44px;
   width: 100%;
+}
+#driveMenu .driveSetting:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+#driveMenu .driveSetting:disabled i {
+  opacity: 0.45;
 }
 #driveMenu .driveSetting svg {
   color: var(--muted);
@@ -334,7 +343,11 @@ html:not(.touch-ui) #driveMenu #driveSize {
   outline-color: #151719;
   box-shadow: 0 0 0 2px var(--warm);
 }
-#driveMenu button:is(:hover,:active), #driveOpen:is(:hover,:active), #sheet #driveHelp:is(:hover,:active) {
+#driveMenu button:disabled:is(:hover,:active) {
+  background-color: transparent;
+  color: inherit;
+}
+#driveMenu button:not(:disabled):is(:hover,:active), #driveOpen:is(:hover,:active), #sheet #driveHelp:is(:hover,:active) {
   background-color: #413b30;
   color: var(--paper);
 }

@@ -11,7 +11,7 @@ import { Trial } from '../src/race/trial.ts'
 import { exportGhost, recordedHere, RULES_VERSION, validateGhost } from '../src/race/ghost.ts'
 import { validate } from '../leaderboard/validate.ts'
 
-const path = process.argv[2] ?? new URL('/Users/dbronnik/projects/milpitas/parallel-sprints/garage2-release/verification/ghosts.json', import.meta.url)
+const path = process.argv[2] ?? new URL('../data/practice-ghosts.json', import.meta.url)
 const baseline = JSON.parse(readFileSync(path, 'utf8')).game
 const map = loadRaceMap()
 const course = makeCourse(map)

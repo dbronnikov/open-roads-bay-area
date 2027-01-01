@@ -10,11 +10,87 @@ import { performanceDash, performanceMirrors } from './performance'
 import { gt310Dash, gt310Deck } from './gt310'
 import { sti04Dash } from './sti04'
 import { instruments } from './instruments'
+import { driverMirror, type MirrorPass } from './rearview'
+export { onMirrorContextRestored } from './rearview'
 import type { Seat } from './fit'
+import { getCarDefinition, type CockpitConfig } from '../cars/registry'
+import type { CockpitInstance } from './hood'
+
+let glbCockpitModule: typeof import('./glbCockpit') | undefined
+
+function glbCockpitWrapper(
+  d: Design,
+  cfg: CockpitConfig,
+  seat: Seat,
+  liveMirror: () => boolean,
+  onReady?: () => void,
+): CockpitInstance {
+  if (glbCockpitModule?.isGlbCockpitLoaded(d.spec.id)) {
+    return glbCockpitModule.buildGlbCockpit(d.spec, cfg, seat, liveMirror)
+  }
+  const root = new T.Group()
+  root.name = `cockpit-glb-pending-${d.spec.id}`
+  let active: CockpitInstance | undefined
+  let lastCar: Car | undefined
+  let disposed = false
+
+  void import('./glbCockpit')
+    .then(async (mod) => {
+      glbCockpitModule = mod
+      await mod.preloadGlbCockpit(d.spec.id, cfg.glbUrl!)
+      if (disposed) return
+      const built = mod.buildGlbCockpit(d.spec, cfg, seat, liveMirror)
+      active = built
+      root.add(built.root)
+      if (lastCar) built.update(lastCar)
+      onReady?.()
+    })
+    .catch((err) => {
+      if (disposed) return
+      console.warn(`GLB cockpit failed for "${d.spec.id}", falling back to procedural cabin:`, err)
+      const fallback = proceduralCockpit(d, seat, liveMirror)
+      active = fallback
+      root.add(fallback.root)
+      if (lastCar) fallback.update(lastCar)
+      onReady?.()
+    })
+
+  return {
+    root,
+    update(car: Car) {
+      lastCar = car
+      active?.update(car)
+    },
+    reflect: (renderer, scene, front, sky, mobile, frame) => {
+      active?.reflect?.(renderer, scene, front, sky, mobile, frame)
+    },
+    angle: () => active?.angle() ?? 0,
+    dispose() {
+      disposed = true
+      active?.dispose?.()
+      active = undefined
+      root.removeFromParent()
+    },
+  }
+}
 
 // Original cabin meshes in the same local coordinates as the body. There is
 // no full-screen overlay. Pillars, trim and gauges share the road depth buffer.
-export function cockpit(d: Design, seat: Seat) {
+export function cockpit(
+  d: Design,
+  seat: Seat,
+  liveMirror: () => boolean = () => false,
+  onReady?: () => void,
+): CockpitInstance {
+  const cfg = getCarDefinition(d.spec.id)?.cockpit
+  if (cfg?.glbUrl) {
+    return glbCockpitWrapper(d, cfg, seat, liveMirror, onReady)
+  }
+  return proceduralCockpit(d, seat, liveMirror)
+}
+
+function proceduralCockpit(d: Design, seat: Seat, liveMirror: () => boolean = () => false): CockpitInstance {
+  let reflect: MirrorPass | undefined
   const { id, W, H, cowl, header, boxy, open, tall, waist } = d
   const { left, height, aft, reach, drop, diameter, cluster, tilt } = seat
   const z3 = id === 'z3m',
@@ -373,9 +449,11 @@ export function cockpit(d: Design, seat: Seat) {
     vent(sideX, deck - 0.112, vz, 0.13, 0.069, false)
     for (const sign of [-1, 1]) vent(sign * 0.11, deck - 0.186, vz, 0.192, 0.055, false)
   } else if (id === 'sti04') {
-    sti04Dash({ shell, deck, z, sideX, dark, gap, metal, steel, pad, light, box, vent, rotary }, roundVent)
+    const lens = sti04Dash({ shell, deck, z, sideX, dark, gap, metal, steel, pad, light, box, vent, rotary }, roundVent)
+    if (lens) reflect = driverMirror(root, lens, vec(-0.903, 1, -0.616), 0.19, liveMirror)
   } else if (id === 'gt310') {
-    gt310Dash({ shell, deck, z, sideX, dark, gap, metal, steel, pad, light, box, vent, rotary }, screen)
+    const lens = gt310Dash({ shell, deck, z, sideX, dark, gap, metal, steel, pad, light, box, vent, rotary }, screen)
+    if (lens) reflect = driverMirror(root, lens, vec(-0.876, 0.929, -0.411), 0.19, liveMirror)
   } else if (z3) {
     // S52 and S54 share the original center vent pair, inset radio, and
     // three chrome-trimmed auxiliary instruments beneath the radio.
@@ -620,9 +698,11 @@ export function cockpit(d: Design, seat: Seat) {
       patch(shell, mazda ? dark : bodyPaint, around, 7, (a,t) =>
         loop(a, 0.02 + Math.sin(1.76*t), -0.078*Math.cos(t*Math.PI/2)))
       patch(shell, gap, around, 2, (a,t) => loop(a, 0.02 + Math.sin(1.76) - 0.13 * t, t * 0.006))
-      patch(shell, mirror, around, 5, (a,t) => loop(a, 0.89*t+0.001, 0.006 + 0.006*(1-t*t)))
+      const lens = patch(shell, mirror, around, 5, (a,t) => loop(a, 0.89*t+0.001, 0.006 + 0.006*(1-t*t)))
+      if (s < 0) reflect = driverMirror(root, lens, loop(0, 0, 0.012), 0.19, liveMirror)
     } else if (performanceMirror) {
-      performanceMirror(s, vec(outer, waist + 0.114, base.z + 0.128))
+      const lens = performanceMirror(s, vec(outer, waist + 0.114, base.z + 0.128))
+      if (s < 0 && lens) reflect = driverMirror(root, lens, vec(outer, waist + 0.114, base.z + 0.139), 0.19, liveMirror)
     } else if (nsx) {
       const angles = steps(24, 0, 2 * Math.PI)
       const pod = (a: number, t: number, depth = 0) => {
@@ -633,10 +713,18 @@ export function cockpit(d: Design, seat: Seat) {
       }
       patch(shell, matte(d.spec.color), angles, 7, (a, t) => pod(a, Math.sqrt(1 - (1 - t) ** 2), -0.111 * (1 - t)))
       patch(shell, dark, angles, [0, 1], (a, t) => pod(a, t))
-      patch(shell, steel, angles, [0, 0.88], (a, t) => pod(a, t, 0.004))
+      const lens = patch(shell, steel, angles, [0, 0.88], (a, t) => pod(a, t, 0.004))
+      if (s < 0) reflect = driverMirror(root, lens, pod(0, 0, 0.004), 0.19, liveMirror)
     } else {
       box(dark, outer, waist + 0.114, base.z + 0.083, 0.233, 0.129, 0.086, 0.041)
       box(steel, outer, waist + 0.114, base.z + 0.13, 0.202, 0.104, 0.019, 0.009)
+      if (s < 0) {
+        const origin = vec(outer, waist + 0.114, base.z + 0.1405)
+        const deco = steel.clone()
+        deco.side = T.FrontSide
+        const lens = mesh(shell, new T.PlaneGeometry(0.184, 0.086), deco, origin)
+        reflect = driverMirror(root, lens, origin, 0.19, liveMirror)
+      }
     }
     if (rivian || audi) {
       // Park the two blades at the windshield base, with their pivots
@@ -676,5 +764,5 @@ export function cockpit(d: Design, seat: Seat) {
     }
     panel.update(car)
   }
-  return { root, update, angle: () => rim.rotation.z }
+  return { root, update, reflect, angle: () => rim.rotation.z }
 }

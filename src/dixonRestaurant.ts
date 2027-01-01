@@ -4,7 +4,7 @@ import type { Flat } from './ground'
 import type { Lots, Terrain } from './map'
 import type { Block } from './storefronts'
 import { footprint } from './businessEvidence'
-import { modeledSuites } from './observedSites'
+import { modeledSuites } from './districtLoader'
 
 const x = -2357.13,
   z = -2425.85,

@@ -1,5 +1,14 @@
 import type { Road, Terrain } from '../map.ts'
-import { calaveras, courseOnPath, makeCourse, type Course, type Timing } from './course.ts'
+import {
+  calaveras,
+  courseOnPath,
+  ghostFileLimit,
+  makeCourse,
+  MAX_FILE_BYTES,
+  MAX_RUN_MS,
+  type Course,
+  type Timing,
+} from './course.ts'
 
 export type LocalCourse = Timing & {
   description: string
@@ -25,6 +34,13 @@ export function localCourse(map: Terrain, def: LocalCourse): RaceEntry {
   if (!Array.isArray(path) || !path.length ||
       !path.every(edge => Array.isArray(edge) && edge.length === 3 && edge.every(Number.isSafeInteger)))
     throw Error('Invalid course path')
+  if (def.maxRunMs !== undefined &&
+      (!Number.isSafeInteger(def.maxRunMs) || def.maxRunMs < 60_000 || def.maxRunMs > 7_200_000))
+    throw Error('Invalid max run duration')
+  if (def.maxFileBytes !== undefined &&
+      (!Number.isSafeInteger(def.maxFileBytes) || def.maxFileBytes < MAX_FILE_BYTES ||
+       def.maxFileBytes > 5_000_000 || def.maxFileBytes < ghostFileLimit(def.maxRunMs ?? MAX_RUN_MS)))
+    throw Error('Invalid ghost file size limit')
   const links = new Map(path.map(([way, from, to]) => [from, { way, to }]))
   // The last profile may lead back to the approach node, beyond the
   // mandatory 45 m of untimed runout. No repeated timed links or laps.

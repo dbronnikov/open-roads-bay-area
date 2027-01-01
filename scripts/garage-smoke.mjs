@@ -40,8 +40,10 @@ try {
   const ids = await page
     .locator('[data-vehicle]')
     .evaluateAll((buttons) => buttons.map((b) => b.dataset.vehicle))
-  const fleet = ['frs', 's2000', '135i', 'e46', 'e90', 'r1s', 'z3m', 'prius', 'etron', 'miata', 'tundra', 'z06', 'evo9', 'crown', 'z3m99', 'sti04', 'gt310', 'nsx91']
-  assert.deepEqual([...ids].sort(), [...fleet].sort())
+  const coreFleet = ['frs', 's2000', '135i', 'e46', 'e90', 'r1s', 'z3m', 'prius', 'etron', 'miata', 'tundra', 'z06', 'evo9', 'crown', 'z3m99', 'sti04', 'gt310', 'nsx91']
+  assert(ids.length >= coreFleet.length, `Expected at least ${coreFleet.length} vehicles, got ${ids.length}`)
+  assert.equal(new Set(ids).size, ids.length, 'Duplicate vehicle IDs in garage')
+  for (const id of coreFleet) assert(ids.includes(id), 'Missing core vehicle: ' + id)
   assert.equal(await preview(), initial.vehicle)
   await key('ArrowRight')
   const choice = ids[(ids.indexOf(initial.vehicle) + 1) % ids.length]
@@ -80,6 +82,60 @@ try {
   assert(await page.isVisible('#cue'))
   const route = await page.textContent('#cue')
 
+  // Exercise Garage 2.0 live search (keyboard-safe 'g'), make/drive/GLB/favorites filters, sort, and OEM paint swatches.
+  await page.click('#openGarage')
+  await page.click('#garageSearch')
+  await page.keyboard.type('gt3')
+  assert(await page.locator('#garage[open]').isVisible(), 'Typing "g" in search must not close garage')
+  assert((await page.locator('#fleet [data-vehicle]').count()) >= 1)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.inputValue('#garageSearch'), '')
+  assert.equal(await page.locator('#fleet [data-vehicle]').count(), ids.length)
+  // Make filter
+  await page.selectOption('#garageMake', 'Honda')
+  const hondaCount = await page.locator('#fleet [data-vehicle]').count()
+  assert(hondaCount >= 1 && hondaCount < ids.length, 'Make filter should narrow fleet to Honda')
+  await page.selectOption('#garageMake', 'all')
+  // Drivetrain filter
+  await page.click('#garageDrives button[data-drive="AWD"]')
+  const awdCount = await page.locator('#fleet [data-vehicle]').count()
+  assert(awdCount >= 1 && awdCount < ids.length, 'Drivetrain filter should narrow fleet to AWD')
+  await page.click('#garageDrives button[data-drive="all"]')
+  // 1:1 GLB toggle
+  if (await page.locator('#garageGlbOnly').isVisible()) {
+    await page.click('#garageGlbOnly')
+    const glbCount = await page.locator('#fleet [data-vehicle]').count()
+    assert(glbCount >= 1 && glbCount <= ids.length, '1:1 GLB toggle should show GLB models')
+    await page.click('#garageGlbOnly')
+  }
+  // Favorites toggle + filter pill
+  await page.click('#vehicleFav')
+  assert.equal(await page.locator('#vehicleFav').getAttribute('aria-pressed'), 'true')
+  await page.click('#garageCategories button[data-category="favorites"]')
+  assert.equal(await page.locator('#fleet [data-vehicle]').count(), 1)
+  await page.click('#garageCategories button[data-category="all"]')
+  // Random ("Surprise Me") picker selects a different vehicle in the filtered list
+  const beforeRandom = await preview()
+  await page.click('#garageRandom')
+  const afterRandom = await preview()
+  assert.notEqual(afterRandom, beforeRandom, 'Random picker should choose a different vehicle')
+  await page.click(button(beforeRandom))
+  // Sort
+  await page.selectOption('#garageSort', 'power')
+  const topPowerId = await page.locator('#fleet [data-vehicle]').first().getAttribute('data-vehicle')
+  await page.selectOption('#garageSort', 'weight')
+  const lightestId = await page.locator('#fleet [data-vehicle]').first().getAttribute('data-vehicle')
+  assert.notEqual(topPowerId, lightestId, 'Power sort and weight sort should order fleet differently')
+  await page.selectOption('#garageSort', 'featured')
+  const swatches = page.locator('#paintSwatches button')
+  if ((await swatches.count()) > 1) {
+    await swatches.nth(1).click()
+    assert.equal(await swatches.nth(1).getAttribute('aria-checked'), 'true')
+  }
+  await page.click('#garageBack')
+
+  const wave1Sample = ['model3p', 'r1t', 'porsche_911gt3', 'ferrari_458'].filter((id) => ids.includes(id))
+  const fleet = [...coreFleet, ...wave1Sample]
   const speeds = {}
   for (const id of fleet) {
     const before = await report()
@@ -107,6 +163,11 @@ try {
   await page.reload()
   await page.waitForFunction(() => window.gameTest)
   assert.equal((await report()).vehicle, fleet.at(-1))
+  assert.equal(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('open-roads.favorites') || '[]').length),
+    1,
+    'Favorite bookmark should persist across reload',
+  )
   await page.close()
 
   const portrait = { width: 390, height: 844 }

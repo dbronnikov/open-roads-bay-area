@@ -185,7 +185,7 @@ export function performanceDash(
 // simulated vehicles are drawn in the glass.
 export function performanceMirrors(shell: T.Group, dark: T.Material, evo: boolean) {
   const tint = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
-  return (sign: number, center: T.Vector3) => {
+  return (sign: number, center: T.Vector3): T.Mesh | undefined => {
     const power = (x: number) => Math.sign(x) * Math.abs(x) ** (evo ? 0.59 : 0.78)
     const angles = steps(28, 0, Math.PI * 2)
     const outline = (a: number, k: number, depth: number) => {
@@ -222,5 +222,6 @@ export function performanceMirrors(shell: T.Group, dark: T.Material, evo: boolea
       colors.push(shade.r, shade.g, shade.b)
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    return glass
   }
 }

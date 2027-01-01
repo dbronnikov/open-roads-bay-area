@@ -1,6 +1,3 @@
-import { rivianCabin } from './rivian'
-import { e90Cabin } from './e90'
-import { coupeGlass } from './z3m'
 import * as T from 'three'
 import type { Bodywork } from './body'
 import { type Design, mix, smooth } from './shape'
@@ -9,13 +6,6 @@ import { vec, mesh, patch, rail, block, steps } from './surface'
 import { interior } from './interior'
 
 export function cabin(body: T.Group, d: Design, m: Palette, surface: Bodywork) {
-  if (d.spec.id === 'etron') return
-  if (d.spec.id === 'prius' || d.spec.id === 'tundra') return
-  if (d.id === 'sti04' || d.id === 'gt310' || d.id === 'nsx91') return
-  if (d.id === 'z06' || d.id === 'evo9' || d.id === 'crown') return // Integrated glazing.
-  if (d.spec.id === 'r1s') return rivianCabin(body, d, m, surface)
-  if (d.spec.id === 'e90') return e90Cabin(body, d, m, surface)
-  if (d.spec.id === 'z3m') return coupeGlass(body, d, m, surface)
   const { top } = surface
   const { id, H, W, L, cowl, header, rear, roofEnd, roofWidth, open, tall, boxy, truck, deck, pillar } = d
   const { paint, black, gap, glass, chrome, tail, trim } = m
@@ -144,19 +134,22 @@ export function cabin(body: T.Group, d: Design, m: Palette, surface: Bodywork) {
       patch(body, frame, us, levels, sideAt)
       // The sail panel, the kick at the back of the quarter light, and the
       // rise of the lower window edge are particular to each silhouette.
-      const sail = {
-        frs: 0.447,
-        e46: 0.252,
-        e90: 0.218,
-        r1s: 0.096,
-        prius: 0.313,
-        etron: 0.197,
-        z3m: 0.228,
-        tundra: 0.118,
-        s2000: 0,
-        miata: 0,
-        '135i': 0,
-      }[id]
+      const sail =
+        (
+          {
+            frs: 0.447,
+            e46: 0.252,
+            e90: 0.218,
+            r1s: 0.096,
+            prius: 0.313,
+            etron: 0.197,
+            z3m: 0.228,
+            tundra: 0.118,
+            s2000: 0,
+            miata: 0,
+            '135i': 0,
+          } as Partial<Record<Design['id'], number>>
+        )[id] ?? 0
       const kink = id === 'e46' || id === 'e90' || id === 'z3m' ? 0.185 : 0.028
       function glazing(u: number, v: number) {
         const lift =
