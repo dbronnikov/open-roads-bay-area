@@ -1806,3 +1806,41 @@
     height: 18px;
   }
 }
+
+/* Keep touch inputs/selects at >=16px so iOS Safari does not auto-zoom on focus. */
+html.touch-ui .garageSearchWrap {
+  height: 36px;
+}
+html.touch-ui #garageSearch {
+  font-size: 16px;
+  line-height: 1.2;
+}
+html.touch-ui #garageSort {
+  height: 36px;
+  max-width: 122px;
+  font-family: Barlow, sans-serif;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+html.touch-ui #garage .garageRandom {
+  height: 36px;
+}
+html.touch-ui .garageMakeWrap {
+  min-width: 104px;
+  max-width: 152px;
+}
+html.touch-ui #garageMake {
+  height: 32px;
+  font-size: 16px;
+  line-height: 1.2;
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  html.touch-ui .garageSearchWrap,
+  html.touch-ui #garageSort,
+  html.touch-ui #garage .garageRandom {
+    height: 32px;
+  }
+  html.touch-ui #garageMake {
+    height: 28px;
+  }
+}

@@ -11,6 +11,26 @@ export function useTouchLayout() {
   )
 }
 
+let zoomLocked = false
+export function lockTouchViewportZoom() {
+  if (zoomLocked) return
+  zoomLocked = true
+  const isTouchUi = () => document.documentElement.classList.contains('touch-ui')
+  const blockZoom = (e: Event) => {
+    if (isTouchUi()) e.preventDefault()
+  }
+  document.addEventListener('gesturestart', blockZoom, { passive: false })
+  document.addEventListener('gesturechange', blockZoom, { passive: false })
+  document.addEventListener('gestureend', blockZoom, { passive: false })
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if (isTouchUi() && e.touches.length > 1) e.preventDefault()
+    },
+    { passive: false },
+  )
+}
+
 type Actions = {
   unlock: () => void
   reset: (home: boolean) => void

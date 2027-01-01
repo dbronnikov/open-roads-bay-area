@@ -1128,7 +1128,11 @@ export function atlas(
 
   function keyboardSize() {
     const viewport = window.visualViewport
-    const open = pause.classList.contains('map-search') && viewport && viewport.height < innerHeight - 60
+    const open =
+      pause.classList.contains('map-search') &&
+      viewport &&
+      (viewport.scale ?? 1) < 1.05 &&
+      viewport.height < innerHeight - 60
     pause.classList.toggle('map-keyboard', !!open)
     if (open) {
       pause.style.setProperty('--search-height', viewport.height + 'px')

@@ -33,6 +33,7 @@
   color: #f6f4ff;
   border-radius: 9px;
   cursor: pointer;
+  touch-action: manipulation;
   font:
     700 clamp(13px, 1.05vw, 20px) Barlow,
     sans-serif;

@@ -1,7 +1,7 @@
 import './style.css'
 import './mobile.css'
 import './map-mobile.css'
-import { touchControls, touchSizePicker, useTouchLayout } from './touch'
+import { lockTouchViewportZoom, touchControls, touchSizePicker, useTouchLayout } from './touch'
 import { loadCity } from './load'
 import { attachCorridorToTerrain } from './corridor'
 import * as T from 'three'
@@ -103,6 +103,7 @@ async function init() {
   const vehicle = vehicles.find(v => v.id === query.get('car')) ?? lastVehicle()
   let mobile = useTouchLayout()
   document.documentElement.classList.toggle('touch-ui', mobile)
+  lockTouchViewportZoom()
   const [{ streets, lots, grid, roofs, parking, rail, stream, corridorLoaded, loadSierra }, hills] = await Promise.all([
     loadCity(),
     loadFoothills(),

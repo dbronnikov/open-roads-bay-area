@@ -89,6 +89,7 @@
   --rim: 1px solid #ffffff71;
   --depth: 0 5px 18px #090c2540, inset 0 1px #ffffff15, inset 0 -3px #0d0f2a3d;
   overscroll-behavior: none;
+  touch-action: pan-x pan-y;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -100,8 +101,15 @@
 }
 .touch-ui body {
   overscroll-behavior: none;
+  touch-action: pan-x pan-y;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+.touch-ui dialog {
+  touch-action: pan-x pan-y;
+}
+.touch-ui #loading {
+  touch-action: none;
 }
 .touch-ui #hud {
   background: linear-gradient(180deg, #161431a3, transparent 27%, transparent 63%, #0a092890 97%);
