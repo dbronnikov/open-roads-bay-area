@@ -2,15 +2,43 @@ import { sierraAisle, sierraSurface } from './sierraParking'
 import { autoApron, storagePaint, markStorage, apronFinish, inside } from './yardSurface'
 import type { Batches } from './batch'
 import type { Flat } from './ground'
-import type { Road, Terrain } from './map'
+import { segDist, type Road, type Terrain } from './map'
 import type { Row } from './parking'
 import { garageCenter, garageYaw, roofDistance } from './mallGarage'
 import { foothillBank, paintFoothill, populateFoothill } from './foothillParking'
-import { cartCorral, parkedCar, parkingLamp } from './parkingProps'
+import { parkedCar, parkingLamp } from './parkingProps'
+import {
+  placeBollard,
+  placeCartCorral,
+  placeDumpsterEnclosure,
+  registerMicroPropKit,
+} from './arch/microProps'
 import { placeParkingWheelStop } from './arch/streetClutter'
 
 const asphalt = '#535365'
 const paint = '#d3cfc3'
+const CORRAL_COLORS = ['#b83c48', '#2f6593', '#367469', '#8a4a38', '#4f5d72'] as const
+const DUMPSTER_MASONRY = ['#b5a896', '#a79c8e', '#c1b29d', '#9f9890'] as const
+const PEDESTRIAN_CROSSINGS: readonly [number, number, number][] = [
+  [74, 28, 0.27],
+  [-1177, 75, -0.54],
+  [-1482, 264, 0.42],
+  [-1052, 2105, 0.416],
+  [-1353, 2101, 0.416],
+  [-927, 2347, 0.416],
+  [-124, -40, -1.84],
+]
+
+function nearEntranceCrossing(x: number, z: number, radius: number): boolean {
+  const r2 = radius * radius
+  for (let i = 0; i < PEDESTRIAN_CROSSINGS.length; i++) {
+    const [cx, cz] = PEDESTRIAN_CROSSINGS[i]
+    const dx = x - cx
+    const dz = z - cz
+    if (dx * dx + dz * dz < r2) return true
+  }
+  return false
+}
 function seed(row: Row, i: number) {
   const k = Math.imul(Math.round(row[0] * 100), 73856093) ^ Math.imul(Math.round(row[1] * 100), 19349663)
   const n = Math.imul(k ^ Math.imul(i + 91, 83492791), 0x45d9f3b)
@@ -31,14 +59,25 @@ export function populate(
 ) {
   const bank = foothillBank(row)
   if (bank) return populateFoothill(bank, map, batch, decor, block, blocked, (i) => seed(row, i))
+  registerMicroPropKit(batch)
   const [u, v, yaw, n] = row,
     c = Math.cos(yaw),
     s = Math.sin(yaw)
   const pitch = map.parking!.pitch
   const storage = autoApron(map).rows.has(row)
   const density = 0.18 + (seed(row, -2) % 27) / 100
+  const isAccessibleRow = !storage && accessible(row)
+  const placeCorralInSlot = (x: number, z: number, key: number) => {
+    // Shift slightly back from driving aisle (+Z) toward head-in bumper (-Z); open mouth faces +Z aisle
+    const cx = x + s * 0.22
+    const cz = z - c * 0.22
+    const col = CORRAL_COLORS[key % CORRAL_COLORS.length]
+    placeCartCorral(batch, cx, map.height(cx, cz), cz, -yaw, col)
+    decor.shadows.push([cx - 0.18, cz + 0.08, 2.05, yaw, 0.96])
+    block(cx, cz, 1.92, 3.92, -yaw)
+  }
   for (let i = 0; i < n; i++) {
-    if (!storage && accessible(row) && i < 2) continue
+    if (isAccessibleRow && i < 2) continue
     // Keep the inside stall clear through the turn from the Morrill
     // driveway (500262061) into the Target front aisle (500262054).
     if (u === 700.42 && v === 2377.56 && i === 17) continue
@@ -59,9 +98,15 @@ export function populate(
     if (!indoor && i === Math.floor(n / 2) && n > 7 && key % 3 === 0) {
       parkingLamp(batch, map, decor, x, z, yaw)
       block(x, z, 0.78, 0.78, -yaw)
-    } else if (!indoor && n > 9 && i === 3 && key % 8 === 0) {
-      cartCorral(batch, map, decor, x, z, yaw + Math.PI)
-      block(x, z, 1.84, 3.85, -yaw)
+    } else if (
+      !indoor &&
+      n > 9 &&
+      i === 3 &&
+      key % 8 === 0 &&
+      !map.rail?.occupied(x, z, 2.6) &&
+      !nearEntranceCrossing(x, z, 11)
+    ) {
+      placeCorralInSlot(x, z, key)
     } else if (key / 4294967296 < density) {
       const angle = yaw + (key % 5 === 0 ? Math.PI : 0) + ((key % 31) - 15) * 0.0018
       parkedCar(batch, map, decor, x, z, angle, key)
@@ -79,6 +124,59 @@ export function populate(
       batch.shape(palm ? 'palm1' : 'oak1', x, map.height(x, z), z, h, h, h, '#e5dbce', key % 6)
       decor.shadows.push([x - 0.65, z, 2.65])
       block(x, z, 2.22, 4.53, -yaw)
+    } else if (
+      !indoor &&
+      n >= 12 &&
+      i === n - 3 &&
+      i !== 3 &&
+      i !== Math.floor(n / 2) &&
+      key % 9 === 0 &&
+      !map.rail?.occupied(x, z, 2.8) &&
+      !nearEntranceCrossing(x, z, 14)
+    ) {
+      // Dedicated secondary shopping-cart corral in an unused stall on long commercial rows
+      placeCorralInSlot(x, z, key)
+    } else if (
+      !indoor &&
+      n >= 6 &&
+      (i === n - 1 || (i === 0 && !isAccessibleRow)) &&
+      key % 4 === 1 &&
+      !map.rail?.occupied(x, z, 3.5) &&
+      !nearEntranceCrossing(x, z, 18) &&
+      !map.parking!.contains(x + s * 3.9, z - c * 3.9) &&
+      !map.parking!.contains(x + (i === n - 1 ? 1 : -1) * c * 3.2, z + (i === n - 1 ? 1 : -1) * s * 3.2)
+    ) {
+      // Screened CMU masonry & wood-gate dumpster enclosure tucked at quiet rear/perimeter lot corners
+      const dx = x + s * 0.45
+      const dz = z - c * 0.45
+      const backHit = map.closest(x + s * 3.9, z - c * 3.9, 0)
+      const stallHit = map.closest(x, z, 0)
+      const gradeDelta = Math.abs(
+        map.height(x + s * 1.6, z - c * 1.6) - map.height(x - s * 1.6, z + c * 1.6),
+      )
+      const aisleClear = map
+        .near(dx, dz)
+        .every((seg) => seg.road.deck || !seg.road.parking || segDist(seg, dx, dz) - seg.road.width * 0.5 >= 2.25)
+      if (
+        aisleClear &&
+        (backHit.seg.road.parking || backHit.margin > 7.5) &&
+        (stallHit.seg.road.parking || stallHit.margin > 5.5) &&
+        gradeDelta < 0.28
+      ) {
+        const dy = map.height(dx, dz)
+        const masonry = DUMPSTER_MASONRY[(key >>> 4) % DUMPSTER_MASONRY.length]
+        placeDumpsterEnclosure(batch, dx, dy, dz, -yaw, masonry)
+        // Twin protective yellow safety bollards flanking the recessed front gate posts (well clear of aisle)
+        for (const side of [-1, 1] as const) {
+          const bx = dx + c * (side * 1.06) - s * 1.88
+          const bz = dz + s * (side * 1.06) + c * 1.88
+          placeBollard(batch, bx, map.height(bx, bz), bz, '#d2a235', 0.92, 0.18)
+        }
+        decor.shadows.push([dx - 0.22, dz + 0.1, 2.15, yaw, 1.24])
+        block(dx, dz, 2.36, 3.68, -yaw)
+      } else {
+        placeParkingWheelStop(batch, map, x, z, yaw)
+      }
     } else if (!indoor) {
       placeParkingWheelStop(batch, map, x, z, yaw)
     }
@@ -253,15 +351,7 @@ export function paintParking(
       ctx.restore()
     }
     // Pedestrian crossings on the circulation lane in front of the entries.
-    for (const [u, v, yaw] of [
-      [74, 28, 0.27],
-      [-1177, 75, -0.54],
-      [-1482, 264, 0.42],
-      [-1052, 2105, 0.416],
-      [-1353, 2101, 0.416],
-      [-927, 2347, 0.416],
-      [-124, -40, -1.84],
-    ]) {
+    for (const [u, v, yaw] of PEDESTRIAN_CROSSINGS) {
       if (Math.max(Math.abs(cx - u), Math.abs(cz - v)) > size / 2 + 8) continue
       ctx.save()
       ctx.translate(u, v)

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { Batches } from '../src/batch.ts'
-import { Terrain, bucket } from '../src/map.ts'
+import { Terrain, bucket, segDist } from '../src/map.ts'
 import { decodeRoof } from '../src/roof.ts'
 import { survey } from '../src/survey.ts'
 import {
@@ -12,7 +15,7 @@ import {
   hash32,
   isOfficeSuiteKind,
 } from '../src/arch/contract.ts'
-import { placeCurb, registerMicroPropKit } from '../src/arch/microProps.ts'
+import { EXTRA_KIT_PARTS, placeCurb, registerMicroPropKit } from '../src/arch/microProps.ts'
 import {
   emitParapet,
   emitRecessedGarage,
@@ -20,16 +23,46 @@ import {
   roofEdgeMatchesWall,
   sampleRoofPads,
 } from '../src/arch/grammar.ts'
+import { californiaRanchArchetype } from '../src/arch/archetypes/californiaRanch.ts'
+import { civicCampusArchetype } from '../src/arch/archetypes/civicCampus.ts'
+import { gardenApartmentsArchetype } from '../src/arch/archetypes/gardenApartments.ts'
+import { mobileHomeArchetype } from '../src/arch/archetypes/mobileHome.ts'
+import { stripRetailArchetype } from '../src/arch/archetypes/stripRetail.ts'
+import { tiltUpIndustrialArchetype } from '../src/arch/archetypes/tiltUpIndustrial.ts'
 import { classifyBuilding, getArchetype, listRegisteredArchetypes } from '../src/arch/registry.ts'
 import { decorateStreetCell, placeParkingWheelStop } from '../src/arch/streetClutter.ts'
 
+// Resolve extensionless relative TS imports used by src/parkingScene.ts under Node native TS stripping
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      (specifier.startsWith('./') || specifier.startsWith('../')) &&
+      !/\.[a-z0-9]+$/i.test(specifier) &&
+      context.parentURL?.startsWith('file:')
+    ) {
+      const base = resolve(dirname(fileURLToPath(context.parentURL)), specifier)
+      if (existsSync(base + '.ts')) {
+        return { url: pathToFileURL(base + '.ts').href, shortCircuit: true }
+      }
+    }
+    return nextResolve(specifier, context)
+  },
+})
+
+const { populate: populateParkingRow } = await import('../src/parkingScene.ts')
+
 const read = (p) => JSON.parse(readFileSync(p, 'utf8'))
 
-// 1. Verify all 19 Micro-Prop Kit geometries, attributes, normals, winding, and LOD specs
+// 1. Verify all 19 frozen KIT_PARTS + all 5 Step 2b EXTRA_KIT_PARTS geometries, normals, winding, and LOD specs
 const testBatch = new Batches()
 registerMicroPropKit(testBatch)
 const partKeys = Object.values(KIT_PARTS)
-assert.equal(partKeys.length, 19, 'expected 19 registered kit parts')
+assert.equal(partKeys.length, 19, 'expected 19 registered frozen kit parts')
+const extraPartKeys = Object.values(EXTRA_KIT_PARTS)
+assert.equal(extraPartKeys.length, 5, 'expected 5 registered Step 2b extra kit parts')
+for (const expectedKey of ['kitBench', 'kitBikeRack', 'kitNewsRack', 'kitCartCorral', 'kitDumpsterEnclosure']) {
+  assert(extraPartKeys.includes(expectedKey), `missing expected EXTRA_KIT_PARTS entry: ${expectedKey}`)
+}
 
 function checkGeometry(geo, label) {
   const pos = geo.getAttribute('position')
@@ -83,7 +116,29 @@ for (const key of partKeys) {
   }
   assert(spec.cullDistance && spec.cullDistance >= 100 && spec.cullDistance <= 400, `${key}: invalid cullDistance`)
 }
-console.log('Kit geometry audit PASSED (all 19 parts outward-wound, indexed, within tri budget):', triCounts)
+const extraTriCounts = {}
+for (const key of extraPartKeys) {
+  const spec = testBatch.parts.get(key)
+  assert(spec, `missing extra part spec: ${key}`)
+  assert(spec.mat, `missing material on ${key}`)
+  extraTriCounts[key] = checkGeometry(spec.geo, key)
+  assert(extraTriCounts[key] <= 140, `${key} exceeded Step 2b 140-tri budget: ${extraTriCounts[key]}`)
+  if (key === EXTRA_KIT_PARTS.cartCorral || key === EXTRA_KIT_PARTS.dumpsterEnclosure) {
+    assert(spec.lowGeo, `${key}: expected lowGeo LOD mesh`)
+  }
+  if (spec.lowGeo) {
+    const lowTris = checkGeometry(spec.lowGeo, `${key}:lowGeo`)
+    assert(lowTris < extraTriCounts[key] && lowTris <= 140, `${key}: invalid lowGeo tris (${lowTris})`)
+    assert(spec.lodDistance && spec.lodDistance > 40, `${key}: missing lodDistance`)
+    extraTriCounts[`${key}:lowGeo`] = lowTris
+  }
+  assert(spec.cullDistance && spec.cullDistance >= 100 && spec.cullDistance <= 400, `${key}: invalid cullDistance`)
+  assert(spec.mobileCullDistance && spec.mobileCullDistance < spec.cullDistance, `${key}: invalid mobileCullDistance`)
+}
+console.log('Kit geometry audit PASSED (19 frozen + 5 Step 2b extra parts outward-wound, indexed, within tri budget):', {
+  frozen: triCounts,
+  extra: extraTriCounts,
+})
 
 // 2. Verify Batches.updateLOD hysteresis, culling, and mobile scaling
 {
@@ -91,42 +146,70 @@ console.log('Kit geometry audit PASSED (all 19 parts outward-wound, indexed, wit
   const b = new Batches(testBatch)
   b.shape(KIT_PARTS.hvacRtu, 10, 5, 10, 2, 1.2, 1.5, '#aeb4bc', 0)
   b.shape(KIT_PARTS.mailbox, 10, 0, 10, 0.5, 1.1, 0.5, '#424754', 0)
+  b.shape(EXTRA_KIT_PARTS.cartCorral, 12, 0, 10, 1.92, 2.42, 3.92, '#b83c48', 0)
+  b.shape(EXTRA_KIT_PARTS.dumpsterEnclosure, 15, 0, 10, 2.34, 1.98, 3.55, '#b5a896', 0)
+  b.shape(EXTRA_KIT_PARTS.bench, 18, 0, 10, 1.78, 0.84, 0.62, '#9c6c4a', 0)
   b.finish(scene)
   const cell = [...b.cells.values()][0]
   const rtuMesh = cell.group.children.find((m) => m.userData.partSpec?.geo === testBatch.parts.get(KIT_PARTS.hvacRtu).geo)
   const mbMesh = cell.group.children.find((m) => m.userData.partSpec?.geo === testBatch.parts.get(KIT_PARTS.mailbox).geo)
-  assert(rtuMesh && mbMesh, 'expected InstancedMesh for RTU and mailbox')
+  const corralMesh = cell.group.children.find((m) => m.userData.partSpec?.geo === testBatch.parts.get(EXTRA_KIT_PARTS.cartCorral).geo)
+  const dumpMesh = cell.group.children.find((m) => m.userData.partSpec?.geo === testBatch.parts.get(EXTRA_KIT_PARTS.dumpsterEnclosure).geo)
+  const benchMesh = cell.group.children.find((m) => m.userData.partSpec?.geo === testBatch.parts.get(EXTRA_KIT_PARTS.bench).geo)
+  assert(rtuMesh && mbMesh && corralMesh && dumpMesh && benchMesh, 'expected InstancedMesh for RTU, mailbox, corral, dumpster & bench')
 
-  // Near player: both visible, RTU at full geo
+  // Near player: all visible at full geo
   b.update(10, 10)
   b.updateLOD(10, 10, false)
   assert.equal(rtuMesh.visible, true)
   assert.equal(mbMesh.visible, true)
+  assert.equal(corralMesh.visible, true)
+  assert.equal(dumpMesh.visible, true)
+  assert.equal(benchMesh.visible, true)
   assert.equal(rtuMesh.geometry, testBatch.parts.get(KIT_PARTS.hvacRtu).geo)
+  assert.equal(corralMesh.geometry, testBatch.parts.get(EXTRA_KIT_PARTS.cartCorral).geo)
+  assert.equal(dumpMesh.geometry, testBatch.parts.get(EXTRA_KIT_PARTS.dumpsterEnclosure).geo)
 
-  // Mid distance (200m): mailbox culled (>140+16), RTU swapped to lowGeo (>150+20)
+  // Mid distance (185m from x=10, 177m from bench at x=18): mailbox & bench culled (>155+16),
+  // corral (>125+20) & dumpster (>135+20) swap to lowGeo while staying visible (<215+16)
+  b.update(195, 10)
+  b.updateLOD(195, 10, false)
+  assert.equal(mbMesh.visible, false, 'mailbox should cull at 185m')
+  assert.equal(benchMesh.visible, false, 'bench should cull at 177m')
+  assert.equal(corralMesh.visible, true, 'cartCorral should remain visible at 183m')
+  assert.equal(corralMesh.geometry, testBatch.parts.get(EXTRA_KIT_PARTS.cartCorral).lowGeo, 'cartCorral should swap to lowGeo at 183m')
+  assert.equal(dumpMesh.geometry, testBatch.parts.get(EXTRA_KIT_PARTS.dumpsterEnclosure).lowGeo, 'dumpsterEnclosure should swap to lowGeo at 180m')
+
+  // Mid-far distance (200m): RTU swapped to lowGeo (>150+20)
   b.update(210, 10)
   b.updateLOD(210, 10, false)
-  assert.equal(mbMesh.visible, false, 'mailbox should cull at 200m')
   assert.equal(rtuMesh.visible, true, 'RTU should still be visible at 200m')
   assert.equal(rtuMesh.geometry, testBatch.parts.get(KIT_PARTS.hvacRtu).lowGeo, 'RTU should swap to lowGeo at 200m')
 
-  // Far distance (400m): RTU culled (>330+16)
+  // Far distance (400m): all culled
   b.update(410, 10)
   b.updateLOD(410, 10, false)
   assert.equal(rtuMesh.visible, false, 'RTU should cull at 400m')
+  assert.equal(corralMesh.visible, false, 'cartCorral should cull at 400m')
+  assert.equal(dumpMesh.visible, false, 'dumpsterEnclosure should cull at 400m')
 
-  // Return to near (10m): both restore cleanly to visible & full geo
+  // Return to near (10m): all restore cleanly to visible & full geo
   b.update(10, 10)
   b.updateLOD(10, 10, false)
   assert.equal(rtuMesh.visible, true)
   assert.equal(mbMesh.visible, true)
+  assert.equal(corralMesh.visible, true)
+  assert.equal(dumpMesh.visible, true)
+  assert.equal(benchMesh.visible, true)
   assert.equal(rtuMesh.geometry, testBatch.parts.get(KIT_PARTS.hvacRtu).geo)
+  assert.equal(corralMesh.geometry, testBatch.parts.get(EXTRA_KIT_PARTS.cartCorral).geo)
+  assert.equal(dumpMesh.geometry, testBatch.parts.get(EXTRA_KIT_PARTS.dumpsterEnclosure).geo)
 
-  // Mobile tighter cull (115m): mailbox mobileCullDistance=90 -> culled at 115m
-  b.update(125, 10)
-  b.updateLOD(125, 10, true)
+  // Mobile tighter cull (130m from x=10, 122m from bench at x=18): mailbox (mobileCull=80+16) & bench (mobileCull=100+16) culled on mobile
+  b.update(140, 10)
+  b.updateLOD(140, 10, true)
   assert.equal(mbMesh.visible, false, 'mailbox should cull earlier on mobile')
+  assert.equal(benchMesh.visible, false, 'bench should cull earlier on mobile')
   b.destroy(scene)
   console.log('Batches.updateLOD desktop + mobile + hysteresis check PASSED.')
 }
@@ -329,8 +412,21 @@ for (const m of directory.businesses) {
   }
 }
 
+const expectedArchetypes = new Map([
+  ['california-ranch', californiaRanchArchetype],
+  ['strip-retail', stripRetailArchetype],
+  ['tilt-up-industrial', tiltUpIndustrialArchetype],
+  ['garden-apartments', gardenApartmentsArchetype],
+  ['civic-campus', civicCampusArchetype],
+  ['mobile-home', mobileHomeArchetype],
+])
 const registered = listRegisteredArchetypes()
-assert(registered.includes('california-ranch') && registered.includes('strip-retail'))
+assert.equal(registered.length, 6, `expected exactly 6 registered archetypes, got ${registered.length}`)
+for (const [id, impl] of expectedArchetypes) {
+  assert(registered.includes(id), `archetype missing from registry: ${id}`)
+  assert.equal(getArchetype(id), impl, `archetype slot '${id}' is not bound to its specialized Step 2a/2b module (fallback detected!)`)
+}
+console.log('Specialized archetype registry audit PASSED (all 6 slots bound, zero baseFallback usage).')
 
 const counts = {}
 let flatSampled = 0
@@ -423,27 +519,267 @@ for (const lot of lots.buildings) {
 console.log('Classified all 16,404 procedural Milpitas buildings:', counts)
 assert(counts['california-ranch'] > 14000, 'expected >14k california-ranch buildings')
 assert(counts['strip-retail'] > 500, 'expected >500 strip-retail buildings')
+assert(counts['tilt-up-industrial'] >= 300, `expected >=300 tilt-up-industrial buildings, got ${counts['tilt-up-industrial']}`)
+assert(counts['garden-apartments'] >= 100, `expected >=100 garden-apartments buildings, got ${counts['garden-apartments']}`)
+assert(counts['civic-campus'] >= 100, `expected >=100 civic-campus buildings, got ${counts['civic-campus']}`)
+assert(counts['mobile-home'] >= 200, `expected >=200 mobile-home buildings, got ${counts['mobile-home']}`)
 assert(pedimentLots > 300 && pedimentMatched / pedimentLots > 0.96, `expected >96% geometric front pediment matches, got ${pedimentMatched}/${pedimentLots}`)
 console.log(`Geometric pediment matching PASSED (${pedimentMatched}/${pedimentLots} strip-retail fronts matched accurately).`)
 console.log(`Roof pad sampling PASSED (${flatSampled} flat roofs -> ${totalRtuPads} RTU pads; ${pitchedSampled} pitched homes -> ${totalVentPads} vent pads).`)
 
-// 4. Verify curb & street-clutter placement stays strictly clear of public asphalt & sidewalks across flat + foothill cells
+// 3b. Representative lot checks across all 4 new Step 2b archetypes (geometry integrity,
+//     hasParapetCrown parity, downspout dedup, and ground-prop clearance)
+{
+  const lotById = new Map(lots.buildings.map((b) => [b.osmId, b]))
+  const repCases = [
+    // tilt-up-industrial: office-flex street fronts + rear loading-dock elevations
+    { osmId: 39041359, expected: 'tilt-up-industrial' },
+    { osmId: 39041553, expected: 'tilt-up-industrial' },
+    { osmId: 39041662, expected: 'tilt-up-industrial' },
+    { osmId: 39041910, expected: 'tilt-up-industrial' },
+    // garden-apartments: flat & pitched multi-story balconies + courtyard entries
+    { osmId: 461482867, expected: 'garden-apartments' },
+    { osmId: 1041577151, expected: 'garden-apartments' },
+    { osmId: 461461486, expected: 'garden-apartments' },
+    { osmId: 324586780, expected: 'garden-apartments' },
+    // civic-campus: low-eave schools + church/temple fronts
+    { osmId: 642009803, expected: 'civic-campus' },
+    { osmId: 39041742, expected: 'civic-campus' },
+    { osmId: 1137119602, expected: 'civic-campus' },
+    { osmId: 39041009, expected: 'civic-campus' },
+    // mobile-home: flat & pitched low-eave manufactured homes
+    { osmId: 1536410970, expected: 'mobile-home' },
+    { osmId: 1546912099, expected: 'mobile-home' },
+    { osmId: 1545308964, expected: 'mobile-home' },
+    { osmId: 1546641745, expected: 'mobile-home' },
+  ]
+
+  const archSummary = {}
+  for (const { osmId, expected } of repCases) {
+    const b = lotById.get(osmId)
+    assert(b, `missing representative lot ${osmId}`)
+    const { points, indices, perimeter: n } = decodeRoof(b, roofs)
+    const metrics = computeBuildingMetrics(b, points, indices, n, map)
+    const archId = classifyBuilding(b, metrics)
+    assert.equal(archId, expected, `lot ${osmId} classified as ${archId}, expected ${expected}`)
+    const archetype = getArchetype(archId)
+    const palette = archetype.resolvePalette(b, metrics)
+
+    const shellTris = []
+    const litTris = []
+    const mkWriter = (arr) => ({
+      tri(a, p, q) {
+        for (const v of [a, p, q]) {
+          assert(Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(v[2]), `lot ${osmId}: non-finite vertex`)
+        }
+        arr.push([a, p, q])
+      },
+      quad(a, p, q, r) {
+        this.tri(a, p, q)
+        this.tri(q, r, a)
+      },
+    })
+    const shell = mkWriter(shellTris)
+    const lit = mkWriter(litTris)
+    const lotBatch = new Batches(testBatch)
+    const decor = { lawns: [], paving: [], shadows: [], lights: [] }
+
+    const plan = b.plan ?? b.ring
+    const toward = map.closest(metrics.centroidX, metrics.centroidZ, 0)
+    const edges = plan
+      .map(([a, p], i) => {
+        const [q, r] = plan[(i + 1) % plan.length]
+        const width = Math.hypot(q - a, r - p)
+        const d = Math.max(width, 0.01) * Math.sign(metrics.area)
+        const s = (r - p) / d
+        const c = (a - q) / d
+        const mx = (q + a) * 0.5
+        const mz = (p + r) * 0.5
+        const projection = (toward.x - mx) * s + (toward.z - mz) * c
+        const score = projection / Math.max(0.01, Math.hypot(toward.x - mx, toward.z - mz))
+        return { mx, mz, width, s, c, yaw: Math.atan2(s, c), score, projection, i }
+      })
+      .filter((e) => e.width >= 1.9)
+    const fronts = edges.filter((e) => e.score > 0.48 && e.width > 3.5).sort((a, k) => a.projection - k.projection)
+    const front = fronts.find((e) => e.width >= 5.2) ?? fronts[0]
+    const porch = front && front.width >= 9 ? front : (fronts.find((e) => e !== front) ?? front)
+
+    const ctx = {
+      lot: b,
+      metrics,
+      palette,
+      archetypeId: archId,
+      points,
+      indices,
+      perimeter: n,
+      edges,
+      frontEdge: front,
+      porchEdge: porch,
+      batch: lotBatch,
+      map,
+      shell,
+      lit,
+      decor,
+      block: () => {},
+      frontageBlock: () => {},
+      plant: () => {},
+      hasFrontageSurvey: () => false,
+      canOwnRoofEdge: () => true,
+      state: {
+        hasAcUnit: false,
+        hasMailbox: false,
+        hasUtilityBox: false,
+        downspoutCount: 0,
+        downspouts: [],
+      },
+    }
+
+    archetype.decorateRoof(ctx)
+    const roofParapetTris = shellTris.length
+    const housesEmitsParapet =
+      archId !== 'mobile-home' && (metrics.isFlatRoof || metrics.flatRoofRatio > 0.55)
+    assert.equal(
+      roofParapetTris > 0,
+      housesEmitsParapet,
+      `lot ${osmId} (${archId}): hasParapetCrown parity mismatch (roofTris=${roofParapetTris}, housesEmitsParapet=${housesEmitsParapet})`,
+    )
+
+    const y = metrics.baseY
+    let seed = b.osmId
+    const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    for (let edgeIdx = 0; edgeIdx < edges.length; edgeIdx++) {
+      const e = edges[edgeIdx]
+      const { mx, mz, width: w, c, s, yaw } = e
+      const half = w * 0.5
+      const loc = (u, t) => [mx + u * c + t * s, mz - u * s + t * c]
+      const pos = (u, h, t) => [mx + u * c + t * s, y + h, mz - u * s + t * c]
+      const yard = map.closest(mx, mz, 0).margin
+      const runs = []
+      for (let i = 0; i < n; i++) {
+        const a = points[i], k = points[(i + 1) % n]
+        if (Math.abs((a[0] - mx) * s + (a[2] - mz) * c) > 0.075 || Math.abs((k[0] - mx) * s + (k[2] - mz) * c) > 0.075) continue
+        const u = (a[0] - mx) * c - (a[2] - mz) * s
+        const v = (k[0] - mx) * c - (k[2] - mz) * s
+        if (Math.abs(u - v) < 0.01) continue
+        runs.push(u < v ? [u, v, a[1] - y, k[1] - y] : [v, u, k[1] - y, a[1] - y])
+      }
+      const headroom = (u, span) => {
+        let low = Infinity
+        for (const [a, k, h, m] of runs) {
+          const min = Math.max(a, u - span * 0.5)
+          const max = Math.min(k, u + span * 0.5)
+          if (min < max) low = Math.min(low, h + ((m - h) * ((m > h ? min : max) - a)) / (k - a))
+        }
+        return low === Infinity ? 0 : low
+      }
+      const wallCtx = {
+        edge: e,
+        edgeIndex: edgeIdx,
+        w,
+        half,
+        s,
+        c,
+        yaw,
+        yard,
+        isFront: e === front,
+        isPorch: e === porch,
+        isStreetFacing: e.score > 0.42 && yard < 31,
+        hasSuiteFrontage: false,
+        replaced: false,
+        parkway: false,
+        refaced: false,
+        onDempsey: false,
+        add: () => {},
+        loc,
+        pos,
+        panel: () => {},
+        runs,
+        headroom,
+        pave: (u, pw, col) => {
+          const [px, pz] = loc(u, 2.0)
+          decor.paving.push({ x: px, z: pz, w: pw, d: 4.0, yaw: -yaw, color: col })
+        },
+        rnd,
+      }
+      archetype.decorateWall(ctx, wallCtx)
+    }
+    archetype.decorateLot(ctx)
+
+    assert(shellTris.length > 0 && litTris.length > 0, `lot ${osmId} (${archId}) produced empty geometry`)
+    // Verify downspout dedup (>= 2.8m apart)
+    for (let i = 0; i < ctx.state.downspouts.length; i++) {
+      for (let j = i + 1; j < ctx.state.downspouts.length; j++) {
+        const d = Math.hypot(
+          ctx.state.downspouts[i][0] - ctx.state.downspouts[j][0],
+          ctx.state.downspouts[i][1] - ctx.state.downspouts[j][1],
+        )
+        assert(d >= 2.8, `lot ${osmId} (${archId}): duplicate close downspouts (${d.toFixed(2)}m)`)
+      }
+    }
+    // Verify instanced micro-props stay clear of public road asphalt & canopies stay <= 5.4m
+    const posVec = new T.Vector3()
+    const scaleVec = new T.Vector3()
+    const quat = new T.Quaternion()
+    let propCount = 0
+    for (const cell of lotBatch.cells.values()) {
+      for (const [part, list] of cell.pieces) {
+        for (const inst of list) {
+          propCount++
+          inst.model.decompose(posVec, quat, scaleVec)
+          if (part === KIT_PARTS.canopyBlade) {
+            assert(scaleVec.x <= 5.45, `lot ${osmId} (${archId}): oversized canopy blade width ${scaleVec.x.toFixed(2)}m`)
+          }
+          if (
+            part === KIT_PARTS.mailbox ||
+            part === KIT_PARTS.planterBox ||
+            part === KIT_PARTS.bollard ||
+            part === KIT_PARTS.trashBin ||
+            part === KIT_PARTS.acCondenser
+          ) {
+            const hit = map.closest(posVec.x, posVec.z, 0)
+            assert(hit.margin >= 0.5, `lot ${osmId} (${archId}): ${part} encroached road asphalt (margin=${hit.margin.toFixed(2)})`)
+          }
+        }
+      }
+    }
+    if (!archSummary[archId]) archSummary[archId] = { lots: 0, shellTris: 0, litTris: 0, props: 0 }
+    archSummary[archId].lots++
+    archSummary[archId].shellTris += shellTris.length
+    archSummary[archId].litTris += litTris.length
+    archSummary[archId].props += propCount
+  }
+  console.log('Representative Step 2b archetype lot checks PASSED:', archSummary)
+}
+
+// 4. Verify curved cul-de-sac curbs, sloped foothill curbs, sidewalk-clear street furniture,
+//    and commercial parking-lot cart corrals & dumpster enclosures clearances
 const streetAssets = survey(map)
 const samplePoints = [
-  [-150, -90],    // Ayer St spawn
-  [-1226, 332],   // City Hall / Calaveras
-  [-2110, 716],   // Abel Plaza
-  [-1131, 95],    // Milpitas Town Center
-  [49, 38],       // Park Victoria / Ocean Supermarket
-  [1854, 818],    // Seacliff Dr (9.3% foothill slope!)
+  [-150, -90, 'ayer'],        // Ayer St spawn
+  [-1226, 332, 'city-hall'],  // City Hall / Calaveras
+  [-2110, 716, 'abel'],       // Abel Plaza
+  [-1131, 95, 'town-center'], // Milpitas Town Center
+  [49, 38, 'park-victoria'],  // Park Victoria / Ocean Supermarket
+  [1854, 818, 'seacliff'],    // Seacliff Dr (9.3% foothill slope!)
+  [-2474, -3057, 'yampa'],    // Yampa Ct curved cul-de-sac bulb
+  [-1997, -3202, 'rosegarden'], // Rosegarden Ct curved cul-de-sac bulb
+  [-1619, 2900, 'south-main'], // South Main St arterial bench + bike rack
+  [-1735, -563, 'milpitas-blvd'], // N Milpitas Blvd arterial furniture
+  [-2544, -2394, 'dixon-landing'], // Dixon Landing Rd arterial bench + news rack
 ]
 let curbCount = 0
 let hillCurbCount = 0
+let hillSlopedCurbs = 0
+let yampaBulbCurbs = 0
+let rosegardenBulbCurbs = 0
 let hydrantCount = 0
 let utilityCount = 0
+let benchCount = 0
+let bikeRackCount = 0
+let newsRackCount = 0
 let wheelStopCount = 0
 
-for (const [sx, sz] of samplePoints) {
+for (const [sx, sz, tag] of samplePoints) {
   const key = bucket(sx, sz)
   const cellBatch = new Batches(testBatch)
   const decor = { lawns: [], paving: [], shadows: [], lights: [] }
@@ -456,6 +792,9 @@ for (const [sx, sz] of samplePoints) {
     collision: () => false,
   })
   const posVec = new T.Vector3()
+  const pPlus = new T.Vector3()
+  const pMinus = new T.Vector3()
+  const pFwd = new T.Vector3()
   for (const cell of cellBatch.cells.values()) {
     for (const [part, list] of cell.pieces) {
       for (const inst of list) {
@@ -463,21 +802,62 @@ for (const [sx, sz] of samplePoints) {
         const hit = map.closest(posVec.x, posVec.z, 0)
         if (part === KIT_PARTS.curbSegment) {
           curbCount++
-          if (sx === 1854) hillCurbCount++
           assert(hit.margin >= 0.08, `curb encroached road asphalt: margin=${hit.margin} at (${posVec.x},${posVec.z})`)
+          if (tag === 'seacliff') {
+            hillCurbCount++
+            pPlus.set(0.5, 0, 0).applyMatrix4(inst.model)
+            pMinus.set(-0.5, 0, 0).applyMatrix4(inst.model)
+            if (Math.abs(pPlus.y - pMinus.y) > 0.04) hillSlopedCurbs++
+          } else if (tag === 'yampa' && Math.hypot(posVec.x - -2473.6, posVec.z - -3056.8) < 10.5) {
+            yampaBulbCurbs++
+            // Verify local +Z faces inward toward cul-de-sac bulb center
+            pFwd.set(0, 0, 1).applyMatrix4(inst.model).sub(posVec)
+            const toCenterX = -2473.6 - posVec.x
+            const toCenterZ = -3056.8 - posVec.z
+            assert(pFwd.x * toCenterX + pFwd.z * toCenterZ > 0, `Yampa Ct bulb curb not facing inward at (${posVec.x},${posVec.z})`)
+          } else if (tag === 'rosegarden' && Math.hypot(posVec.x - -1996.9, posVec.z - -3202.2) < 10.5) {
+            rosegardenBulbCurbs++
+            pFwd.set(0, 0, 1).applyMatrix4(inst.model).sub(posVec)
+            const toCenterX = -1996.9 - posVec.x
+            const toCenterZ = -3202.2 - posVec.z
+            assert(pFwd.x * toCenterX + pFwd.z * toCenterZ > 0, `Rosegarden Ct bulb curb not facing inward at (${posVec.x},${posVec.z})`)
+          }
         } else if (part === KIT_PARTS.hydrant) {
           hydrantCount++
           assert(hit.margin >= 0.45, `hydrant too close to asphalt: margin=${hit.margin}`)
         } else if (part === KIT_PARTS.utilityBox) {
           utilityCount++
           assert(hit.margin >= 2.1, `utility box encroached pedestrian sidewalk: margin=${hit.margin}`)
+        } else if (
+          part === EXTRA_KIT_PARTS.bench ||
+          part === EXTRA_KIT_PARTS.bikeRack ||
+          part === EXTRA_KIT_PARTS.newsRack
+        ) {
+          if (part === EXTRA_KIT_PARTS.bench) benchCount++
+          else if (part === EXTRA_KIT_PARTS.bikeRack) bikeRackCount++
+          else newsRackCount++
+          assert(
+            hit.margin >= 2.15,
+            `${part} encroached pedestrian sidewalk envelope: margin=${hit.margin.toFixed(2)} at (${posVec.x.toFixed(1)},${posVec.z.toFixed(1)})`,
+          )
+          assert(!map.driveways.contains(posVec.x, posVec.z), `${part} placed inside driveway`)
+          assert(!map.parking?.contains(posVec.x, posVec.z), `${part} placed inside parking lot`)
         }
       }
     }
   }
 }
 
-// Check parking wheel stops on first 20 parking rows
+assert(curbCount > 20, `expected curbs across sample cells, got ${curbCount}`)
+assert(hillCurbCount > 20 && hillSlopedCurbs > 10, `expected sloped curbs on Seacliff Dr foothill cell, got ${hillCurbCount} (${hillSlopedCurbs} pitched)`)
+assert(yampaBulbCurbs >= 8, `expected >=8 curved cul-de-sac curbs on Yampa Ct bulb, got ${yampaBulbCurbs}`)
+assert(rosegardenBulbCurbs >= 8, `expected >=8 curved cul-de-sac curbs on Rosegarden Ct bulb, got ${rosegardenBulbCurbs}`)
+assert(
+  benchCount > 0 && bikeRackCount > 0 && newsRackCount > 0,
+  `expected arterial street furniture across sample cells, got bench=${benchCount}, bikeRack=${bikeRackCount}, newsRack=${newsRackCount}`,
+)
+
+// Check parking wheel stops, cart corrals, dumpster enclosures & protective bollards across ALL parking rows
 const stopBatch = new Batches(testBatch)
 for (const row of (map.parking?.allRows ?? []).slice(0, 20)) {
   const [u, v, yaw, n] = row
@@ -489,7 +869,60 @@ for (const row of (map.parking?.allRows ?? []).slice(0, 20)) {
 for (const cell of stopBatch.cells.values()) {
   wheelStopCount += cell.pieces.get(KIT_PARTS.wheelStop)?.length ?? 0
 }
-assert(curbCount > 20, `expected curbs across sample cells, got ${curbCount}`)
-assert(hillCurbCount > 10, `expected sloped curbs on Seacliff Dr foothill cell, got ${hillCurbCount}`)
 assert(wheelStopCount > 40, `expected parking wheel stops, got ${wheelStopCount}`)
-console.log('Street clutter & wheel-stop safety PASSED:', { curbCount, hillCurbCount, hydrantCount, utilityCount, wheelStopCount })
+
+const parkingBatch = new Batches(testBatch)
+const parkingDecor = { lawns: [], paving: [], shadows: [], lights: [] }
+for (const row of map.parking?.allRows ?? []) {
+  populateParkingRow(row, map, parkingBatch, parkingDecor, () => {}, () => false)
+}
+let cartCorralCount = 0
+let dumpsterCount = 0
+let dumpsterBollardCount = 0
+let minCorralAisle = Infinity
+let minDumpsterAisle = Infinity
+const pkPos = new T.Vector3()
+for (const cell of parkingBatch.cells.values()) {
+  for (const inst of cell.pieces.get(EXTRA_KIT_PARTS.cartCorral) ?? []) {
+    cartCorralCount++
+    pkPos.setFromMatrixPosition(inst.model)
+    for (const seg of map.near(pkPos.x, pkPos.z)) {
+      if (seg.road.deck || !seg.road.parking) continue
+      const clear = segDist(seg, pkPos.x, pkPos.z) - seg.road.width * 0.5
+      if (clear < minCorralAisle) minCorralAisle = clear
+      assert(clear >= 2.2, `cart corral too close to parking aisle: ${clear.toFixed(2)}m at (${pkPos.x.toFixed(1)},${pkPos.z.toFixed(1)})`)
+    }
+  }
+  for (const inst of cell.pieces.get(EXTRA_KIT_PARTS.dumpsterEnclosure) ?? []) {
+    dumpsterCount++
+    pkPos.setFromMatrixPosition(inst.model)
+    for (const seg of map.near(pkPos.x, pkPos.z)) {
+      if (seg.road.deck || !seg.road.parking) continue
+      const clear = segDist(seg, pkPos.x, pkPos.z) - seg.road.width * 0.5
+      if (clear < minDumpsterAisle) minDumpsterAisle = clear
+      assert(clear >= 2.2, `dumpster enclosure too close to parking aisle: ${clear.toFixed(2)}m at (${pkPos.x.toFixed(1)},${pkPos.z.toFixed(1)})`)
+    }
+  }
+  dumpsterBollardCount += cell.pieces.get(KIT_PARTS.bollard)?.length ?? 0
+}
+assert(cartCorralCount >= 300, `expected >=300 parking cart corrals, got ${cartCorralCount}`)
+assert(dumpsterCount >= 80, `expected >=80 parking dumpster enclosures, got ${dumpsterCount}`)
+assert(dumpsterBollardCount === dumpsterCount * 2, `expected 2 flanking bollards per dumpster enclosure, got ${dumpsterBollardCount} vs ${dumpsterCount}`)
+console.log('Street clutter, cul-de-sac curbs, furniture & parking-lot clutter safety PASSED:', {
+  curbCount,
+  hillCurbCount,
+  hillSlopedCurbs,
+  yampaBulbCurbs,
+  rosegardenBulbCurbs,
+  hydrantCount,
+  utilityCount,
+  benchCount,
+  bikeRackCount,
+  newsRackCount,
+  wheelStopCount,
+  cartCorralCount,
+  minCorralAisle: +minCorralAisle.toFixed(2),
+  dumpsterCount,
+  minDumpsterAisle: +minDumpsterAisle.toFixed(2),
+  dumpsterBollardCount,
+})

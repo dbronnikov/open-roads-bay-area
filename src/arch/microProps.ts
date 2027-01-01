@@ -8,6 +8,20 @@ import {
 } from '../lookdev.ts'
 import { KIT_PARTS } from './contract.ts'
 
+/**
+ * Step 2b street-furniture & commercial parking-lot instanced kit part keys.
+ * Additive companion to the frozen 19-entry KIT_PARTS in contract.ts.
+ */
+export const EXTRA_KIT_PARTS = {
+  bench: 'kitBench',
+  bikeRack: 'kitBikeRack',
+  newsRack: 'kitNewsRack',
+  cartCorral: 'kitCartCorral',
+  dumpsterEnclosure: 'kitDumpsterEnclosure',
+} as const
+
+export type ExtraKitPartKey = (typeof EXTRA_KIT_PARTS)[keyof typeof EXTRA_KIT_PARTS]
+
 type V3 = [number, number, number]
 
 /**
@@ -498,6 +512,344 @@ function buildGableVent(): T.BufferGeometry {
   return b.build()
 }
 
+/** Slatted California transit / street bench: base y=0, top y=1, seat faces +Z. */
+function buildBench(): T.BufferGeometry {
+  const b = new KitBuilder()
+  const frameSide: [number, number, number] = [0.24, 0.26, 0.3]
+  const frameTop: [number, number, number] = [0.3, 0.32, 0.36]
+  const frameLow: [number, number, number] = [0.18, 0.2, 0.24]
+  // Twin cast-iron / dark-steel end leg & armrest frames (sunk below y=0 for sloped verges)
+  for (const sx of [-0.43, 0.43]) {
+    b.box(sx - 0.032, -0.1, -0.34, sx + 0.032, 0.48, 0.42, {
+      side: frameSide,
+      sideLow: frameLow,
+      top: frameTop,
+      skipBottom: true,
+    })
+    b.box(sx - 0.032, 0.48, -0.46, sx + 0.032, 0.96, -0.33, {
+      side: frameSide,
+      sideLow: frameLow,
+      top: frameTop,
+      skipBottom: true,
+    })
+    b.box(sx - 0.038, 0.65, -0.35, sx + 0.038, 0.73, 0.36, {
+      side: frameSide,
+      sideLow: frameLow,
+      top: frameTop,
+      bottom: frameLow,
+    })
+  }
+  // 3 horizontal seat slats (multiply with instanceColor for redwood/cedar/slate finishes)
+  for (const [z0, z1, tint] of [
+    [-0.24, -0.04, 0.92],
+    [0.01, 0.21, 0.96],
+    [0.26, 0.46, 0.99],
+  ] as const) {
+    b.box(-0.49, 0.46, z0, 0.49, 0.54, z1, {
+      side: tint * 0.92,
+      sideLow: tint * 0.78,
+      top: tint,
+      skipBottom: true,
+    })
+  }
+  // 2 horizontal backrest slats facing +Z
+  for (const [y0, y1, z0, z1, tint] of [
+    [0.62, 0.77, -0.39, -0.31, 0.93],
+    [0.82, 0.98, -0.43, -0.35, 0.98],
+  ] as const) {
+    b.box(-0.49, y0, z0, 0.49, y1, z1, {
+      side: tint * 0.9,
+      sideLow: tint * 0.78,
+      front: tint,
+      back: tint * 0.84,
+      top: tint,
+      bottom: tint * 0.55,
+    })
+  }
+  return b.build()
+}
+
+/** 3-loop California inverted-U commercial steel bike rack: base y=0, top y=1. */
+function buildBikeRack(): T.BufferGeometry {
+  const b = new KitBuilder()
+  // Twin bolted longitudinal steel base rails (sunk slightly below grade)
+  for (const sz of [-0.38, 0.38]) {
+    b.box(-0.49, -0.08, sz - 0.08, 0.49, 0.07, sz + 0.08, {
+      side: 0.72,
+      sideLow: 0.58,
+      top: 0.82,
+      skipBottom: true,
+    })
+  }
+  // 3 inverted-U tubular steel hoops along X (uprights meet base rail & top bar cleanly without coplanar overlap)
+  for (const hx of [-0.36, 0, 0.36]) {
+    b.box(hx - 0.042, 0.07, -0.41, hx + 0.042, 0.88, -0.31, {
+      side: 0.92,
+      sideLow: 0.78,
+      top: 0.98,
+      skipBottom: true,
+    })
+    b.box(hx - 0.042, 0.07, 0.31, hx + 0.042, 0.88, 0.41, {
+      side: 0.92,
+      sideLow: 0.78,
+      top: 0.98,
+      skipBottom: true,
+    })
+    b.box(hx - 0.044, 0.88, -0.41, hx + 0.044, 1.0, 0.41, {
+      side: 0.94,
+      sideLow: 0.84,
+      top: 1.0,
+      bottom: 0.54,
+    })
+  }
+  return b.build()
+}
+
+/** Dual-bay California sidewalk newspaper / publication dispenser rack: base y=0, front +Z. */
+function buildNewsRack(): T.BufferGeometry {
+  const b = new KitBuilder()
+  const darkBase: [number, number, number] = [0.16, 0.17, 0.2]
+  const darkLow: [number, number, number] = [0.12, 0.13, 0.15]
+  const darkTop: [number, number, number] = [0.22, 0.23, 0.27]
+  const bezelCol: [number, number, number] = [0.1, 0.11, 0.13]
+  const windowFront: [number, number, number] = [1.0, 1.0, 0.98]
+  const windowLow: [number, number, number] = [0.94, 0.94, 0.92]
+  const windowSide: [number, number, number] = [0.88, 0.88, 0.86]
+  const handleFront: [number, number, number] = [0.95, 0.96, 0.99]
+  const handleLow: [number, number, number] = [0.82, 0.84, 0.88]
+  // Concrete/steel bolted curb plinth (10 tris)
+  b.box(-0.5, -0.1, -0.44, 0.5, 0.09, 0.44, {
+    side: darkBase,
+    sideLow: darkLow,
+    top: darkTop,
+    skipBottom: true,
+  })
+  // Twin side-by-side dispenser bays (64 tris each -> 138 tris total, <= 140)
+  for (const [cx, tint] of [
+    [-0.255, [0.4, 0.4, 0.42] as [number, number, number]],
+    [0.255, [0.29, 0.33, 0.37] as [number, number, number]],
+  ] as const) {
+    // Steel pedestal riser
+    b.box(cx - 0.14, 0.09, -0.28, cx + 0.14, 0.33, 0.28, {
+      side: darkBase,
+      sideLow: darkLow,
+      top: darkTop,
+      skipBottom: true,
+    })
+    // Main sheet-metal dispenser cabinet (mid-dark vertex tint so bright front window & handle pop clearly)
+    b.box(cx - 0.22, 0.33, -0.42, cx + 0.22, 0.93, 0.42, {
+      side: [tint[0] * 0.92, tint[1] * 0.92, tint[2] * 0.92],
+      sideLow: [tint[0] * 0.76, tint[1] * 0.76, tint[2] * 0.76],
+      front: tint,
+      top: [tint[0] * 1.05, tint[1] * 1.05, tint[2] * 1.05],
+      bottom: [tint[0] * 0.5, tint[1] * 0.5, tint[2] * 0.5],
+    })
+    // Overhanging rain-shedding lid hood (starts cleanly at y = 0.93)
+    b.box(cx - 0.235, 0.93, -0.45, cx + 0.235, 1.0, 0.46, {
+      side: [tint[0] * 0.88, tint[1] * 0.88, tint[2] * 0.88],
+      sideLow: [tint[0] * 0.74, tint[1] * 0.74, tint[2] * 0.74],
+      front: [tint[0] * 0.96, tint[1] * 0.96, tint[2] * 0.96],
+      top: [tint[0] * 1.08, tint[1] * 1.08, tint[2] * 1.08],
+      bottom: [tint[0] * 0.46, tint[1] * 0.46, tint[2] * 0.46],
+    })
+    // Dark rubber gasket bezel framing the paper display window (+Z)
+    b.box(cx - 0.175, 0.5, 0.42, cx + 0.175, 0.86, 0.448, {
+      side: bezelCol,
+      sideLow: [0.07, 0.08, 0.1],
+      front: bezelCol,
+      top: [0.15, 0.16, 0.19],
+      bottom: [0.06, 0.07, 0.08],
+      skipBack: true,
+    })
+    // Bright glazed newsprint display window pane proud of dark bezel (+Z)
+    b.box(cx - 0.142, 0.535, 0.448, cx + 0.142, 0.825, 0.472, {
+      side: windowSide,
+      sideLow: windowLow,
+      front: windowFront,
+      top: windowFront,
+      bottom: [0.76, 0.76, 0.74],
+      skipBack: true,
+    })
+    // Crisp metallic pull handle / coin-latch bar below window (+Z)
+    b.box(cx - 0.125, 0.4, 0.42, cx + 0.125, 0.455, 0.482, {
+      side: handleLow,
+      sideLow: handleLow,
+      front: handleFront,
+      top: handleFront,
+      bottom: [0.54, 0.56, 0.6],
+      skipBack: true,
+    })
+  }
+  return b.build()
+}
+
+/** Commercial shopping-center steel shopping-cart corral: base y=0, open mouth +Z, sign mast -Z. */
+function buildCartCorral(low = false): T.BufferGeometry {
+  const b = new KitBuilder()
+  const steel: [number, number, number] = [0.84, 0.86, 0.9]
+  const steelLow: [number, number, number] = [0.68, 0.7, 0.74]
+  const steelTop: [number, number, number] = [0.94, 0.95, 0.98]
+  if (low) {
+    // Simplified LOD silhouette (52 tris): twin side bumper rails + rear cross-rail & sign mast/header
+    for (const sx of [-0.46, 0.46]) {
+      b.box(sx - 0.035, -0.04, -0.49, sx + 0.035, 0.4, 0.49, {
+        side: steel,
+        sideLow: steelLow,
+        top: steelTop,
+        skipBottom: true,
+      })
+    }
+    b.box(-0.425, 0.16, -0.482, 0.425, 0.38, -0.438, {
+      side: steel,
+      sideLow: steelLow,
+      top: steelTop,
+      skipBottom: true,
+    })
+    b.box(-0.04, -0.04, -0.49, 0.04, 0.8, -0.43, {
+      side: steel,
+      sideLow: steelLow,
+      top: steelTop,
+      skipBottom: true,
+    })
+    b.box(-0.32, 0.8, -0.5, 0.32, 1.0, -0.42, {
+      side: 0.92,
+      front: 1.0,
+      back: 0.96,
+      top: 0.98,
+      bottom: 0.56,
+    })
+    return b.build()
+  }
+  // Full detail (132 tris): steel tubular perimeter rails, branded bumper bands, sign mast, nested carts
+  for (const sx of [-0.46, 0.46]) {
+    // Upper galvanized guard rail
+    b.box(sx - 0.03, 0.35, -0.49, sx + 0.03, 0.4, 0.49, {
+      side: steel,
+      sideLow: steelLow,
+      top: steelTop,
+      bottom: [0.54, 0.56, 0.6],
+    })
+    // Mid branded retail accent bumper rail (multiplies cleanly with instanceColor)
+    b.box(sx - 0.034, 0.18, -0.472, sx + 0.034, 0.27, 0.472, {
+      side: 0.94,
+      sideLow: 0.82,
+      top: 1.0,
+      bottom: 0.58,
+    })
+    // Front & rear upright tubular posts (sunk below grade for sloped lot tolerance)
+    for (const sz of [-0.46, 0.46]) {
+      b.box(sx - 0.038, -0.06, sz - 0.02, sx + 0.038, 0.42, sz + 0.02, {
+        side: steel,
+        sideLow: steelLow,
+        top: steelTop,
+        skipBottom: true,
+      })
+    }
+  }
+  // Rear horizontal cross-rail (trimmed to inner post faces & inset in Z inside mast to prevent coplanar overlap)
+  b.box(-0.422, 0.34, -0.478, 0.422, 0.39, -0.442, {
+    side: steel,
+    sideLow: steelLow,
+    top: steelTop,
+    bottom: [0.54, 0.56, 0.6],
+  })
+  // Tall center sign mast at rear (-Z)
+  b.box(-0.034, -0.06, -0.488, 0.034, 0.8, -0.432, {
+    side: steel,
+    sideLow: steelLow,
+    top: steelTop,
+    skipBottom: true,
+  })
+  // Double-sided overhead retail cart-return header sign
+  b.box(-0.32, 0.8, -0.5, 0.32, 1.0, -0.42, {
+    side: 0.92,
+    sideLow: 0.84,
+    front: 1.0,
+    back: 0.96,
+    top: 0.98,
+    bottom: 0.56,
+  })
+  // Nested shopping-cart stack silhouette tucked cleanly inside bay
+  b.box(-0.28, 0.06, -0.38, 0.28, 0.36, 0.14, {
+    side: [0.64, 0.67, 0.72],
+    sideLow: [0.34, 0.36, 0.42],
+    front: [0.7, 0.73, 0.78],
+    top: [0.78, 0.81, 0.86],
+    skipBottom: true,
+  })
+  return b.build()
+}
+
+/** Screened California CMU masonry & wood-gate dumpster enclosure: base y=0, gates face +Z. */
+function buildDumpsterEnclosure(low = false): T.BufferGeometry {
+  const b = new KitBuilder()
+  const padSide: [number, number, number] = [0.76, 0.75, 0.72]
+  const padTop: [number, number, number] = [0.84, 0.83, 0.8]
+  const capSide: [number, number, number] = [0.9, 0.89, 0.86]
+  const capTop: [number, number, number] = [0.98, 0.97, 0.95]
+  // Concrete slab apron pad (sunk below grade for sloped parking corners)
+  b.box(-0.5, -0.1, -0.5, 0.5, 0.04, 0.5, {
+    side: padSide,
+    sideLow: [0.62, 0.61, 0.59],
+    top: padTop,
+    skipBottom: true,
+  })
+  if (low) {
+    // Simplified LOD silhouette (30 tris)
+    b.box(-0.48, 0.04, -0.48, 0.48, 0.94, 0.46, {
+      side: 0.92,
+      sideLow: 0.78,
+      front: [0.5, 0.38, 0.28],
+      top: [0.34, 0.38, 0.34],
+      skipBottom: true,
+    })
+    b.box(-0.5, 0.94, -0.5, 0.5, 1.0, 0.48, {
+      side: capSide,
+      sideLow: [0.78, 0.77, 0.74],
+      top: capTop,
+      skipBottom: true,
+    })
+    return b.build()
+  }
+  // 3-sided CMU masonry screen walls (left, right, rear)
+  b.box(-0.48, 0.04, -0.48, -0.37, 0.94, 0.46, { side: 0.93, sideLow: 0.78, top: 0.96, skipBottom: true })
+  b.box(0.37, 0.04, -0.48, 0.48, 0.94, 0.46, { side: 0.93, sideLow: 0.78, top: 0.96, skipBottom: true })
+  b.box(-0.37, 0.04, -0.48, 0.37, 0.94, -0.38, { side: 0.93, sideLow: 0.78, top: 0.96, skipBottom: true })
+  // Projecting precast concrete coping cap along top of the 3 walls
+  b.box(-0.5, 0.94, -0.5, -0.35, 1.0, 0.48, { side: capSide, sideLow: [0.8, 0.79, 0.76], top: capTop, skipBottom: true })
+  b.box(0.35, 0.94, -0.5, 0.5, 1.0, 0.48, { side: capSide, sideLow: [0.8, 0.79, 0.76], top: capTop, skipBottom: true })
+  b.box(-0.35, 0.94, -0.5, 0.35, 1.0, -0.36, { side: capSide, sideLow: [0.8, 0.79, 0.76], top: capTop, skipBottom: true })
+  // Twin recessed cedar/redwood slatted front service gates (+Z) with center seam reveal
+  const woodFront: [number, number, number] = [0.54, 0.4, 0.29]
+  const woodSide: [number, number, number] = [0.46, 0.34, 0.25]
+  const woodLow: [number, number, number] = [0.36, 0.26, 0.19]
+  const woodTop: [number, number, number] = [0.58, 0.44, 0.32]
+  b.box(-0.36, 0.08, 0.39, -0.015, 0.89, 0.44, {
+    side: woodSide,
+    sideLow: woodLow,
+    front: woodFront,
+    back: woodSide,
+    top: woodTop,
+    skipBottom: true,
+  })
+  b.box(0.015, 0.08, 0.39, 0.36, 0.89, 0.44, {
+    side: woodSide,
+    sideLow: woodLow,
+    front: woodFront,
+    back: woodSide,
+    top: woodTop,
+    skipBottom: true,
+  })
+  // Dark commercial steel bin silhouette seated inside the masonry enclosure
+  b.box(-0.3, 0.06, -0.3, 0.3, 0.76, 0.28, {
+    side: [0.24, 0.36, 0.29],
+    sideLow: [0.16, 0.24, 0.2],
+    top: [0.16, 0.18, 0.21],
+    skipBottom: true,
+  })
+  return b.build()
+}
+
 // ---------------------------------------------------------------------------
 // Shared Material & Registration Singleton
 // ---------------------------------------------------------------------------
@@ -539,6 +891,14 @@ function getKitAssets(): KitAssets {
       [KIT_PARTS.downspout]: { geo: buildDownspout() },
       [KIT_PARTS.planterBox]: { geo: buildPlanterBox() },
       [KIT_PARTS.gableVent]: { geo: buildGableVent() },
+      [EXTRA_KIT_PARTS.bench]: { geo: buildBench() },
+      [EXTRA_KIT_PARTS.bikeRack]: { geo: buildBikeRack() },
+      [EXTRA_KIT_PARTS.newsRack]: { geo: buildNewsRack() },
+      [EXTRA_KIT_PARTS.cartCorral]: { geo: buildCartCorral(false), lowGeo: buildCartCorral(true) },
+      [EXTRA_KIT_PARTS.dumpsterEnclosure]: {
+        geo: buildDumpsterEnclosure(false),
+        lowGeo: buildDumpsterEnclosure(true),
+      },
     },
   }
   return cachedAssets
@@ -549,7 +909,7 @@ function getKitAssets(): KitAssets {
  * material, shadow policy, and distance LOD contract onto a Batches instance.
  */
 export function registerMicroPropKit(batch: Batches): void {
-  if (batch.parts.has(KIT_PARTS.hvacRtu)) return
+  if (batch.parts.has(KIT_PARTS.hvacRtu) && batch.parts.has(EXTRA_KIT_PARTS.bench)) return
   const { archMat, metalMat, awningMat, signGlowMat, geos } = getKitAssets()
 
   batch.registerPart(KIT_PARTS.awningSlope, {
@@ -746,6 +1106,60 @@ export function registerMicroPropKit(batch: Batches): void {
     castShadow: false,
     receiveShadow: true,
     tier: 'micro',
+  })
+
+  batch.registerPart(EXTRA_KIT_PARTS.bench, {
+    geo: geos[EXTRA_KIT_PARTS.bench].geo,
+    mat: archMat,
+    cullDistance: 155,
+    mobileCullDistance: 100,
+    castShadow: true,
+    receiveShadow: true,
+    tier: 'micro',
+  })
+
+  batch.registerPart(EXTRA_KIT_PARTS.bikeRack, {
+    geo: geos[EXTRA_KIT_PARTS.bikeRack].geo,
+    mat: metalMat,
+    cullDistance: 135,
+    mobileCullDistance: 88,
+    castShadow: true,
+    receiveShadow: true,
+    tier: 'micro',
+  })
+
+  batch.registerPart(EXTRA_KIT_PARTS.newsRack, {
+    geo: geos[EXTRA_KIT_PARTS.newsRack].geo,
+    mat: metalMat,
+    cullDistance: 145,
+    mobileCullDistance: 95,
+    castShadow: true,
+    receiveShadow: true,
+    tier: 'micro',
+  })
+
+  batch.registerPart(EXTRA_KIT_PARTS.cartCorral, {
+    geo: geos[EXTRA_KIT_PARTS.cartCorral].geo,
+    lowGeo: geos[EXTRA_KIT_PARTS.cartCorral].lowGeo,
+    mat: metalMat,
+    lodDistance: 125,
+    cullDistance: 215,
+    mobileCullDistance: 145,
+    castShadow: true,
+    receiveShadow: true,
+    tier: 'detail',
+  })
+
+  batch.registerPart(EXTRA_KIT_PARTS.dumpsterEnclosure, {
+    geo: geos[EXTRA_KIT_PARTS.dumpsterEnclosure].geo,
+    lowGeo: geos[EXTRA_KIT_PARTS.dumpsterEnclosure].lowGeo,
+    mat: archMat,
+    lodDistance: 135,
+    cullDistance: 245,
+    mobileCullDistance: 165,
+    castShadow: true,
+    receiveShadow: true,
+    tier: 'detail',
   })
 }
 
@@ -1037,4 +1451,79 @@ export function placeGableVent(
   color = '#dfd4c6',
 ) {
   batch.shape(KIT_PARTS.gableVent, x, y, z, w, h, 0.11, color, yaw)
+}
+
+/** Place a slatted California transit / street bench facing +Z (toward street/sidewalk). */
+export function placeBench(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  color = '#9c6c4a',
+  w = 1.78,
+  h = 0.84,
+  d = 0.62,
+) {
+  batch.shape(EXTRA_KIT_PARTS.bench, x, y, z, w, h, d, color, yaw)
+}
+
+/** Place a 3-loop inverted-U commercial steel bike rack parallel to local X. */
+export function placeBikeRack(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  color = '#5e6874',
+  w = 1.68,
+  h = 0.82,
+  d = 0.56,
+) {
+  batch.shape(EXTRA_KIT_PARTS.bikeRack, x, y, z, w, h, d, color, yaw)
+}
+
+/** Place a dual-bay California sidewalk newspaper / publication dispenser rack facing +Z. */
+export function placeNewsRack(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  color = '#98bddb',
+  w = 1.04,
+  h = 1.16,
+  d = 0.46,
+) {
+  batch.shape(EXTRA_KIT_PARTS.newsRack, x, y, z, w, h, d, color, yaw)
+}
+
+/** Place a shopping-center steel shopping-cart corral (open return mouth faces +Z). */
+export function placeCartCorral(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  color = '#b83c48',
+  w = 1.92,
+  h = 2.42,
+  d = 3.92,
+) {
+  batch.shape(EXTRA_KIT_PARTS.cartCorral, x, y, z, w, h, d, color, yaw)
+}
+
+/** Place a screened CMU masonry & wood-gate parking-lot dumpster enclosure (gates face +Z). */
+export function placeDumpsterEnclosure(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  color = '#b5a896',
+  w = 2.34,
+  h = 1.98,
+  d = 3.55,
+) {
+  batch.shape(EXTRA_KIT_PARTS.dumpsterEnclosure, x, y, z, w, h, d, color, yaw)
 }

@@ -1,18 +1,17 @@
 # Open Roads: Bay Area — Playtest Card
 
 ## Run It
-`npm run dev` (append `?daylight`, `?night`, `?weather=wet|rain`, `?building=1137095336` for suburban ranch, `?building=314942708` for strip-retail plaza, or `?building=1137090659` for sloped foothill curbs)
+`npm run dev` (append `?daylight`, `?night`, `?weather=wet|rain`, `?building=39041662` tilt-up industrial, `?building=1041577151` garden apartments, `?building=642009803` civic school, `?building=1137119602` church sanctuary, `?building=1137095336` ranch, or `?building=314942708` strip retail)
 
 ## What's New
-- Shared procedural architectural grammar, PBR material/instancing/LOD contract (`Batches.updateLOD` + `shapeOriented`), and 19-part instanced micro-prop kit (Z-fight-free recessed 3D windows, closed-cap stepped parapets, proportional awnings & modular metal canopies, rooftop HVAC RTUs & vents, backlit fascia/blade signage, grade-pitched 3D street curbs, parking wheel stops, bollards, hydrants, sidewalk-clear PG&E cabinets, mailboxes, planters, trash bins, downspouts).
-- Pilot Archetype 1 (`california-ranch`, ~14.7k homes): recessed windows with mullions/shades/shutters, sculpted garage portals with coach lanterns, porch planters, gable & roof vents, deduplicated corner downspouts, rear/side AC units, and curbside mailboxes.
-- Pilot Archetype 2 (`strip-retail`, ~800 commercial/plaza lots): geometrically matched front pediments with closed end-caps, LiDAR-sampled rooftop HVAC clusters, unified pilaster/wainscot bays (with clean rear service-door cutouts), proportional canopies & sign cabinets, and door-clear storefront micro-clutter.
-- Frozen Step 2b-ready archetype registry (`src/arch/contract.ts`, `src/arch/registry.ts`), office-suite ground-floor parity, and strengthened automated contract audit (`scripts/arch-check.mjs` wired into `npm test`).
+- **All 6 Milpitas architectural archetypes specialized** (`src/arch/registry.ts`, zero fallback usage across 16,404 buildings): added `tilt-up-industrial` (365 lots: precast panels/pilasters, ribbon glazing, pediment crowns, rooftop RTUs, rear roll-up loading docks with rubber bumpers & bollards), `garden-apartments` (148 lots: projecting multi-story balconies, patio sliders, glazed lobby portals, stucco piers), `civic-campus` (166 lots: low-eave schools & church/temple sanctuaries with colonnades, sun-visors & entry portals), and `mobile-home` (254 lots: split skirting, retro sloped window awnings, entry porches & curbside mailboxes).
+- **Curved curbs & street/parking micro-clutter** (`microProps.ts`, `streetClutter.ts`, `parkingScene.ts`): 5 new instanced/LOD kit parts (`kitBench`, `kitBikeRack`, `kitNewsRack`, `kitCartCorral`, `kitDumpsterEnclosure`), smooth curved bend & cul-de-sac 3D curbs (Yampa Ct, Rosegarden Ct, Seacliff Dr), sidewalk-clear arterial furniture, and 425 cart corrals + 119 screened CMU dumpster enclosures across Milpitas parking lots.
+- **Verification**: `npm run build` + all 11 `npm test` suites (incl. extended `scripts/arch-check.mjs`), 26/26 Step 2b 1440×900 visual QA renders, 7/7 collision-free drive checks (`0 bumps / 0 resets`), and mobile telemetry (`173–237` draw calls, `530k–725k` tris).
 
 ## Visual Proof
-- `/Users/dbronnik/projects/milpitas/verification/step2a-arch/daylight-ranch.png`, `daylight-spawn.png`, `daylight-retail-abel.png`, `dusk-retail-town.png`, `daylight-rooftops-abel.png`
-- `/Users/dbronnik/projects/milpitas/verification/step2a-review-fixed/hill-seacliff.png`, `office-hpe.png`, `fallback-industrial.png`, `center-crescent.png`
+- `/Users/dbronnik/projects/milpitas/verification/step2b-arch/`: `daylight-industrial-front.png`, `daylight-industrial-docks.png`, `dusk-apartments-balconies.png`, `daylight-apartments-entry.png`, `daylight-civic-school.png`, `daylight-civic-church.png`, `daylight-mobile-home.png`, `daylight-mobile-home-entry.png`
+- Curbs, furniture & parking: `daylight-curbs-yampa.png`, `daylight-curbs-rosegarden.png`, `daylight-furniture-south-main.png`, `daylight-furniture-dixon.png`, `daylight-parking-clutter.png` (`telemetry.json` alongside)
 
 ## Rough Edges
-- Remaining 4 archetype slots (`tilt-up-industrial`, `garden-apartments`, `civic-campus`, `mobile-home`) run on the aligned Step 2a base fallback grammar pending dedicated Step 2b specialized modules.
-- Legacy `smoke:commerce` / `smoke:parking` scripts retain pre-existing sim-handling launch-distance drift; dense residential Lacey Drive renders ~1.09M tris desktop / ~861k mobile.
+- Pre-existing async district-load race in `scenery.ts` / `dixonRestaurant.ts` can occasionally fire when cold-loading a deep-link directly inside `west-northwest` before `core-landmarks` finishes registering shared display textures (normal driving/navigation into northwest Milpitas is unaffected).
+- Legacy `smoke:commerce` / `smoke:parking` scripts retain pre-existing sim-handling launch-distance drift; dense Amalfi Loop multi-story apartments peak at ~1.22M tris desktop (~725k tris mobile).

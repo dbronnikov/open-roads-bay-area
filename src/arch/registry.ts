@@ -1,8 +1,11 @@
 import type { Lot } from '../map.ts'
 import type { ArchetypeId, BuildingArchetype, BuildingMetrics } from './contract.ts'
-import { createBaseFallbackArchetype } from './archetypes/baseFallback.ts'
 import { californiaRanchArchetype } from './archetypes/californiaRanch.ts'
+import { civicCampusArchetype } from './archetypes/civicCampus.ts'
+import { gardenApartmentsArchetype } from './archetypes/gardenApartments.ts'
+import { mobileHomeArchetype } from './archetypes/mobileHome.ts'
 import { stripRetailArchetype } from './archetypes/stripRetail.ts'
+import { tiltUpIndustrialArchetype } from './archetypes/tiltUpIndustrial.ts'
 
 const CIVIC_TYPES = new Set([
   'school',
@@ -24,11 +27,11 @@ const registry = new Map<ArchetypeId, BuildingArchetype>([
   // Step 2a Cohesive Pilot Archetypes
   ['california-ranch', californiaRanchArchetype],
   ['strip-retail', stripRetailArchetype],
-  // Step 2b Swappable Slots (backed by shared base grammar until specialized modules register)
-  ['tilt-up-industrial', createBaseFallbackArchetype('tilt-up-industrial')],
-  ['garden-apartments', createBaseFallbackArchetype('garden-apartments')],
-  ['civic-campus', createBaseFallbackArchetype('civic-campus')],
-  ['mobile-home', createBaseFallbackArchetype('mobile-home')],
+  // Step 2b Specialized California Archetypes
+  ['tilt-up-industrial', tiltUpIndustrialArchetype],
+  ['garden-apartments', gardenApartmentsArchetype],
+  ['civic-campus', civicCampusArchetype],
+  ['mobile-home', mobileHomeArchetype],
 ])
 
 /**
