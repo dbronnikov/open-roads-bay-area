@@ -1,5 +1,5 @@
-// E Calaveras at Park Victoria. Measurements are local metres. The location
-// pins are game UI. Only separately evidenced faces receive physical artwork.
+// E Calaveras at Park Victoria. Measurements are local metres. Only separately
+// evidenced faces receive physical artwork.
 import * as T from 'three'
 import type { Batches } from './batch'
 import { footprint } from './businessEvidence'
@@ -138,7 +138,6 @@ function globe(batch: Batches, map: Terrain, station: Station, block: Block) {
     new T.MeshLambertMaterial({color: '#ff531d', emissive: '#ff531d', emissiveIntensity: 0.58}),
   )
   f.attach(ball, 0, 6.19, 0)
-  locationPin(batch, '76', x, map.height(x, z) + 7.72, z)
 }
 
 // Use the same instanced parts as the generic pump hardware. The two
@@ -191,77 +190,6 @@ export function cornerRoof(batch: Batches, c: Canopy, y: number, side: Corner) {
   }
 }
 
-// A map pin is intentionally screen-facing, offset above the measured cabinet.
-// The March 2026 sign permit establishes Marathon, not the artwork on any face.
-function locationPin(
-  batch: Batches,
-  title: 'Marathon' | 'Ocean Supermarket' | '76',
-  x: number,
-  y: number,
-  z: number,
-) {
-  const width = title === 'Marathon' ? 572 : title === '76' ? 257 : 968
-  const texture = surface(width, 160, (g) => {
-    g.fillStyle = 'rgba(15,29,43,.94)'
-    g.strokeStyle = '#d0e5e1'
-    g.lineWidth = 4
-    g.beginPath()
-    g.roundRect(4, 4, width - 8, 123, 40)
-    g.fill()
-    g.stroke()
-    g.fillStyle = '#ffcd72'
-    g.beginPath()
-    g.moveTo(width / 2 - 22, 132)
-    g.lineTo(width / 2, 158)
-    g.lineTo(width / 2 + 22, 132)
-    g.fill()
-    g.fill(new Path2D('M67 103C59 91 35 69 35 50A32 32 0 1 1 99 50C99 69 75 91 67 103Z'))
-    g.fillStyle = '#15232d'
-    g.beginPath()
-    g.arc(67, 50, 13, 0, Math.PI * 2)
-    g.fill()
-    g.fillStyle = '#fff'
-    g.font = '700 90px Barlow,Arial,sans-serif'
-    g.textBaseline = 'middle'
-    g.fillText(title, 121, 65, width - 156)
-  })
-  const mat = new T.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthWrite: false,
-    sizeAttenuation: false,
-    fog: false,
-  })
-  const pin = new T.Sprite(mat)
-  pin.position.set(x, y, z)
-  pin.center.set(0.5, 0)
-  pin.onBeforeRender = (_renderer, _scene, camera) => {
-    // Keep the long market name clear of the touch controls on the approach.
-    const compact = window.innerHeight < 550
-    const h = compact ? 0.055 : 0.042
-    pin.scale.set(Math.min((h * width) / 160, compact ? 0.239 : 0.255), h, 1)
-    pin.updateMatrixWorld()
-    const r = pin.position.distanceTo(camera.position)
-    const smooth = T.MathUtils.smoothstep
-    // Keep the observed market entrance legible up close.
-    let fade = title === 'Ocean Supermarket' ? smooth(r, 43, 67) : 1
-    // Looking east, the near globe passes directly across the market.
-    // Fade the whole UI label through that sightline instead of clipping words.
-    if (title === 'Ocean Supermarket' && camera.position.x < -6.04) {
-      const dx = -6.04 - camera.position.x,
-        dz = 14.54 - camera.position.z
-      const separation = Math.abs(dx * (z - camera.position.z) - dz * (x - camera.position.x))
-      fade *= smooth(separation / Math.max(1, Math.hypot(dx, dz) * r), 0.075, 0.125)
-    }
-    mat.opacity =
-      fade *
-      smooth(r, 6, 12) *
-      (1 - smooth(r, title === 'Ocean Supermarket' ? 141 : 103, title === 'Ocean Supermarket' ? 176 : 139))
-  }
-  pin.userData.release = () => texture.dispose()
-  batch.attach(pin)
-}
-
 function northSite(batch: Batches, map: Terrain, s: Station, block: Block) {
   const [x, z, a] = s.pylon,
     y = map.height(x, z)
@@ -276,7 +204,6 @@ function northSite(batch: Batches, map: Terrain, s: Station, block: Block) {
     for (const h of [4.81, 5.21, 5.61]) pole('box', 0.35, h, k * 0.46, 2.24, 0.33, 0.05, '#20212a')
   }
   block(x, z, 0.92, 0.92, a)
-  locationPin(batch, 'Marathon', x, y + 7.96, z)
   const shop = batch.frame(22.33, map.height(15.76, -55.97), -48.075, Math.atan2(-15.79, 13.14))
   shop('box', 0, 4.83, -5.81, 20.43, 0.89, 11.6, '#c9bba2')
   shop('box', 0, 5.34, -5.81, 20.64, 0.18, 11.81, white)
@@ -381,7 +308,6 @@ function ocean(batch: Batches, map: Terrain, lots: Lots, decor: Flat, block: Blo
     add('box', 1 + i * 1.023, tall ? 5.18 : 4.46, 2.14, 0.063, tall ? 2.52 : 1.14, 0.073, white)
   }
   if (!oceanTenant(lots)) return
-  locationPin(batch, 'Ocean Supermarket', 80.6, map.height(80.6, 27) + 11.2, 27)
   plane(batch, 'pvOcean', oceanInk())
   f.face('pvOcean', 1, 5.257, 2.192, 12.92, 2.53, '#4b3541')
   f.face('pvOcean', 1, 5.303, 2.31, 12.92, 2.53)
