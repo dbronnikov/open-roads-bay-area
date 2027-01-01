@@ -27,6 +27,8 @@ import { halo } from './signs'
 import { survey } from './survey'
 import { campusBuildings } from './campusSites'
 import { BarrierGrid, type BarrierContact } from './barrier'
+import { registerMicroPropKit } from './arch/microProps'
+import { decorateStreetCell } from './arch/streetClutter'
 import {
   DISTRICT_REGISTRY,
   PREFETCH_MARGIN,
@@ -243,6 +245,7 @@ function mobileDetail(shared: Batches) {
       if (!group.visible) continue
       for (const o of group.children) {
         if (o instanceof T.InstancedMesh) {
+          if (o.userData.partSpec) continue
           const center = o.boundingSphere!.center
           const d = Math.hypot(center.x - x, center.z - z)
           if (crownDetail(o, d)) continue
@@ -834,6 +837,9 @@ function district(
   if (westMod && key !== null) westMod.serraWalk(key, { batch, map, decor, block })
   if (southMod && key === bucket(-87,2515)) southMod.montagueCreek({ batch, map, decor, block })
   if (westMod && key === bucket(-3452,2708)) westMod.coyoteBank(batch, map)
+  if (key !== null) {
+    decorateStreetCell({ key, batch, map, decor, streetAssets, collision, obstructed })
+  }
   batch.finish(scene)
   return { decor, collision, collide, batch, rails, detachDriveways }
 }
@@ -848,10 +854,12 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
   map.driveways.exclusions = new DrivewayExclusions(map, lots)
   const mods = getLoadedDistricts()
   const core = district(scene, map, lots, roofs, null, mods)
+  registerMicroPropKit(core.batch)
   const mobile = document.documentElement.classList.contains('touch-ui')
   const detail = mobile ? mobileDetail(core.batch) : desktopTreeDetail(core.batch)
   const refresh = (batch: Batches, x: number, z: number) => {
     batch.update(x, z)
+    batch.updateLOD(x, z, mobile)
     detail(batch, x, z)
     if (!mobile) desktopCrowns(batch, x, z)
   }

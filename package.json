@@ -11,7 +11,7 @@
     "start": "node scripts/serve.mjs",
     "bake": "node scripts/bake.mjs",
     "build": "tsc --noEmit && vite build",
-    "test": "node scripts/check.mjs && node scripts/city-check.mjs && node scripts/building-check.mjs && node scripts/parking-check.mjs && node scripts/freeway-check.mjs && node scripts/controls-check.mjs && node scripts/commerce-check.mjs && node scripts/rail-check.mjs && node scripts/physical-signs-check.mjs && node scripts/signs-check.mjs",
+    "test": "node scripts/check.mjs && node scripts/city-check.mjs && node scripts/building-check.mjs && node scripts/parking-check.mjs && node scripts/freeway-check.mjs && node scripts/controls-check.mjs && node scripts/commerce-check.mjs && node scripts/rail-check.mjs && node scripts/physical-signs-check.mjs && node scripts/signs-check.mjs && node scripts/arch-check.mjs",
     "smoke:controls": "node scripts/controls-smoke.mjs",
     "smoke:freeway": "node scripts/freeway-smoke.mjs",
     "smoke:parking": "node scripts/parking-smoke.mjs",

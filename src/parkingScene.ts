@@ -7,6 +7,7 @@ import type { Row } from './parking'
 import { garageCenter, garageYaw, roofDistance } from './mallGarage'
 import { foothillBank, paintFoothill, populateFoothill } from './foothillParking'
 import { cartCorral, parkedCar, parkingLamp } from './parkingProps'
+import { placeParkingWheelStop } from './arch/streetClutter'
 
 const asphalt = '#535365'
 const paint = '#d3cfc3'
@@ -65,6 +66,7 @@ export function populate(
       const angle = yaw + (key % 5 === 0 ? Math.PI : 0) + ((key % 31) - 15) * 0.0018
       parkedCar(batch, map, decor, x, z, angle, key)
       block(x, z, 1.88, 4.6, -angle)
+      if (!indoor) placeParkingWheelStop(batch, map, x, z, yaw)
     } else if (!indoor && n >= 8 && i === n - 1 && key % 4 === 0) {
       // A low curb and planting bed terminate occasional rows.
       const add = batch.frame(x, map.height(x, z), z, -yaw)
@@ -77,6 +79,8 @@ export function populate(
       batch.shape(palm ? 'palm1' : 'oak1', x, map.height(x, z), z, h, h, h, '#e5dbce', key % 6)
       decor.shadows.push([x - 0.65, z, 2.65])
       block(x, z, 2.22, 4.53, -yaw)
+    } else if (!indoor) {
+      placeParkingWheelStop(batch, map, x, z, yaw)
     }
   }
 }

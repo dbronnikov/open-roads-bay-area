@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { STRIDE } from './map'
-import { treeGeo } from './trees'
-import { createArchitecturalMaterial, createFoliageMaterial } from './lookdev'
+import { STRIDE } from './map.ts'
+import { treeGeo } from './trees.ts'
+import { createArchitecturalMaterial, createFoliageMaterial } from './lookdev.ts'
 function roof(hip: boolean) {
   const a = hip ? 0.27 : 0.5
   const geometry = new T.BufferGeometry()
@@ -25,6 +25,25 @@ function roof(hip: boolean) {
 }
 export type Form = 'box' | 'cylinder' | 'hip' | 'gable'
 export type Plant = 'oak' | 'cypress' | 'shrub' | 'palm'
+export type BatchPartTier = 'structure' | 'detail' | 'micro'
+export interface BatchPartSpec {
+  geo: T.BufferGeometry
+  mat: T.Material
+  /** Optional simplified geometry swapped in beyond lodDistance. */
+  lowGeo?: T.BufferGeometry
+  /** Conservative edge distance (m) to swap from geo -> lowGeo on desktop. */
+  lodDistance?: number
+  /** Conservative edge distance (m) to hide this batch on desktop. */
+  cullDistance?: number
+  /** Conservative edge distance (m) to hide this batch on mobile (defaults to 0.72 * cullDistance). */
+  mobileCullDistance?: number
+  /** Explicit shadow casting override; defaults to opaque lit materials. */
+  castShadow?: boolean
+  /** Explicit shadow receiving override; defaults to opaque lit materials. */
+  receiveShadow?: boolean
+  /** Semantic LOD tier for debugging and Step 2b extensions. */
+  tier?: BatchPartTier
+}
 export type Add = (
   shape: Form,
   x: number,
@@ -60,7 +79,7 @@ function applyShadowFlags(o: T.Object3D) {
   })
 }
 export class Batches {
-  parts = new Map<string, { geo: T.BufferGeometry; mat: T.Material }>()
+  parts = new Map<string, BatchPartSpec>()
   cells = new Map<number, { x: number; z: number; group: T.Group; pieces: Map<string, Instance[]> }>()
   obj = new T.Object3D()
   constructor(shared?: Batches) {
@@ -82,6 +101,9 @@ export class Batches {
     }
     for (const k of ['palm', 'oak', 'cypress', 'shrub'] as Plant[])
       for (let i = 0; i < 2; i++) this.parts.set(k + i, { geo: treeGeo(k, i), mat: leaves })
+  }
+  registerPart(name: string, spec: BatchPartSpec) {
+    if (!this.parts.has(name)) this.parts.set(name, spec)
   }
   cell(x: number, z: number) {
     const key = id(x, z)
@@ -140,17 +162,21 @@ export class Batches {
   finish(scene: T.Scene) {
     for (const { group, pieces } of this.cells.values()) {
       for (const [key, items] of pieces) {
-        const { geo, mat } = this.parts.get(key)!
+        const spec = this.parts.get(key)!
+        const { geo, mat } = spec
         const mesh = new T.InstancedMesh(geo, mat, items.length)
         items.forEach(({ model, col }, i) => {
           mesh.setMatrixAt(i, model)
           mesh.setColorAt(i, col)
         })
-        if (mat !== litMat && !mat.transparent) {
-          mesh.castShadow = true
-          mesh.receiveShadow = true
-        }
+        const defaultShadow = mat !== litMat && !mat.transparent
+        mesh.castShadow = spec.castShadow ?? defaultShadow
+        mesh.receiveShadow = spec.receiveShadow ?? defaultShadow
         mesh.computeBoundingSphere()
+        if (spec.lowGeo || spec.cullDistance !== undefined || spec.mobileCullDistance !== undefined) {
+          mesh.userData.partSpec = spec
+          mesh.userData.partBounds = mesh.boundingSphere!.clone()
+        }
         group.add(mesh)
       }
       pieces.clear()
@@ -173,5 +199,37 @@ export class Batches {
   }
   update(x: number, z: number) {
     for (const cell of this.cells.values()) cell.group.visible = Math.hypot(cell.x - x, cell.z - z) < 634
+  }
+  /**
+   * Distance-based culling and geometry LOD swapping for registered kit parts.
+   * Uses conservative nearest-edge distance to each cell batch's bounding sphere
+   * plus hysteresis so foreground props never pop near the player camera.
+   */
+  updateLOD(x: number, z: number, mobile = false) {
+    for (const { group } of this.cells.values()) {
+      if (!group.visible) continue
+      for (const o of group.children) {
+        if (!(o instanceof T.InstancedMesh)) continue
+        const spec = o.userData.partSpec as BatchPartSpec | undefined
+        if (!spec) continue
+        const bs = (o.userData.partBounds as T.Sphere | undefined) ?? o.boundingSphere!
+        const edgeDist = Math.max(0, Math.hypot(bs.center.x - x, bs.center.z - z) - Math.min(bs.radius, 120))
+        const cull = mobile
+          ? (spec.mobileCullDistance ?? (spec.cullDistance !== undefined ? spec.cullDistance * 0.72 : undefined))
+          : spec.cullDistance
+        if (cull !== undefined) {
+          const threshold = o.visible ? cull + 16 : cull
+          o.visible = edgeDist < threshold
+          if (!o.visible) continue
+        } else {
+          o.visible = true
+        }
+        if (spec.lowGeo && spec.lodDistance !== undefined) {
+          const baseLod = mobile ? spec.lodDistance * 0.75 : spec.lodDistance
+          const swap = o.geometry === spec.geo ? baseLod + 20 : baseLod
+          o.geometry = edgeDist > swap ? spec.lowGeo : spec.geo
+        }
+      }
+    }
   }
 }

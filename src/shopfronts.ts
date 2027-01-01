@@ -7,11 +7,22 @@ import { glazing } from './storefronts'
 import { isMilmontWorks } from './milmontWorks.ts'
 import { mccarthyRanch } from './mccarthyRanch'
 import { modeledSuites } from './districtLoader'
+import {
+  placeAwningSlope,
+  placeBladeSign,
+  placeBollard,
+  placeCanopyBlade,
+  placePlanter,
+  placeSignCabinet,
+  placeTrashBin,
+  registerMicroPropKit,
+} from './arch/microProps'
 
 type Block = (x: number, z: number, w: number, d: number, yaw?: number) => void
 const ink = '#343446',
-  ivory = '#fff0d2',
-  sand = '#dfc3a5'
+  ivory = '#fff0d2'
+const awningSwatches = ['#9b4439', '#326367', '#7b3c46', '#3d536c', '#3f634d', '#5c4b44']
+const signGlowSwatches = ['#ffd48f', '#ffe6b8', '#f5b584', '#c9ecff', '#bfe8d8', '#f4c8a2']
 const finishes = [
   ['#c89d7c', '#794847', '#ecd6bb'],
   ['#b98a77', '#53374a', '#ead0a6'],
@@ -29,6 +40,7 @@ function hash(s: string) {
 // No title or inferred chain palette may be drawn from those records.
 export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Flat, block: Block) {
   glazing(batch)
+  registerMicroPropKit(batch)
   for (const lot of lots) {
     if (lot.osmId === 39042000 && !lot.omitted && lot.suites?.length) {
       mccarthyRanch(batch, map, lot, decor, block)
@@ -108,12 +120,74 @@ export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Fl
           add('box', u, 1.27, 0.38, 0.235, 3.88, 0.58, trim)
           add('box', u, 0.15, 0.41, 0.265, 1.08, 0.65, cap)
         }
-        const depth = major ? 1.76 : style % 2 ? 1.23 : 0.96
-        add('box', 0, 2.98, depth * 0.5 + 0.26, w, 0.24, depth + 0.17, cap)
-        add('box', 0, 2.97, depth + 0.36, w, 0.18, 0.11, k % 2 === 0 ? stucco : trim)
-        if (food.has(m.kind) && k % 4 === 0)
-          for (let j = 0.22; j < w; j += 0.6)
-            add('box', j - w / 2, 2.96, depth + 0.43, 0.21, 0.2, 0.04, ivory)
+        const depth = major ? 1.65 : style % 2 ? 1.2 : 0.98
+        const isFood = food.has(m.kind)
+        const useSlopeAwning = !major && (isFood || style % 2 === 0)
+        const awningCol = awningSwatches[(style + (k % 2)) % awningSwatches.length]
+        if (useSlopeAwning) {
+          // Sculpted instanced fabric retail/cafe awning across the storefront bays
+          const awGroups = Math.max(1, Math.min(4, Math.round(w / 5.2)))
+          const awPitch = (w - 0.36) / awGroups
+          for (let g = 0; g < awGroups; g++) {
+            const gu = (g + 0.5 - awGroups * 0.5) * awPitch
+            const ax = x + c * gu + s * 0.28
+            const az = z - s * gu + c * 0.28
+            placeAwningSlope(batch, ax, y + 2.86, az, yaw, awPitch - 0.14, 0.78, depth, awningCol)
+          }
+        } else {
+          // Cantilevered contemporary aluminum sunshade canopy with tie-rod struts
+          const ax = x + s * 0.28
+          const az = z + c * 0.28
+          placeCanopyBlade(batch, ax, y + 2.94, az, yaw, Math.max(1.2, w - 0.24), 0.76, depth, ink)
+          if (isFood && k % 4 === 0) {
+            for (let j = 0.22; j < w; j += 0.6)
+              add('box', j - w / 2, 3.06, depth + 0.31, 0.21, 0.16, 0.04, ivory)
+          }
+        }
+        // Unlettered architectural illuminated fascia sign cabinet (zero fabricated text!)
+        if (h >= 4.25 && w >= 3.2) {
+          const signW = Math.min(w - 1.1, major ? 8.2 : 4.2)
+          const signH = major ? 0.88 : 0.62
+          const signY = major ? h - 0.96 : Math.min(h - 0.42, 4.08)
+          const sx = x + s * (major ? 0.66 : 0.28)
+          const sz = z + c * (major ? 0.66 : 0.28)
+          const glowCol = signGlowSwatches[k % signGlowSwatches.length]
+          placeSignCabinet(batch, sx, y + signY, sz, yaw, signW, signH, 0.24, ink, glowCol)
+        }
+        // Projecting pedestrian blade sign hanging cleanly below the canopy line on alternating retail suites
+        if (!major && w >= 6.8 && k % 2 === 0) {
+          const bu = (k % 4 === 0 ? -1 : 1) * (w * 0.5 - 0.24)
+          placeBladeSign(batch, x + c * bu + s * 0.34, y + 2.5, z - s * bu + c * 0.34, yaw, 0.42, 0.72, ink, signGlowSwatches[(k + 2) % signGlowSwatches.length])
+        }
+        // Sidewalk apron micro-clutter tucked cleanly within the storefront reveal envelope
+        if (w >= 7.2) {
+          for (const f of [-1, 1] as const) {
+            const pu = f * (w * 0.5 - 0.54)
+            const px = x + c * pu + s * 0.68
+            const pz = z - s * pu + c * 0.68
+            if (map.closest(px, pz, 0).margin > 0.7 && !map.parking?.contains(px, pz)) {
+              placePlanter(batch, px, map.height(px, pz), pz, yaw, 0.72, 0.56, 0.72, trim)
+            }
+          }
+          if (w >= 9.5 && k % 3 === 0) {
+            const tu = (k % 2 ? 1 : -1) * (w * 0.5 - 1.38)
+            const tx = x + c * tu + s * 0.68
+            const tz = z - s * tu + c * 0.68
+            if (map.closest(tx, tz, 0).margin > 0.7 && !map.parking?.contains(tx, tz)) {
+              placeTrashBin(batch, tx, map.height(tx, tz), tz, yaw, ink)
+            }
+          }
+        }
+        if (major) {
+          for (const f of [-1, 1] as const) {
+            const bu = f * 2.2
+            const bx = x + c * bu + s * 0.84
+            const bz = z - s * bu + c * 0.84
+            if (map.closest(bx, bz, 0).margin > 0.7 && !map.parking?.contains(bx, bz)) {
+              placeBollard(batch, bx, map.height(bx, bz), bz, '#c7973c', 0.94, 0.19)
+            }
+          }
+        }
         add('box', 0, h, 0.17, w + 0.04, 0.17, 0.78, cap)
         if (style === 2 || style === 0) {
           add('hip', 0, h + 0.07, -0.23, w, 0.48, 1.79, cap)

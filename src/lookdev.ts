@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { createDrivingEnvironment, type EnvPreset } from './cars/automotiveShader'
+import { createDrivingEnvironment, type EnvPreset } from './cars/automotiveShader.ts'
 
 export interface LookdevController {
   envMap: T.Texture
@@ -531,6 +531,162 @@ export function createFoliageMaterial(): T.MeshStandardMaterial {
         float ldSssGain = ldLeafMask * ( 1.0 - uNight * 0.95 ) * ( 1.0 - uOvercast * 0.85 ) * mix( 0.42, 0.28, uDaylight );
         outgoingLight += diffuseColor.rgb * ldSssTint * ( ldBacklight * 0.85 + 0.18 * ldRimWrap ) * ldSssGain;
         #include <opaque_fragment>`,
+      )
+  }
+  return mat
+}
+
+/**
+ * Shared PBR metalwork & mechanical material for instanced architectural props:
+ * rooftop HVAC units, anodized storefront canopies, aluminum sign raceways,
+ * galvanized vents, downspouts, steel bollards, hydrants, and utility cabinets.
+ * Vertex colors encode baked AO/grille/housing contrast and multiply with instanceColor.
+ */
+export function createMetalKitMaterial(): T.MeshStandardMaterial {
+  const mat = new T.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: T.FrontSide,
+    roughness: 0.44,
+    metalness: 0.52,
+    envMapIntensity: 0.96,
+  })
+  mat.customProgramCacheKey = () => 'ld-metal-kit'
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSurfaceNoise = lookdevUniforms.uSurfaceNoise
+    shader.uniforms.uWetness = lookdevUniforms.uWetness
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vLdWorldPos;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 ldWp = vec4( transformed, 1.0 );
+        #ifdef USE_INSTANCING
+          ldWp = instanceMatrix * ldWp;
+        #endif
+        vLdWorldPos = ( modelMatrix * ldWp ).xyz;`,
+      )
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uSurfaceNoise;
+        uniform float uWetness;
+        varying vec3 vLdWorldPos;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        vec4 ldMetN = texture2D( uSurfaceNoise, vLdWorldPos.xz * 0.65 + vLdWorldPos.y * 0.45 );
+        float ldBrushed = ( ldMetN.g - 0.5 ) * 0.14 + ( ldMetN.r - 0.5 ) * 0.10;
+        diffuseColor.rgb *= 1.0 + ldBrushed * 0.45;
+        roughnessFactor = clamp( 0.42 + ( ldMetN.r - 0.5 ) * 0.22 + ( ldMetN.g - 0.5 ) * 0.12, 0.22, 0.72 );
+        roughnessFactor = mix( roughnessFactor, roughnessFactor * 0.68, uWetness );`,
+      )
+      .replace(
+        '#include <lights_fragment_begin>',
+        patchDirectionalShadowFade(T.ShaderChunk.lights_fragment_begin),
+      )
+  }
+  return mat
+}
+
+/**
+ * Shared PBR fabric / canvas awning material for sloped retail & cafe canopies.
+ * Renders subtle woven rib texture, matte sunlight response, and rain darkening.
+ */
+export function createAwningMaterial(): T.MeshStandardMaterial {
+  const mat = new T.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: T.DoubleSide,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.42,
+  })
+  mat.customProgramCacheKey = () => 'ld-awning-kit'
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSurfaceNoise = lookdevUniforms.uSurfaceNoise
+    shader.uniforms.uWetness = lookdevUniforms.uWetness
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vLdWorldPos;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 ldWp = vec4( transformed, 1.0 );
+        #ifdef USE_INSTANCING
+          ldWp = instanceMatrix * ldWp;
+        #endif
+        vLdWorldPos = ( modelMatrix * ldWp ).xyz;`,
+      )
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uSurfaceNoise;
+        uniform float uWetness;
+        varying vec3 vLdWorldPos;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        vec4 ldFab = texture2D( uSurfaceNoise, vLdWorldPos.xz * 1.45 + vLdWorldPos.y * 0.9 );
+        float ldWeave = ( ldFab.g - 0.5 ) * 0.08 + ( ldFab.r - 0.5 ) * 0.07;
+        diffuseColor.rgb *= ( 1.0 + ldWeave ) * ( 1.0 - uWetness * 0.16 );
+        roughnessFactor = clamp( 0.88 + ( ldFab.g - 0.5 ) * 0.10, 0.72, 0.96 );
+        roughnessFactor = mix( roughnessFactor, 0.64, uWetness );`,
+      )
+      .replace(
+        '#include <lights_fragment_begin>',
+        patchDirectionalShadowFade(T.ShaderChunk.lights_fragment_begin),
+      )
+  }
+  return mat
+}
+
+/**
+ * Shared time-of-day PBR backlit acrylic material for unlettered architectural
+ * storefront sign cabinets, pedestrian blade signs, and coach/wall-pack sconces.
+ * Reads as crisp glossy painted acrylic in daylight and glows naturally at dusk/night.
+ */
+export function createSignGlowMaterial(): T.MeshStandardMaterial {
+  const mat = new T.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: T.FrontSide,
+    roughness: 0.22,
+    metalness: 0.06,
+    envMapIntensity: 0.92,
+  })
+  mat.customProgramCacheKey = () => 'ld-sign-glow'
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uDaylight = lookdevUniforms.uDaylight
+    shader.uniforms.uNight = lookdevUniforms.uNight
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uDaylight;
+        uniform float uNight;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float ldSignGain = mix( 0.82, 0.09, uDaylight ) * mix( 1.0, 1.42, uNight );
+        totalEmissiveRadiance += diffuseColor.rgb * ldSignGain;`,
       )
   }
   return mat
