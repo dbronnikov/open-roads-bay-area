@@ -11,19 +11,97 @@ import {
   placeBench,
   placeBikeRack,
   placeCurb,
+  placeDrainGrate,
   placeHydrant,
+  placeManholeCover,
   placeNewsRack,
+  placePoleTransformer,
   placeTrashBin,
   placeUtilityBox,
+  placeUtilityPole,
   placeWheelStop,
   registerMicroPropKit,
 } from './microProps.ts'
+import * as T from 'three'
 
 type StreetSurvey = ReturnType<typeof survey>
 
 const BENCH_COLORS = ['#9c6c4a', '#82634c', '#586673'] as const
 const BIKE_RACK_COLORS = ['#4c5561', '#747e8a', '#3e6268'] as const
 const NEWS_RACK_COLORS = ['#98bddb', '#d4969c', '#94c0a8'] as const
+
+const POLE_HEIGHT = 9.0
+const TOP_WIRE_LOCAL_X = [-0.82, 0, 0.82] as const
+const TOP_WIRE_LOCAL_Z = 0.145
+const TOP_WIRE_Y_OFF = 8.38
+const TELECOM_WIRE_LOCAL_Z = 0.165
+const TELECOM_WIRE_Y_OFF = 6.72
+const WIRE_SEGMENTS = 6
+
+const sharedWireMat = new T.MeshBasicMaterial({
+  color: '#1a1d26',
+  side: T.DoubleSide,
+  fog: true,
+})
+
+interface PoleNode {
+  x: number
+  y: number
+  z: number
+  yaw: number
+  fwdX: number
+  fwdZ: number
+  rightX: number
+  rightZ: number
+  poleSeed: number
+}
+
+function hashRoadName(name: string): number {
+  let h = 2166136261
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+function pushWireRibbon(
+  pos: number[],
+  idx: number[],
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  sag: number,
+  halfWidth: number,
+  originX: number,
+  originZ: number,
+) {
+  const dx = bx - ax
+  const dz = bz - az
+  const horizLen = Math.hypot(dx, dz) || 1
+  // Tilted ribbon normal combines vertical & lateral width so wires read from driving & aerial angles
+  const perpX = (-dz / horizLen) * halfWidth * 0.52
+  const perpY = halfWidth * 0.86
+  const perpZ = (dx / horizLen) * halfWidth * 0.52
+
+  const base = pos.length / 3
+  for (let s = 0; s <= WIRE_SEGMENTS; s++) {
+    const t = s / WIRE_SEGMENTS
+    const drop = 4 * t * (1 - t) * sag
+    const wx = ax + dx * t - originX
+    const wy = ay + (by - ay) * t - drop
+    const wz = az + dz * t - originZ
+    pos.push(wx - perpX, wy - perpY, wz - perpZ)
+    pos.push(wx + perpX, wy + perpY, wz + perpZ)
+  }
+  for (let s = 0; s < WIRE_SEGMENTS; s++) {
+    const i0 = base + s * 2
+    idx.push(i0, i0 + 2, i0 + 1, i0 + 1, i0 + 2, i0 + 3)
+  }
+}
 
 interface SegCurbInfo {
   turnA: number
@@ -358,6 +436,10 @@ export function decorateStreetCell({
 
   const distByRoad = new Map<string, number>()
   const furnDistByRoad = new Map<string, number>()
+  const poleDistByRoad = new Map<string, number>()
+  const drainDistByRoad = new Map<string, number>()
+  const manholeDistByRoad = new Map<string, number>()
+  const polesByRoad = new Map<string, PoleNode[]>()
   const placedProps: [number, number][] = []
 
   const tooCloseToProp = (x: number, z: number, minDist: number) => {
@@ -549,6 +631,286 @@ export function decorateStreetCell({
       const newsCol = hashPick(NEWS_RACK_COLORS, furnSeed, 3)
       placeNewsRack(batch, fx, fy, fz, furnYaw, newsCol)
       placedProps.push([fx, fz])
+    }
+  }
+
+  // 4. Wooden PG&E utility pole candidates along urban rank >= 2 corridors.
+  //    Strictly behind the 0.46..2.00m sidewalk envelope on one consistent side per road name.
+  //    Emitted only in Pass 4b after confirming >= 1 connected catenary wire span (zero orphan poles).
+  for (const seg of segments) {
+    const road = seg.road
+    if (!isCurbedRoad(road) || road.rank < 2 || seg.l < 0.45) continue
+    const halfW = road.width * 0.5
+    const segLen = seg.l
+    const roadHash = hashRoadName(road.name)
+    const poleSign: -1 | 1 = road.dir ? 1 : hashUnit(roadHash, 7) < 0.5 ? -1 : 1
+    const spacing = 38 + hashUnit(roadHash, 9) * 8
+
+    const prevPoleDist = poleDistByRoad.get(road.name) ?? 0
+    poleDistByRoad.set(road.name, prevPoleDist + segLen)
+    const pk0 = Math.floor(prevPoleDist / spacing)
+    const pk1 = Math.floor((prevPoleDist + segLen) / spacing)
+    if (pk1 !== pk0) {
+      for (let k = pk0 + 1; k <= pk1; k++) {
+        const ptT = (k * spacing - prevPoleDist) / segLen
+        const [px, pz] = sidePoint(seg, ptT, poleSign * (halfW + 2.38))
+        const hit = map.closest(px, pz, 0)
+        const existing = polesByRoad.get(road.name)
+        const tooCloseSameRoad = existing
+          ? existing.some((ep) => Math.hypot(ep.x - px, ep.z - pz) < 20)
+          : false
+        if (
+          !tooCloseSameRoad &&
+          !excludedZone(px, pz) &&
+          !(map.parking?.contains(px, pz) || map.driveways.contains(px, pz) || map.rail?.occupied(px, pz, 3.0)) &&
+          !nearJunction(map, px, pz, 6.2) &&
+          !inPavingPlot(decor.paving, px, pz, 1.15) &&
+          !nearHardware(streetAssets, px, pz, 5.5) &&
+          !(collision(px, pz, 1.8) || obstructed?.(px, pz, 1.8)) &&
+          !tooCloseToProp(px, pz, 6.0) &&
+          hit.margin >= 2.02
+        ) {
+          const py = map.height(px, pz)
+          const propYaw = -seg.heading - poleSign * (Math.PI * 0.5)
+          const poleSeed = Math.round(px * 13 + pz * 29 + k * 71)
+          const fwdX = Math.sin(propYaw)
+          const fwdZ = Math.cos(propYaw)
+          const rightX = Math.cos(propYaw)
+          const rightZ = -Math.sin(propYaw)
+          let arr = existing
+          if (!arr) {
+            arr = []
+            polesByRoad.set(road.name, arr)
+          }
+          arr.push({ x: px, y: py, z: pz, yaw: propYaw, fwdX, fwdZ, rightX, rightZ, poleSeed })
+        }
+      }
+    }
+  }
+
+  // 4b. Chain consecutive utility poles per road with 4 merged catenary wire ribbons (3 top + 1 telecom).
+  //     Only poles participating in >= 1 accepted span are emitted (zero orphan bare poles).
+  if (polesByRoad.size > 0) {
+    interface AcceptedSpan {
+      cur: PoleNode
+      nxt: PoleNode
+      topSag: number
+      telSag: number
+    }
+    const acceptedSpans: AcceptedSpan[] = []
+    const connectedPoles = new Set<PoleNode>()
+    let minPrimaryClearance = Infinity
+    let minTelecomClearance = Infinity
+
+    for (const list of polesByRoad.values()) {
+      if (list.length < 2) continue
+      const remaining = new Set<number>(list.map((_, idx) => idx))
+      while (remaining.size > 1) {
+        const curIdx = remaining.values().next().value!
+        remaining.delete(curIdx)
+        let cur = list[curIdx]
+        while (true) {
+          let bestIdx = -1
+          let bestDist = Infinity
+          for (const candIdx of remaining) {
+            const cand = list[candIdx]
+            const d = Math.hypot(cand.x - cur.x, cand.z - cur.z)
+            if (d < 22 || d > 78 || d >= bestDist) continue
+            // Angle between pole forward normals must be < 55 deg so wires never cross over sharp turns
+            if (cur.fwdX * cand.fwdX + cur.fwdZ * cand.fwdZ < 0.5736) continue
+            const mx = 0.5 * (cur.x + cand.x)
+            const mz = 0.5 * (cur.z + cand.z)
+            if (excludedZone(mx, mz) || collision(mx, mz, 1.5) || obstructed?.(mx, mz, 1.5)) continue
+            bestDist = d
+            bestIdx = candIdx
+          }
+          if (bestIdx < 0) break
+          remaining.delete(bestIdx)
+          const nxt = list[bestIdx]
+          const mx = 0.5 * (cur.x + nxt.x)
+          const mz = 0.5 * (cur.z + nxt.z)
+          const midGround = map.height(mx, mz)
+          const rawSag = Math.max(0.32, Math.min(0.96, bestDist * 0.022))
+          const midTopY = 0.5 * (cur.y + nxt.y) + TOP_WIRE_Y_OFF
+          // Guarantee >= 7.2m clearance above midpoint grade on hilltop crests/valleys
+          const topSag = Math.max(0.18, Math.min(rawSag, midTopY - (midGround + 7.2)))
+          const midTelY = 0.5 * (cur.y + nxt.y) + TELECOM_WIRE_Y_OFF
+          const telSag = Math.max(0.14, Math.min(rawSag * 0.72, midTelY - (midGround + 5.2)))
+
+          minPrimaryClearance = Math.min(minPrimaryClearance, midTopY - topSag - midGround)
+          minTelecomClearance = Math.min(minTelecomClearance, midTelY - telSag - midGround)
+
+          acceptedSpans.push({ cur, nxt, topSag, telSag })
+          connectedPoles.add(cur)
+          connectedPoles.add(nxt)
+          cur = nxt
+        }
+      }
+    }
+
+    if (acceptedSpans.length > 0 && connectedPoles.size > 0) {
+      let originX = 0
+      let originZ = 0
+      for (const p of connectedPoles) {
+        placeUtilityPole(batch, p.x, p.y, p.z, p.yaw, POLE_HEIGHT)
+        if (hashUnit(p.poleSeed, 4) < 0.25) {
+          placePoleTransformer(batch, p.x, p.y + 6.95, p.z, p.yaw)
+        }
+        placedProps.push([p.x, p.z])
+        originX += p.x
+        originZ += p.z
+      }
+      originX /= connectedPoles.size
+      originZ /= connectedPoles.size
+
+      const wirePos: number[] = []
+      const wireIdx: number[] = []
+      for (const { cur, nxt, topSag, telSag } of acceptedSpans) {
+        for (const lx of TOP_WIRE_LOCAL_X) {
+          const ax = cur.x + cur.rightX * lx + cur.fwdX * TOP_WIRE_LOCAL_Z
+          const az = cur.z + cur.rightZ * lx + cur.fwdZ * TOP_WIRE_LOCAL_Z
+          const bx = nxt.x + nxt.rightX * lx + nxt.fwdX * TOP_WIRE_LOCAL_Z
+          const bz = nxt.z + nxt.rightZ * lx + nxt.fwdZ * TOP_WIRE_LOCAL_Z
+          pushWireRibbon(
+            wirePos,
+            wireIdx,
+            ax,
+            cur.y + TOP_WIRE_Y_OFF,
+            az,
+            bx,
+            nxt.y + TOP_WIRE_Y_OFF,
+            bz,
+            topSag,
+            0.024,
+            originX,
+            originZ,
+          )
+        }
+        const tax = cur.x + cur.fwdX * TELECOM_WIRE_LOCAL_Z
+        const taz = cur.z + cur.fwdZ * TELECOM_WIRE_LOCAL_Z
+        const tbx = nxt.x + nxt.fwdX * TELECOM_WIRE_LOCAL_Z
+        const tbz = nxt.z + nxt.fwdZ * TELECOM_WIRE_LOCAL_Z
+        pushWireRibbon(
+          wirePos,
+          wireIdx,
+          tax,
+          cur.y + TELECOM_WIRE_Y_OFF,
+          taz,
+          tbx,
+          nxt.y + TELECOM_WIRE_Y_OFF,
+          tbz,
+          telSag,
+          0.034,
+          originX,
+          originZ,
+        )
+      }
+
+      const wireGeo = new T.BufferGeometry()
+      wireGeo.setAttribute('position', new T.Float32BufferAttribute(wirePos, 3))
+      wireGeo.setIndex(wireIdx)
+      wireGeo.computeBoundingSphere()
+      const wireMesh = new T.Mesh(wireGeo, sharedWireMat)
+      wireMesh.position.set(originX, 0, originZ)
+      wireMesh.castShadow = false
+      wireMesh.receiveShadow = false
+      wireMesh.userData.noShadow = true
+      wireMesh.userData.step4WireStats = {
+        spans: acceptedSpans.length,
+        minPrimaryClearance,
+        minTelecomClearance,
+      }
+      batch.attach(wireMesh)
+    }
+  }
+
+  // 5. Flush grade-pitched curb-gutter storm-drain grates & lane manhole covers.
+  for (const seg of segments) {
+    const road = seg.road
+    if (!isCurbedRoad(road)) continue
+    const halfW = road.width * 0.5
+    const segLen = seg.l
+    const tanX = seg.dx / segLen
+    const tanZ = seg.dz / segLen
+
+    // 5a. Curb-gutter storm-drain grates (~every 75m along curbed roads; segments are ~5m subdivided)
+    if (segLen >= 0.45) {
+      const drainSpacing = 75
+      const prevDrain = drainDistByRoad.get(road.name) ?? 0
+      drainDistByRoad.set(road.name, prevDrain + segLen)
+      const dk0 = Math.floor(prevDrain / drainSpacing)
+      const dk1 = Math.floor((prevDrain + segLen) / drainSpacing)
+
+      const tryDrainAt = (t: number, sign: -1 | 1) => {
+        const clampedT = Math.max(0.05, Math.min(0.95, t))
+        const [gx, gz] = sidePoint(seg, clampedT, sign * (halfW - 0.24))
+        if (
+          excludedZone(gx, gz) ||
+          map.parking?.contains(gx, gz) ||
+          map.driveways.contains(gx, gz) ||
+          map.rail?.occupied(gx, gz, 2.0) ||
+          nearJunction(map, gx, gz, 2.8)
+        ) {
+          return
+        }
+        const gy = map.height(gx, gz)
+        const gy0 = map.height(gx - tanX * 0.45, gz - tanZ * 0.45)
+        const gy1 = map.height(gx + tanX * 0.45, gz + tanZ * 0.45)
+        const inX = -sign * Math.cos(seg.heading)
+        const inZ = -sign * Math.sin(seg.heading)
+        const drainYaw = Math.atan2(inX, inZ)
+        const lxX = Math.cos(drainYaw)
+        const lxZ = -Math.sin(drainYaw)
+        const alongLocalX = tanX * lxX + tanZ * lxZ
+        const dyLocalX = alongLocalX >= 0 ? gy1 - gy0 : gy0 - gy1
+        const drainRoll = Math.atan2(dyLocalX, 0.9)
+        placeDrainGrate(batch, gx, gy + 0.008, gz, drainYaw, drainRoll)
+      }
+
+      if (dk1 !== dk0) {
+        const dt = ((dk0 + 1) * drainSpacing - prevDrain) / segLen
+        const dSeed = Math.round(seg.a[0] * 19 + seg.a[1] * 37 + dk0 * 53)
+        const dSign: -1 | 1 = road.dir ? 1 : hashUnit(dSeed, 1) < 0.5 ? -1 : 1
+        tryDrainAt(dt, dSign)
+      } else if (nearJunction(map, seg.a[0], seg.a[1], 7.8) && !nearJunction(map, seg.a[0], seg.a[1], 5.8)) {
+        const dSeed = Math.round(seg.a[0] * 23 + seg.a[1] * 41)
+        const dSign: -1 | 1 = road.dir ? 1 : hashUnit(dSeed, 2) < 0.5 ? -1 : 1
+        tryDrainAt(0.5, dSign)
+      }
+    }
+
+    // 5b. Flush cast-iron utility manhole covers every ~74m in travel lanes
+    if (segLen >= 0.45) {
+      const mhSpacing = 74
+      const prevMh = manholeDistByRoad.get(road.name) ?? 0
+      manholeDistByRoad.set(road.name, prevMh + segLen)
+      const mk0 = Math.floor(prevMh / mhSpacing)
+      const mk1 = Math.floor((prevMh + segLen) / mhSpacing)
+      if (mk1 !== mk0) {
+        const mt = Math.max(0.08, Math.min(0.92, ((mk0 + 1) * mhSpacing - prevMh) / segLen))
+        const mSeed = Math.round(seg.a[0] * 31 + seg.a[1] * 47 + mk0 * 89)
+        const laneSign: -1 | 1 = hashUnit(mSeed, 3) < 0.5 ? -1 : 1
+        const laneOff = Math.min(1.35, Math.max(0.65, halfW - 1.2))
+        const [mx, mz] = sidePoint(seg, mt, laneSign * laneOff)
+        if (
+          !excludedZone(mx, mz) &&
+          !map.parking?.contains(mx, mz) &&
+          !map.driveways.contains(mx, mz) &&
+          !map.rail?.occupied(mx, mz, 2.2) &&
+          !nearJunction(map, mx, mz, 9.0)
+        ) {
+          const my = map.height(mx, mz)
+          const myA = map.height(mx - tanX * 0.38, mz - tanZ * 0.38)
+          const myB = map.height(mx + tanX * 0.38, mz + tanZ * 0.38)
+          const mhYaw = -seg.heading
+          const lxX = Math.cos(mhYaw)
+          const lxZ = -Math.sin(mhYaw)
+          const alongLocalX = tanX * lxX + tanZ * lxZ
+          const pitch = Math.atan2(myB - myA, 0.76) * (alongLocalX >= 0 ? -1 : 1)
+          const roll = 0
+          placeManholeCover(batch, mx, my + 0.008, mz, mhYaw, 0.78, '#646970', pitch, roll)
+        }
+      }
     }
   }
 

@@ -18,6 +18,10 @@ export const EXTRA_KIT_PARTS = {
   newsRack: 'kitNewsRack',
   cartCorral: 'kitCartCorral',
   dumpsterEnclosure: 'kitDumpsterEnclosure',
+  utilityPole: 'kitUtilityPole',
+  poleTransformer: 'kitPoleTransformer',
+  drainGrate: 'kitDrainGrate',
+  manholeCover: 'kitManholeCover',
 } as const
 
 export type ExtraKitPartKey = (typeof EXTRA_KIT_PARTS)[keyof typeof EXTRA_KIT_PARTS]
@@ -850,6 +854,125 @@ function buildDumpsterEnclosure(low = false): T.BufferGeometry {
   return b.build()
 }
 
+/**
+ * Wooden PG&E utility distribution pole with crossarm, 3 ceramic pin insulators,
+ * and lower telecom bracket. Height normalized to y in [0, 1] (scaled to ~9.0m).
+ * Local +Z faces toward the road so crossarm & transformer clear sidewalks.
+ * Wire anchor points at h=9.0m: top [-0.82, 0, +0.82] y=8.38m (z=0.145), telecom y=6.72m (z=0.165).
+ */
+function buildUtilityPole(low = false): T.BufferGeometry {
+  const b = new KitBuilder()
+  const wood: [number, number, number] = [0.46, 0.34, 0.24]
+  const woodTop: [number, number, number] = [0.54, 0.42, 0.30]
+  const woodArm: [number, number, number] = [0.42, 0.31, 0.22]
+  const steel: [number, number, number] = [0.60, 0.63, 0.67]
+  const insulator: [number, number, number] = [0.52, 0.64, 0.68]
+
+  // Tapered creosote wood shaft sunk slightly below grade for sloped verges
+  b.cyl(0, 0, -0.04, 1.0, 0.145, 0.105, low ? 5 : 6, wood, woodTop, true, false)
+
+  // Upper wooden crossarm mounted cleanly on road-facing (+Z) side of pole
+  b.box(-1.02, 0.904, 0.108, 1.02, 0.922, 0.188, {
+    side: woodArm,
+    sideLow: [0.32, 0.23, 0.16],
+    top: woodTop,
+    bottom: [0.24, 0.17, 0.12],
+  })
+
+  // Lower telecom messenger clamp bracket
+  b.box(-0.15, 0.739, 0.122, 0.15, 0.754, 0.205, {
+    side: steel,
+    sideLow: [0.42, 0.45, 0.49],
+    top: [0.72, 0.75, 0.78],
+    bottom: [0.34, 0.36, 0.40],
+  })
+
+  if (!low) {
+    // 3 ceramic pin insulators sitting flush on crossarm top (wire connects at y=0.931 -> 8.38m)
+    for (const px of [-0.82, 0, 0.82]) {
+      b.cyl(px, 0.145, 0.922, 0.946, 0.046, 0.028, 6, insulator, [0.70, 0.80, 0.84], true, false)
+    }
+    // Crossarm center mounting saddle bracket on rear/sides of shaft
+    b.box(-0.14, 0.904, -0.14, 0.14, 0.922, -0.106, {
+      side: steel,
+      sideLow: [0.44, 0.47, 0.52],
+      top: [0.72, 0.75, 0.78],
+      bottom: [0.34, 0.36, 0.40],
+    })
+  }
+  return b.build()
+}
+
+/**
+ * Pole-mounted PG&E oil-cooled cylindrical steel distribution transformer.
+ * Local coordinates in meters relative to pole center (mounted road-side +Z).
+ */
+function buildPoleTransformer(): T.BufferGeometry {
+  const b = new KitBuilder()
+  const tank: [number, number, number] = [0.68, 0.72, 0.75]
+  const lid: [number, number, number] = [0.76, 0.80, 0.83]
+  const bush: [number, number, number] = [0.42, 0.36, 0.32]
+  // Steel mounting hanger bracket tucked between pole shaft (z=0.11) and tank (z=0.18)
+  b.box(-0.09, 0.58, 0.115, 0.09, 0.78, 0.18, {
+    side: [0.42, 0.45, 0.49],
+    sideLow: [0.30, 0.32, 0.35],
+    top: lid,
+    bottom: [0.24, 0.26, 0.29],
+  })
+  // Main oil-cooled cylindrical drum (8-sided, capped top & bottom for upward sightlines)
+  b.cyl(0, 0.40, 0.0, 0.92, 0.22, 0.22, 8, tank, lid, true, true)
+  // High-voltage ceramic bushing on top of drum
+  b.cyl(0, 0.40, 0.92, 1.16, 0.055, 0.032, 6, bush, [0.56, 0.50, 0.46], true, false)
+  return b.build()
+}
+
+/**
+ * Flush curb-gutter cast-iron storm-drain grate.
+ * x runs along curb [-0.5, 0.5], z runs across gutter [-0.5, 0.5].
+ */
+function buildDrainGrate(): T.BufferGeometry {
+  const b = new KitBuilder()
+  const sump: [number, number, number] = [0.05, 0.055, 0.065]
+  const iron: [number, number, number] = [0.32, 0.34, 0.36]
+  const ironEdge: [number, number, number] = [0.22, 0.23, 0.25]
+  // Recessed dark sump floor inside grate opening (y=0.004)
+  b.quad([-0.44, 0.004, 0.42], [0.44, 0.004, 0.42], [0.44, 0.004, -0.42], [-0.44, 0.004, -0.42], sump)
+  // Outer bevelled perimeter skirt down into asphalt (y=-0.015 to 0.020)
+  b.quad([-0.5, -0.015, 0.5], [0.5, -0.015, 0.5], [0.5, 0.020, 0.5], [-0.5, 0.020, 0.5], ironEdge)
+  b.quad([0.5, -0.015, -0.5], [-0.5, -0.015, -0.5], [-0.5, 0.020, -0.5], [0.5, 0.020, -0.5], ironEdge)
+  b.quad([0.5, -0.015, 0.5], [0.5, -0.015, -0.5], [0.5, 0.020, -0.5], [0.5, 0.020, 0.5], ironEdge)
+  b.quad([-0.5, -0.015, -0.5], [-0.5, -0.015, 0.5], [-0.5, 0.020, 0.5], [-0.5, 0.020, -0.5], ironEdge)
+  // 4 outer iron frame strips (non-overlapping top quads at y=0.020)
+  b.quad([-0.5, 0.020, 0.5], [0.5, 0.020, 0.5], [0.5, 0.020, 0.42], [-0.5, 0.020, 0.42], iron)
+  b.quad([-0.5, 0.020, -0.42], [0.5, 0.020, -0.42], [0.5, 0.020, -0.5], [-0.5, 0.020, -0.5], iron)
+  b.quad([-0.5, 0.020, 0.42], [-0.44, 0.020, 0.42], [-0.44, 0.020, -0.42], [-0.5, 0.020, -0.42], iron)
+  b.quad([0.44, 0.020, 0.42], [0.5, 0.020, 0.42], [0.5, 0.020, -0.42], [0.44, 0.020, -0.42], iron)
+  // 5 transverse cast-iron grate bars spanning cleanly inside the frame at y=0.022
+  for (const bx of [-0.32, -0.16, 0.0, 0.16, 0.32]) {
+    b.quad([bx - 0.036, 0.022, 0.415], [bx + 0.036, 0.022, 0.415], [bx + 0.036, 0.022, -0.415], [bx - 0.036, 0.022, -0.415], iron)
+  }
+  return b.build()
+}
+
+/**
+ * Circular cast-iron municipal utility manhole cover set flush in travel lanes.
+ * Unit diameter (scaled ~0.78m), subtle raised tread boss for crisp road shadow/specular.
+ */
+function buildManholeCover(): T.BufferGeometry {
+  const b = new KitBuilder()
+  const rim: [number, number, number] = [0.24, 0.25, 0.27]
+  const lid: [number, number, number] = [0.34, 0.35, 0.38]
+  // Beveled 8-sided cast-iron collar & cover disc sunk slightly into pavement
+  b.cyl(0, 0, -0.016, 0.016, 0.52, 0.48, 8, rim, lid, true, false)
+  // Subtle raised central embossed bar (non-overlapping top plane at y=0.024)
+  b.box(-0.22, 0.016, -0.06, 0.22, 0.024, 0.06, {
+    side: [0.28, 0.29, 0.32],
+    top: [0.42, 0.43, 0.46],
+    skipBottom: true,
+  })
+  return b.build()
+}
+
 // ---------------------------------------------------------------------------
 // Shared Material & Registration Singleton
 // ---------------------------------------------------------------------------
@@ -899,6 +1022,13 @@ function getKitAssets(): KitAssets {
         geo: buildDumpsterEnclosure(false),
         lowGeo: buildDumpsterEnclosure(true),
       },
+      [EXTRA_KIT_PARTS.utilityPole]: {
+        geo: buildUtilityPole(false),
+        lowGeo: buildUtilityPole(true),
+      },
+      [EXTRA_KIT_PARTS.poleTransformer]: { geo: buildPoleTransformer() },
+      [EXTRA_KIT_PARTS.drainGrate]: { geo: buildDrainGrate() },
+      [EXTRA_KIT_PARTS.manholeCover]: { geo: buildManholeCover() },
     },
   }
   return cachedAssets
@@ -909,7 +1039,13 @@ function getKitAssets(): KitAssets {
  * material, shadow policy, and distance LOD contract onto a Batches instance.
  */
 export function registerMicroPropKit(batch: Batches): void {
-  if (batch.parts.has(KIT_PARTS.hvacRtu) && batch.parts.has(EXTRA_KIT_PARTS.bench)) return
+  if (
+    batch.parts.has(KIT_PARTS.hvacRtu) &&
+    batch.parts.has(EXTRA_KIT_PARTS.bench) &&
+    batch.parts.has(EXTRA_KIT_PARTS.utilityPole)
+  ) {
+    return
+  }
   const { archMat, metalMat, awningMat, signGlowMat, geos } = getKitAssets()
 
   batch.registerPart(KIT_PARTS.awningSlope, {
@@ -1161,6 +1297,48 @@ export function registerMicroPropKit(batch: Batches): void {
     receiveShadow: true,
     tier: 'detail',
   })
+
+  batch.registerPart(EXTRA_KIT_PARTS.utilityPole, {
+    geo: geos[EXTRA_KIT_PARTS.utilityPole].geo,
+    lowGeo: geos[EXTRA_KIT_PARTS.utilityPole].lowGeo,
+    mat: archMat,
+    lodDistance: 165,
+    cullDistance: 340,
+    mobileCullDistance: 225,
+    castShadow: true,
+    receiveShadow: true,
+    tier: 'detail',
+  })
+
+  batch.registerPart(EXTRA_KIT_PARTS.poleTransformer, {
+    geo: geos[EXTRA_KIT_PARTS.poleTransformer].geo,
+    mat: metalMat,
+    cullDistance: 220,
+    mobileCullDistance: 145,
+    castShadow: true,
+    receiveShadow: true,
+    tier: 'detail',
+  })
+
+  batch.registerPart(EXTRA_KIT_PARTS.drainGrate, {
+    geo: geos[EXTRA_KIT_PARTS.drainGrate].geo,
+    mat: metalMat,
+    cullDistance: 120,
+    mobileCullDistance: 75,
+    castShadow: false,
+    receiveShadow: true,
+    tier: 'micro',
+  })
+
+  batch.registerPart(EXTRA_KIT_PARTS.manholeCover, {
+    geo: geos[EXTRA_KIT_PARTS.manholeCover].geo,
+    mat: metalMat,
+    cullDistance: 110,
+    mobileCullDistance: 70,
+    castShadow: false,
+    receiveShadow: true,
+    tier: 'micro',
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -1197,7 +1375,7 @@ export function placeCanopyBlade(
   batch.shape(KIT_PARTS.canopyBlade, x, y, z, width, strutRise, depth, color, yaw)
 }
 
-/** Place an unlettered illuminated fascia sign cabinet + recessed backlit acrylic panel. */
+/** Place a fascia sign cabinet + optional unlettered backlit acrylic panel. */
 export function placeSignCabinet(
   batch: Batches,
   x: number,
@@ -1209,10 +1387,12 @@ export function placeSignCabinet(
   depth: number,
   frameColor: string,
   glowColor: string,
+  omitGlow = false,
 ) {
+  batch.shape(KIT_PARTS.signBox, x, y, z, width, height, depth, frameColor, yaw)
+  if (omitGlow) return
   const s = Math.sin(yaw),
     c = Math.cos(yaw)
-  batch.shape(KIT_PARTS.signBox, x, y, z, width, height, depth, frameColor, yaw)
   const glowW = Math.max(width * 0.72, Math.min(width * 0.968, width - 0.12))
   const glowH = Math.max(height * 0.72, Math.min(height * 0.85, height - 0.1))
   batch.shape(
@@ -1526,4 +1706,67 @@ export function placeDumpsterEnclosure(
   d = 3.55,
 ) {
   batch.shape(EXTRA_KIT_PARTS.dumpsterEnclosure, x, y, z, w, h, d, color, yaw)
+}
+
+/** Place a wooden PG&E utility pole (crossarm + insulators face +Z toward road). */
+export function placeUtilityPole(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  height = 9.0,
+  color = '#d8c8b4',
+) {
+  batch.shape(EXTRA_KIT_PARTS.utilityPole, x, y, z, 1, height, 1, color, yaw)
+}
+
+/** Place a pole-mounted oil-cooled transformer drum on the road-facing (+Z) side. */
+export function placePoleTransformer(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  color = '#cfd5db',
+) {
+  batch.shape(EXTRA_KIT_PARTS.poleTransformer, x, y, z, 1, 1, 1, color, yaw)
+}
+
+/** Place a flush curb-gutter cast-iron storm-drain grate pitched cleanly to road grade. */
+export function placeDrainGrate(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  roll = 0,
+  w = 0.96,
+  d = 0.46,
+  color = '#686d73',
+) {
+  if (Math.abs(roll) > 1e-4) {
+    batch.shapeOriented(EXTRA_KIT_PARTS.drainGrate, x, y, z, w, 1, d, color, yaw, 0, roll)
+  } else {
+    batch.shape(EXTRA_KIT_PARTS.drainGrate, x, y, z, w, 1, d, color, yaw)
+  }
+}
+
+/** Place a flush cast-iron utility manhole cover in a travel lane. */
+export function placeManholeCover(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw = 0,
+  diameter = 0.78,
+  color = '#646970',
+  pitch = 0,
+  roll = 0,
+) {
+  if (Math.abs(pitch) > 1e-4 || Math.abs(roll) > 1e-4) {
+    batch.shapeOriented(EXTRA_KIT_PARTS.manholeCover, x, y, z, diameter, 1, diameter, color, yaw, pitch, roll)
+  } else {
+    batch.shape(EXTRA_KIT_PARTS.manholeCover, x, y, z, diameter, 1, diameter, color, yaw)
+  }
 }

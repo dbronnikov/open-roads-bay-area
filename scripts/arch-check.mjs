@@ -15,7 +15,8 @@ import {
   hash32,
   isOfficeSuiteKind,
 } from '../src/arch/contract.ts'
-import { EXTRA_KIT_PARTS, placeCurb, registerMicroPropKit } from '../src/arch/microProps.ts'
+import { EXTRA_KIT_PARTS, placeCurb, placeSignCabinet, registerMicroPropKit } from '../src/arch/microProps.ts'
+import { SignAtlasBatcher, formatSignLabel, getSignPalette } from '../src/arch/signAtlas.ts'
 import {
   emitParapet,
   emitRecessedGarage,
@@ -59,8 +60,18 @@ registerMicroPropKit(testBatch)
 const partKeys = Object.values(KIT_PARTS)
 assert.equal(partKeys.length, 19, 'expected 19 registered frozen kit parts')
 const extraPartKeys = Object.values(EXTRA_KIT_PARTS)
-assert.equal(extraPartKeys.length, 5, 'expected 5 registered Step 2b extra kit parts')
-for (const expectedKey of ['kitBench', 'kitBikeRack', 'kitNewsRack', 'kitCartCorral', 'kitDumpsterEnclosure']) {
+assert.equal(extraPartKeys.length, 9, 'expected 9 registered Step 2b+4 extra kit parts')
+for (const expectedKey of [
+  'kitBench',
+  'kitBikeRack',
+  'kitNewsRack',
+  'kitCartCorral',
+  'kitDumpsterEnclosure',
+  'kitUtilityPole',
+  'kitPoleTransformer',
+  'kitDrainGrate',
+  'kitManholeCover',
+]) {
   assert(extraPartKeys.includes(expectedKey), `missing expected EXTRA_KIT_PARTS entry: ${expectedKey}`)
 }
 
@@ -116,29 +127,66 @@ for (const key of partKeys) {
   }
   assert(spec.cullDistance && spec.cullDistance >= 100 && spec.cullDistance <= 400, `${key}: invalid cullDistance`)
 }
+const extraBudgets = {
+  [EXTRA_KIT_PARTS.utilityPole]: 120,
+  [EXTRA_KIT_PARTS.poleTransformer]: 68,
+  [EXTRA_KIT_PARTS.drainGrate]: 48,
+  [EXTRA_KIT_PARTS.manholeCover]: 40,
+}
 const extraTriCounts = {}
 for (const key of extraPartKeys) {
   const spec = testBatch.parts.get(key)
   assert(spec, `missing extra part spec: ${key}`)
   assert(spec.mat, `missing material on ${key}`)
   extraTriCounts[key] = checkGeometry(spec.geo, key)
-  assert(extraTriCounts[key] <= 140, `${key} exceeded Step 2b 140-tri budget: ${extraTriCounts[key]}`)
-  if (key === EXTRA_KIT_PARTS.cartCorral || key === EXTRA_KIT_PARTS.dumpsterEnclosure) {
+  const budget = extraBudgets[key] ?? 140
+  assert(extraTriCounts[key] <= budget, `${key} exceeded ${budget}-tri budget: ${extraTriCounts[key]}`)
+  if (
+    key === EXTRA_KIT_PARTS.cartCorral ||
+    key === EXTRA_KIT_PARTS.dumpsterEnclosure ||
+    key === EXTRA_KIT_PARTS.utilityPole
+  ) {
     assert(spec.lowGeo, `${key}: expected lowGeo LOD mesh`)
   }
   if (spec.lowGeo) {
+    const lowBudget = key === EXTRA_KIT_PARTS.utilityPole ? 44 : 140
     const lowTris = checkGeometry(spec.lowGeo, `${key}:lowGeo`)
-    assert(lowTris < extraTriCounts[key] && lowTris <= 140, `${key}: invalid lowGeo tris (${lowTris})`)
+    assert(lowTris < extraTriCounts[key] && lowTris <= lowBudget, `${key}: invalid lowGeo tris (${lowTris} > ${lowBudget})`)
     assert(spec.lodDistance && spec.lodDistance > 40, `${key}: missing lodDistance`)
     extraTriCounts[`${key}:lowGeo`] = lowTris
   }
   assert(spec.cullDistance && spec.cullDistance >= 100 && spec.cullDistance <= 400, `${key}: invalid cullDistance`)
   assert(spec.mobileCullDistance && spec.mobileCullDistance < spec.cullDistance, `${key}: invalid mobileCullDistance`)
 }
-console.log('Kit geometry audit PASSED (19 frozen + 5 Step 2b extra parts outward-wound, indexed, within tri budget):', {
+console.log('Kit geometry audit PASSED (19 frozen + 9 Step 2b/4 extra parts outward-wound, indexed, within tri budget):', {
   frozen: triCounts,
   extra: extraTriCounts,
 })
+
+// 1b. Verify Step 4 sign formatter, deterministic palettes, Node fallback, and omitGlow
+assert.equal(formatSignLabel('Sunright Tea Studio - Milpitas'), 'Sunright Tea Studio')
+assert.equal(formatSignLabel('USCIS Clinic - Milpitas'), 'USCIS Clinic')
+assert.equal(formatSignLabel('i-Tea Milpitas'), 'i-Tea Milpitas') // <= 18 chars keeps name intact
+assert.equal(formatSignLabel('  Yoshi   Sushi  '), 'Yoshi Sushi')
+const longLabel = formatSignLabel('Milpitas Super Amazing Community Chiropractic Center and Spa')
+assert(longLabel.length <= 30 && longLabel.endsWith('…'), `expected clean word-boundary truncation, got "${longLabel}"`)
+const palA = getSignPalette('node/123', 'restaurant')
+const palB = getSignPalette('node/123', 'restaurant')
+assert.deepEqual(palA, palB, 'sign palette must be deterministic')
+{
+  const signBatch = new Batches(testBatch)
+  const atlas = new SignAtlasBatcher(signBatch)
+  assert.equal(
+    atlas.add({ id: 'n1', name: 'Yoshi Sushi', kind: 'restaurant', x: 0, y: 4, z: 0, yaw: 0, width: 4, height: 0.6, depth: 0.24 }),
+    false,
+    'SignAtlasBatcher.add must return false cleanly in Node without DOM canvas',
+  )
+  placeSignCabinet(signBatch, 0, 4, 0, 0, 4, 0.6, 0.24, '#343446', '#ffd48f', true)
+  const cell = [...signBatch.cells.values()][0]
+  assert.equal(cell.pieces.get(KIT_PARTS.signBox)?.length ?? 0, 1, 'expected 1 signBox when omitGlow=true')
+  assert.equal(cell.pieces.get(KIT_PARTS.signGlow)?.length ?? 0, 0, 'expected 0 signGlow when omitGlow=true')
+}
+console.log('Step 4 signAtlas formatter, palette, Node fallback & omitGlow PASSED.')
 
 // 2. Verify Batches.updateLOD hysteresis, culling, and mobile scaling
 {
@@ -777,6 +825,13 @@ let utilityCount = 0
 let benchCount = 0
 let bikeRackCount = 0
 let newsRackCount = 0
+let poleCount = 0
+let transformerCount = 0
+let wireSpanCount = 0
+let minPrimaryWireClear = Infinity
+let minTelecomWireClear = Infinity
+let drainGrateCount = 0
+let manholeCount = 0
 let wheelStopCount = 0
 
 for (const [sx, sz, tag] of samplePoints) {
@@ -842,7 +897,34 @@ for (const [sx, sz, tag] of samplePoints) {
           )
           assert(!map.driveways.contains(posVec.x, posVec.z), `${part} placed inside driveway`)
           assert(!map.parking?.contains(posVec.x, posVec.z), `${part} placed inside parking lot`)
+        } else if (part === EXTRA_KIT_PARTS.utilityPole) {
+          poleCount++
+          assert(hit.margin >= 2.02, `utility pole encroached sidewalk: margin=${hit.margin.toFixed(2)} at (${posVec.x.toFixed(1)},${posVec.z.toFixed(1)})`)
+          assert(!map.driveways.contains(posVec.x, posVec.z), 'utility pole placed inside driveway')
+          assert(!map.parking?.contains(posVec.x, posVec.z), 'utility pole placed inside parking lot')
+        } else if (part === EXTRA_KIT_PARTS.poleTransformer) {
+          transformerCount++
+          const gy = map.height(posVec.x, posVec.z)
+          assert(posVec.y - gy >= 6.8 && posVec.y - gy <= 7.1, `pole transformer height unexpected: ${(posVec.y - gy).toFixed(2)}m`)
+        } else if (part === EXTRA_KIT_PARTS.drainGrate) {
+          drainGrateCount++
+          assert(hit.margin < 0.05, `drain grate outside asphalt gutter: margin=${hit.margin.toFixed(2)}`)
+          const gy = map.height(posVec.x, posVec.z)
+          assert(Math.abs(posVec.y - (gy + 0.008)) < 0.05, `drain grate not flush with road: dy=${(posVec.y - gy).toFixed(3)}`)
+        } else if (part === EXTRA_KIT_PARTS.manholeCover) {
+          manholeCount++
+          assert(hit.margin < -0.5, `manhole cover outside travel lane: margin=${hit.margin.toFixed(2)}`)
+          const gy = map.height(posVec.x, posVec.z)
+          assert(Math.abs(posVec.y - (gy + 0.008)) < 0.05, `manhole cover not flush with road: dy=${(posVec.y - gy).toFixed(3)}`)
         }
+      }
+    }
+    for (const child of cell.group.children) {
+      if (child.userData?.step4WireStats) {
+        const ws = child.userData.step4WireStats
+        wireSpanCount += ws.spans
+        minPrimaryWireClear = Math.min(minPrimaryWireClear, ws.minPrimaryClearance)
+        minTelecomWireClear = Math.min(minTelecomWireClear, ws.minTelecomClearance)
       }
     }
   }
@@ -856,6 +938,12 @@ assert(
   benchCount > 0 && bikeRackCount > 0 && newsRackCount > 0,
   `expected arterial street furniture across sample cells, got bench=${benchCount}, bikeRack=${bikeRackCount}, newsRack=${newsRackCount}`,
 )
+assert(poleCount >= 4, `expected >=4 utility poles across sample cells, got ${poleCount}`)
+assert(
+  wireSpanCount >= Math.ceil(poleCount * 0.5) && minPrimaryWireClear >= 7.0 && minTelecomWireClear >= 5.0,
+  `invalid catenary wires (orphan pole detected?): spans=${wireSpanCount}, poles=${poleCount}, primary=${minPrimaryWireClear}, telecom=${minTelecomWireClear}`,
+)
+assert(drainGrateCount >= 4 && manholeCount >= 4, `expected drain grates & manholes, got drains=${drainGrateCount}, manholes=${manholeCount}`)
 
 // Check parking wheel stops, cart corrals, dumpster enclosures & protective bollards across ALL parking rows
 const stopBatch = new Batches(testBatch)
@@ -919,6 +1007,13 @@ console.log('Street clutter, cul-de-sac curbs, furniture & parking-lot clutter s
   benchCount,
   bikeRackCount,
   newsRackCount,
+  poleCount,
+  transformerCount,
+  wireSpanCount,
+  minPrimaryWireClear: Number.isFinite(minPrimaryWireClear) ? +minPrimaryWireClear.toFixed(2) : null,
+  minTelecomWireClear: Number.isFinite(minTelecomWireClear) ? +minTelecomWireClear.toFixed(2) : null,
+  drainGrateCount,
+  manholeCount,
   wheelStopCount,
   cartCorralCount,
   minCorralAisle: +minCorralAisle.toFixed(2),

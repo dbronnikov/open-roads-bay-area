@@ -1024,3 +1024,38 @@ export function createSignGlowMaterial(): T.MeshStandardMaterial {
   }
   return mat
 }
+
+/**
+ * Time-of-day backlit fascia signboard material backed by a per-cell CanvasTexture atlas
+ * rendered from real OSM business directory records (`m.name`).
+ */
+export function createBacklitSignFaceMaterial(map: T.CanvasTexture): T.MeshStandardMaterial {
+  const mat = new T.MeshStandardMaterial({
+    map,
+    color: 0xffffff,
+    side: T.FrontSide,
+    roughness: 0.24,
+    metalness: 0.05,
+    envMapIntensity: 0.72,
+  })
+  mat.customProgramCacheKey = () => 'ld-backlit-sign-face-v1'
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uDaylight = lookdevUniforms.uDaylight
+    shader.uniforms.uNight = lookdevUniforms.uNight
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uDaylight;
+        uniform float uNight;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float ldBacklitGain = mix( 1.14, 0.12, uDaylight ) * mix( 1.0, 1.52, uNight );
+        totalEmissiveRadiance += diffuseColor.rgb * ldBacklitGain;`,
+      )
+  }
+  return mat
+}

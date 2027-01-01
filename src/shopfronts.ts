@@ -18,6 +18,7 @@ import {
   placeTrashBin,
   registerMicroPropKit,
 } from './arch/microProps'
+import { SignAtlasBatcher } from './arch/signAtlas'
 
 type Block = (x: number, z: number, w: number, d: number, yaw?: number) => void
 const ink = '#343446',
@@ -37,11 +38,12 @@ function hash(s: string) {
   for (const l of s) k = (Math.imul(k, 31) + l.charCodeAt(0)) | 0
   return k >>> 0
 }
-// Directory projections locate the approach and provide unlettered infill.
-// No title or inferred chain palette may be drawn from those records.
+// Directory projections locate the approach and render real OSM business names
+// onto backlit fascia sign cabinets via per-cell CanvasTexture atlases.
 export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Flat, block: Block) {
   glazing(batch)
   registerMicroPropKit(batch)
+  const signAtlas = new SignAtlasBatcher(batch)
   for (const lot of lots) {
     if (lot.osmId === 39042000 && !lot.omitted && lot.suites?.length) {
       mccarthyRanch(batch, map, lot, decor, block)
@@ -150,7 +152,7 @@ export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Fl
               add('box', j - w / 2, 3.06, depth + 0.31, 0.21, 0.16, 0.04, ivory)
           }
         }
-        // Unlettered architectural illuminated fascia sign cabinet (zero fabricated text!)
+        // Architectural illuminated fascia sign cabinet with real OSM business name atlas
         if (h >= 4.25 && w >= 3.2) {
           const signW = Math.min(w - 1.1, major ? 8.2 : 4.2)
           const signH = major ? 0.88 : 0.62
@@ -158,7 +160,19 @@ export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Fl
           const sx = x + s * (major ? 0.66 : 0.28)
           const sz = z + c * (major ? 0.66 : 0.28)
           const glowCol = signGlowSwatches[k % signGlowSwatches.length]
-          placeSignCabinet(batch, sx, y + signY, sz, yaw, signW, signH, 0.24, ink, glowCol)
+          const hasAtlasSign = signAtlas.add({
+            id: m.id,
+            name: m.name,
+            kind: m.kind,
+            x: sx,
+            y: y + signY,
+            z: sz,
+            yaw,
+            width: signW,
+            height: signH,
+            depth: 0.24,
+          })
+          placeSignCabinet(batch, sx, y + signY, sz, yaw, signW, signH, 0.24, ink, glowCol, hasAtlasSign)
         }
         // Projecting pedestrian blade sign hanging cleanly below the canopy line clear of end pilasters
         if (!major && w >= 6.8 && k % 2 === 0) {
@@ -217,4 +231,5 @@ export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Fl
       }
     }
   }
+  signAtlas.finish()
 }
