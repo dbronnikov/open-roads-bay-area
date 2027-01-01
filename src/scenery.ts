@@ -790,8 +790,7 @@ function district(
   }
   if (southMod && key === bucket(500, 1224)) southMod.olympicWalk(batch, map, decor)
   if (northMod && key === bucket(-1080, -1240)) northMod.jacklinWalk(batch, map, decor)
-  if (key === null) {
-    if (map.data.padRadius) {
+  if (map.data.padRadius && key === bucket(map.data.pad[0], map.data.pad[1])) {
     const p = map.data.pad,
       yaw = map.data.padHeading
     for (let i = 0; i < 21; i++) {
@@ -811,7 +810,8 @@ function district(
         -pi / 2 - t,
       )
     }
-    }
+  }
+  if (key === null) {
     // Mark the artificial edge where the bake cuts a through street.
     for (const { arm, p } of map.ends) {
       if (!p[3] || p[3] === map.data.pad[3] || !map.data.boundsCuts.includes(p[3])) continue
@@ -900,6 +900,7 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
 
   const active = new Map<number, ReturnType<typeof district>>()
   const dirtyKeys = new Set<number>()
+  let activeRoofs = roofs
   let hasPending = false
   let dirty = false
   const nearby: ReturnType<typeof district>[] = []
@@ -908,10 +909,10 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
   const buildings = new Map<number, Lot[]>()
   const suites = new Map<number, import('./commerce').Merchant[]>()
   for (const m of lots.directory?.businesses ?? []) if (m.front && m.building) put(suites, m.building, m)
-  for (const lot of lots.buildings) {
-    if (fuelBuildings.has(lot.osmId) || campusBuildings.has(lot.osmId)) continue
+  const indexLot = (lot: Lot) => {
+    if (fuelBuildings.has(lot.osmId) || campusBuildings.has(lot.osmId)) return
     lot.suites = suites.get(lot.osmId)
-    if (lot.osmId === libraryId) continue
+    if (lot.osmId === libraryId) return
     let x = 0,
       z = 0
     for (const [u, v] of lot.ring) {
@@ -920,6 +921,7 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
     }
     put(buildings, bucket(x / lot.ring.length, z / lot.ring.length), lot)
   }
+  for (const lot of lots.buildings) indexLot(lot)
   const rows = new Map<number, Row[]>()
   // Stream each row once with the cell containing its midpoint.
   for (const row of map.parking?.allRows ?? []) {
@@ -934,6 +936,7 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
     ...map.segmentTiles.keys(),
     ...survey(map).keys(),
   ])
+  if (map.data.pad) keys.add(bucket(map.data.pad[0], map.data.pad[1]))
   const half = STRIDE / 2
   const dist = (x: number, z: number, k: number) => {
     const i = ((((k + half) % STRIDE) + STRIDE) % STRIDE) - half,
@@ -1036,7 +1039,7 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
         scene,
         map,
         { buildings: buildings.get(k) ?? [], grounds: [], trees: trees.get(k) },
-        roofs,
+        activeRoofs,
         k,
         getLoadedDistricts(),
         core.batch,
@@ -1153,5 +1156,29 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
   function preload(x: number, z: number, margin = STARTUP_PRELOAD_MARGIN) {
     return preloadDistricts(x, z, margin, map.data.corridor?.id, onDistrictReady)
   }
-  return { collision, collide, flats, update, collectRails, preload }
+  function enableCorridor(nextRoofs: Uint16Array, addedBuildings: Lot[] = []) {
+    activeRoofs = nextRoofs
+    for (const lot of addedBuildings) {
+      indexLot(lot)
+      let x = 0,
+        z = 0
+      for (const [u, v] of lot.ring) {
+        x += u
+        z += v
+      }
+      if (lot.ring.length) keys.add(bucket(x / lot.ring.length, z / lot.ring.length))
+    }
+    for (const k of map.segmentTiles.keys()) keys.add(k)
+    for (const k of survey(map).keys()) keys.add(k)
+    const padKey = map.data.pad ? bucket(map.data.pad[0], map.data.pad[1]) : null
+    if (padKey !== null && active.has(padKey)) dirtyKeys.add(padKey)
+    for (const k of active.keys()) {
+      const i = ((((k + half) % STRIDE) + STRIDE) % STRIDE) - half
+      if ((i + 0.5) * 192 > 1400) dirtyKeys.add(k)
+    }
+    dirty = true
+    hasPending = true
+    if (getLoadedDistricts()['sierra-foothills'] !== undefined) applyLoaded('sierra-foothills')
+  }
+  return { collision, collide, flats, update, collectRails, preload, enableCorridor }
 }

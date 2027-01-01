@@ -161,12 +161,13 @@ async function init() {
   const track = railway(scene, map, map.rail)
   railStation(scene, map, rail.lines)
   const train = trains(scene, rail.lines)
+  let activeRoofs: Uint16Array = roofs
   const trails = effects(scene, map),
     city = scenery(
       scene,
       map,
       { ...lots, buildings: lots.buildings.filter((l) => !stationBuildings.has(l.osmId)) },
-      roofs,
+      activeRoofs,
     ),
     deckRails = new BarrierGrid(),
     contact = new BarrierContact(),
@@ -279,8 +280,10 @@ async function init() {
     if (!sierraTask) {
       sierraTask = loadSierra()
         .then((mount) => {
-          attachCorridorToTerrain(map, lots, roofs, mount)
+          const prevLotsLen = lots.buildings.length
+          activeRoofs = attachCorridorToTerrain(map, lots, activeRoofs, mount)
           terrain.enableCorridor()
+          city.enableCorridor(activeRoofs, lots.buildings.slice(prevLotsLen))
           sierraReady = true
           navigation.refreshCorridor()
           race.refreshCatalog()

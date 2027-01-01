@@ -235,5 +235,15 @@ export function attachCorridorToTerrain(
     const c = controls[ci]
     put(map.controlTiles, bucket(c.x, c.z), c)
   }
+  // Prune retired tie nodes from map.ends so connected seam nodes are no longer treated as dead ends.
+  if (map.ends.length) {
+    const counts = new Map<unknown, number>()
+    const endPts = new Set(map.ends.map((e) => e.p))
+    for (const s of map.segments) {
+      if (endPts.has(s.a)) counts.set(s.a, (counts.get(s.a) ?? 0) + 1)
+      if (endPts.has(s.b)) counts.set(s.b, (counts.get(s.b) ?? 0) + 1)
+    }
+    map.ends = map.ends.filter((e) => (counts.get(e.p) ?? 0) === 1)
+  }
   return combined
 }
