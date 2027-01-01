@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { STRIDE } from './map.ts'
 import { treeGeo } from './trees.ts'
-import { createArchitecturalMaterial, createFoliageMaterial } from './lookdev.ts'
+import { createArchitecturalMaterial, createFoliageDepthMaterial, createFoliageMaterial } from './lookdev.ts'
 function roof(hip: boolean) {
   const a = hip ? 0.27 : 0.5
   const geometry = new T.BufferGeometry()
@@ -61,7 +61,8 @@ const span = 192
 const id = (x: number, z: number) => Math.floor(x / span) + STRIDE * Math.floor(z / span)
 const brick = createArchitecturalMaterial({ vertexColors: false, side: T.DoubleSide }),
   litMat = new T.MeshBasicMaterial(),
-  leaves = createFoliageMaterial()
+  leaves = createFoliageMaterial(),
+  leavesDepth = createFoliageDepthMaterial()
 
 function applyShadowFlags(o: T.Object3D) {
   o.traverse((child) => {
@@ -193,6 +194,7 @@ export class Batches {
         const defaultShadow = mat !== litMat && !mat.transparent
         mesh.castShadow = spec.castShadow ?? defaultShadow
         mesh.receiveShadow = spec.receiveShadow ?? defaultShadow
+        if (mat === leaves) mesh.customDepthMaterial = leavesDepth
         mesh.computeBoundingSphere()
         if (spec.lowGeo || spec.cullDistance !== undefined || spec.mobileCullDistance !== undefined) {
           mesh.userData.partSpec = spec

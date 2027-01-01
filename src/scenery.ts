@@ -54,6 +54,7 @@ function crown(kind: Plant) {
   const pos: number[] = []
   const norm: number[] = []
   const col: number[] = []
+  const uvs: number[] = []
   const idx: number[] = []
   const vA = new T.Vector3()
   const vB = new T.Vector3()
@@ -61,12 +62,16 @@ function crown(kind: Plant) {
   const nA = new T.Vector3()
   const nB = new T.Vector3()
   const nC = new T.Vector3()
+  const leafCu = kind === 'cypress' ? 0.75 : 0.25
+  const leafCv = kind === 'shrub' ? 0.75 : 0.25
+  const leafR = kind === 'cypress' ? 0.045 : 0.075
 
-  function addVert(p: T.Vector3, n: T.Vector3, color: T.Color): number {
+  function addVert(p: T.Vector3, n: T.Vector3, color: T.Color, u = leafCu, v = leafCv): number {
     const id = pos.length / 3
     pos.push(p.x, p.y, p.z)
     norm.push(n.x, n.y, n.z)
     col.push(color.r, color.g, color.b)
+    uvs.push(u, v)
     return id
   }
 
@@ -81,7 +86,11 @@ function crown(kind: Plant) {
     cb: T.Color,
     cd: T.Color,
   ) {
-    idx.push(addVert(a, na, ca), addVert(b, nb, cb), addVert(d, nd, cd))
+    idx.push(
+      addVert(a, na, ca, leafCu, leafCv),
+      addVert(b, nb, cb, leafCu - 0.04, leafCv + 0.04),
+      addVert(d, nd, cd, leafCu + 0.04, leafCv + 0.04),
+    )
   }
 
   function addTrunk(rBot: number, rTop: number, y0: number, y1: number, sides: number, loHex: number, hiHex: number) {
@@ -93,8 +102,9 @@ function crown(kind: Plant) {
       const a0 = (i * 2 * pi) / sides
       const c0 = Math.cos(a0), s0 = Math.sin(a0)
       nA.set(c0, 0.05, s0).normalize()
-      rowBot.push(addVert(vA.set(c0 * rBot, y0, s0 * rBot), nA, lo))
-      rowTop.push(addVert(vB.set(c0 * rTop, y1, s0 * rTop), nA, hi))
+      const uVal = 0.54 + (i / sides) * 0.42
+      rowBot.push(addVert(vA.set(c0 * rBot, y0, s0 * rBot), nA, lo, uVal, 0.54))
+      rowTop.push(addVert(vB.set(c0 * rTop, y1, s0 * rTop), nA, hi, uVal, 0.94))
     }
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides
@@ -119,15 +129,15 @@ function crown(kind: Plant) {
     const lowCol = new T.Color(lowHex)
     const midCol = new T.Color(midHex)
     const hiCol = new T.Color(hiHex)
-    const topId = addVert(vA.set(cx, cy + ry, cz), nA.set(0, 1, 0), hiCol)
-    const botId = addVert(vB.set(cx, cy - ry * 0.72, cz), nB.set(0, -1, 0), lowCol)
+    const topId = addVert(vA.set(cx, cy + ry, cz), nA.set(0, 1, 0), hiCol, leafCu, leafCv + leafR)
+    const botId = addVert(vB.set(cx, cy - ry * 0.72, cz), nB.set(0, -1, 0), lowCol, leafCu, leafCv - leafR)
     const rimIds: number[] = []
     for (let i = 0; i < sides; i++) {
       const a = phase + (i * 2 * pi) / sides
       const scallop = 1 + 0.1 * Math.sin(a * 3 + phase)
       vC.set(cx + Math.cos(a) * rx * scallop, cy, cz + Math.sin(a) * rz * scallop)
       nC.set(vC.x, (vC.y - crownY) * 1.15 + 0.12, vC.z).normalize()
-      rimIds.push(addVert(vC, nC, midCol))
+      rimIds.push(addVert(vC, nC, midCol, leafCu + Math.cos(a) * leafR, leafCv + Math.sin(a) * leafR))
     }
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides
@@ -195,6 +205,7 @@ function crown(kind: Plant) {
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
   g.setIndex(idx)
   return g
 }

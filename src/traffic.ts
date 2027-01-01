@@ -9,6 +9,7 @@ import {
   type FleetBrand,
 } from './bayAreaFleet.ts'
 import { models, vehicle, finishes, getTrafficMeshOverride } from './parkingProps.ts'
+import { lookdevUniforms } from './lookdev.ts'
 
 export type TrafficDensity = 'off' | 'light' | 'normal' | 'heavy'
 
@@ -1354,6 +1355,11 @@ export function traffic(scene: T.Scene, map: Terrain) {
     return { mesh, attr }
   }
   const surface = finishes.clone()
+  surface.uniforms.uSunDir = lookdevUniforms.uSunDir
+  surface.uniforms.uDaylight = lookdevUniforms.uDaylight
+  surface.uniforms.uNight = lookdevUniforms.uNight
+  surface.uniforms.uOvercast = lookdevUniforms.uOvercast
+  surface.uniforms.uWetness = lookdevUniforms.uWetness
   surface.defines = { MOVING: 1 }
   const bodies = models.map((model) => {
     const override = getTrafficMeshOverride(model.id)

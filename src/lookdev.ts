@@ -12,6 +12,7 @@ export interface LookdevController {
 }
 
 let cachedNoise: T.DataTexture | undefined
+let cachedFoliageAtlas: T.DataTexture | undefined
 
 /**
  * Tileable 256x256 4-channel procedural surface noise texture:
@@ -52,18 +53,14 @@ export function getSurfaceNoiseTexture(): T.DataTexture {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const idx = (y * size + x) * 4
-      // R: smooth multi-octave tileable macro noise
       const r =
         valueNoise(x, y, 8, 11) * 0.56 +
         valueNoise(x, y, 16, 23) * 0.29 +
         valueNoise(x, y, 32, 41) * 0.15
-      // G: fine granular micro-grain
       const g = valueNoise(x, y, 64, 71) * 0.48 + hash2(x, y, 97) * 0.52
-      // B: medium offset value noise (puddles & material patches)
       const b =
         valueNoise(x + 73, y + 149, 12, 131) * 0.62 +
         valueNoise(x + 19, y + 51, 24, 157) * 0.38
-      // A: sharp aggregate / speckle grain
       const a = hash2(x, y, 211)
       data[idx] = Math.round(r * 255)
       data[idx + 1] = Math.round(g * 255)
@@ -83,7 +80,216 @@ export function getSurfaceNoiseTexture(): T.DataTexture {
   return tex
 }
 
-/** Shared global uniforms read by ground, deck, sky, architectural, glass, and foliage shaders. */
+/**
+ * Pure deterministic 512x512 2x2 botanical foliage & bark atlas (zero DOM deps):
+ *   Tile (0,0) u:[0.0,0.5] v:[0.0,0.5] — Oak / Sycamore multi-leaf sprig cutout
+ *   Tile (1,0) u:[0.5,1.0] v:[0.0,0.5] — Cypress / Evergreen needle-fan spray cutout
+ *   Tile (0,1) u:[0.0,0.5] v:[0.5,1.0] — Ornamental broadleaf shrub spray cutout
+ *   Tile (1,1) u:[0.5,1.0] v:[0.5,1.0] — Opaque furrowed California bark & palm grain
+ * RGB channels carry high-value neutral shading (multiplied by species vertexColors).
+ * Transparent background pixels are pre-filled with leaf luminance to prevent dark mip halos.
+ */
+export function getFoliageAtlasTexture(): T.DataTexture {
+  if (cachedFoliageAtlas) return cachedFoliageAtlas
+  const size = 512
+  const tile = 256
+  const data = new Uint8Array(size * size * 4)
+
+  const hash = (a: number, b: number, seed: number) => {
+    let n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(seed | 0, 1442695041)
+    n = Math.imul(n ^ (n >>> 13), 1274126177)
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296
+  }
+
+  const smoothNoise = (u: number, v: number, freq: number, seed: number) => {
+    const gx = u * freq
+    const gy = v * freq
+    const x0 = Math.floor(gx)
+    const y0 = Math.floor(gy)
+    const fx = gx - x0
+    const fy = gy - y0
+    const ux = fx * fx * (3 - 2 * fx)
+    const uy = fy * fy * (3 - 2 * fy)
+    const p = Math.max(1, Math.round(freq))
+    const a = hash(((x0 % p) + p) % p, ((y0 % p) + p) % p, seed)
+    const b = hash((((x0 + 1) % p) + p) % p, ((y0 % p) + p) % p, seed)
+    const c = hash(((x0 % p) + p) % p, (((y0 + 1) % p) + p) % p, seed)
+    const d = hash((((x0 + 1) % p) + p) % p, (((y0 + 1) % p) + p) % p, seed)
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
+  }
+
+  // Helper to paint an oriented pointed oval / scalloped leaf blade into a tile
+  interface Leaf {
+    cx: number
+    cy: number
+    ca: number
+    sa: number
+    len: number
+    wid: number
+    shade: number
+    serrate: number
+    phase: number
+  }
+
+  const buildSprigLeaves = (count: number, seed: number, innerR: number, outerR: number, minLen: number, maxLen: number, aspect: number, serrate: number): Leaf[] => {
+    const leaves: Leaf[] = []
+    for (let i = 0; i < count; i++) {
+      const t = i / count
+      const angle = i * 2.399963 + (hash(i, 1, seed) - 0.5) * 0.42
+      const dist = innerR + (outerR - innerR) * Math.sqrt(t) * (0.86 + hash(i, 2, seed) * 0.24)
+      const cx = 0.5 + Math.cos(angle) * dist
+      const cy = 0.5 + Math.sin(angle) * dist
+      const leafAng = angle + (hash(i, 3, seed) - 0.5) * 0.85
+      const len = minLen + (maxLen - minLen) * (0.65 + 0.35 * (1 - t * 0.5)) * (0.82 + hash(i, 4, seed) * 0.36)
+      const wid = len * aspect * (0.85 + hash(i, 5, seed) * 0.32)
+      const shade = 0.58 + 0.44 * t + (hash(i, 6, seed) - 0.5) * 0.14
+      leaves.push({
+        cx,
+        cy,
+        ca: Math.cos(leafAng),
+        sa: Math.sin(leafAng),
+        len,
+        wid,
+        shade,
+        serrate,
+        phase: hash(i, 7, seed) * 6.283185,
+      })
+    }
+    return leaves
+  }
+
+  const oakLeaves = buildSprigLeaves(46, 101, 0.04, 0.34, 0.105, 0.155, 0.58, 0.14)
+  const shrubLeaves = buildSprigLeaves(54, 307, 0.03, 0.33, 0.088, 0.132, 0.68, 0.06)
+
+  // Cypress / evergreen fan spray blades (upward-fanned feathery tufts)
+  const cypressBlades: Leaf[] = []
+  for (let i = 0; i < 48; i++) {
+    const t = i / 48
+    const ang = -Math.PI * 0.5 + (hash(i, 1, 509) - 0.5) * 2.55
+    const dist = 0.04 + 0.32 * Math.sqrt(t)
+    const cx = 0.5 + Math.cos(ang) * dist * 0.92
+    const cy = 0.5 + Math.sin(ang) * dist * 0.98
+    const fanAng = ang + (hash(i, 2, 509) - 0.5) * 0.65
+    const len = (0.115 + hash(i, 3, 509) * 0.07) * (1 - 0.25 * t)
+    const wid = len * (0.28 + hash(i, 4, 509) * 0.12)
+    cypressBlades.push({
+      cx,
+      cy,
+      ca: Math.cos(fanAng),
+      sa: Math.sin(fanAng),
+      len,
+      wid,
+      shade: 0.56 + 0.44 * t + (hash(i, 5, 509) - 0.5) * 0.16,
+      serrate: 0.24,
+      phase: hash(i, 6, 509) * 6.283185,
+    })
+  }
+
+  const paintLeafTile = (ox: number, oy: number, leaves: Leaf[], coreR: number, seed: number) => {
+    for (let ly = 0; ly < tile; ly++) {
+      const v = (ly + 0.5) / tile
+      const py = oy + ly
+      for (let lx = 0; lx < tile; lx++) {
+        const u = (lx + 0.5) / tile
+        const px = ox + lx
+        const idx = (py * size + px) * 4
+
+        // Keep 3px transparent safety border along tile edges to eliminate mip bleed across quadrants
+        const edgeFade = lx < 3 || lx >= tile - 3 || ly < 3 || ly >= tile - 3
+        const dxC = u - 0.5
+        const dyC = v - 0.5
+        const radC = Math.hypot(dxC, dyC)
+
+        let alpha = 0
+        let lum = 0.78 // pre-filled neutral bright leaf tone prevents dark alpha-edge mip halos
+
+        if (!edgeFade) {
+          // Solid inner cluster core so crown interiors never show gaps
+          const core = 1 - Math.max(0, Math.min(1, (radC - coreR) / 0.08))
+          if (core > 0.01) {
+            alpha = core
+            lum = 0.56 + 0.16 * smoothNoise(u, v, 14, seed + 17)
+          }
+          for (let k = 0; k < leaves.length; k++) {
+            const lf = leaves[k]
+            const rx = u - lf.cx
+            const ry = v - lf.cy
+            // Quick reject
+            if (Math.abs(rx) > lf.len * 1.15 || Math.abs(ry) > lf.len * 1.15) continue
+            const along = rx * lf.ca + ry * lf.sa
+            const across = -rx * lf.sa + ry * lf.ca
+            const na = along / lf.len
+            if (na < -1 || na > 1) continue
+            const env = Math.max(0.08, Math.cos(na * Math.PI * 0.5) * (1 - 0.18 * na))
+            const lobe = 1 + lf.serrate * Math.sin(na * 9.5 + lf.phase)
+            const halfW = lf.wid * env * lobe
+            const dEdge = Math.abs(across) / Math.max(0.004, halfW)
+            if (dEdge <= 1.0) {
+              const cov = Math.min(1, (1 - dEdge) * 5.2)
+              if (cov > 0.02) {
+                const midrib = Math.exp(-Math.pow(across / Math.max(0.003, lf.wid * 0.12), 2))
+                const tipBright = 0.86 + 0.24 * (na * 0.5 + 0.5)
+                const bladeShade = lf.shade * tipBright * (1 - midrib * 0.12)
+                const grain = 0.94 + 0.12 * smoothNoise(u, v, 28, seed + 31)
+                const val = Math.min(1, Math.max(0.36, bladeShade * grain))
+                // Later outer leaves overlap earlier inner leaves smoothly
+                lum = lum * (1 - cov) + val * cov
+                alpha = Math.max(alpha, cov)
+              }
+            }
+          }
+        }
+
+        const cByte = Math.round(Math.min(1, Math.max(0.3, lum)) * 255)
+        const aByte = alpha > 0.5 ? 255 : Math.round(alpha * 255)
+        data[idx] = cByte
+        data[idx + 1] = cByte
+        data[idx + 2] = Math.round(cByte * 0.96)
+        data[idx + 3] = aByte
+      }
+    }
+  }
+
+  paintLeafTile(0, 0, oakLeaves, 0.19, 101)
+  paintLeafTile(tile, 0, cypressBlades, 0.14, 509)
+  paintLeafTile(0, tile, shrubLeaves, 0.21, 307)
+
+  // Tile (1, 1): Opaque furrowed California bark & fibrous palm grain (alpha=255 everywhere)
+  for (let ly = 0; ly < tile; ly++) {
+    const v = ly / tile
+    const py = tile + ly
+    for (let lx = 0; lx < tile; lx++) {
+      const u = lx / tile
+      const px = tile + lx
+      const idx = (py * size + px) * 4
+      // Deep vertical fissures + wavy bark plates + horizontal palm scar hint
+      const warp = (smoothNoise(u, v, 6, 701) - 0.5) * 0.18
+      const ridge1 = Math.sin((u + warp) * Math.PI * 16) * 0.5 + 0.5
+      const ridge2 = smoothNoise(u * 2.2, v * 0.65, 10, 733)
+      const fiber = smoothNoise(u, v, 24, 761)
+      const furrow = Math.pow(ridge1, 0.72) * 0.52 + ridge2 * 0.30 + fiber * 0.18
+      // Keep neutral-bright luminance (0.52..1.0) so bark vertexColors stay rich brown and palms stay green
+      const lum = Math.min(1, Math.max(0.5, 0.54 + furrow * 0.46))
+      const cByte = Math.round(lum * 255)
+      data[idx] = cByte
+      data[idx + 1] = cByte
+      data[idx + 2] = cByte
+      data[idx + 3] = 255
+    }
+  }
+
+  const tex = new T.DataTexture(data, size, size, T.RGBAFormat)
+  tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping
+  tex.magFilter = T.LinearFilter
+  tex.minFilter = T.LinearMipmapLinearFilter
+  tex.generateMipmaps = true
+  tex.userData.sharedTexture = true
+  tex.needsUpdate = true
+  cachedFoliageAtlas = tex
+  return tex
+}
+
+/** Shared global uniforms read by ground, deck, sky, PostFX, architectural, glass, and foliage shaders. */
 export const lookdevUniforms = {
   uWetness: { value: 0 },
   uOvercast: { value: 0 },
@@ -93,6 +299,8 @@ export const lookdevUniforms = {
   uSunDir: { value: new T.Vector3(0.88, 0.41, -0.20).normalize() },
   uDaylight: { value: 0 },
   uNight: { value: 0 },
+  uTime: { value: 0 },
+  uPostFx: { value: 0 },
   uSurfaceNoise: { value: getSurfaceNoiseTexture() },
 }
 
@@ -105,6 +313,26 @@ const SHADOW_CALL_FADED =
 export function patchDirectionalShadowFade(chunk: string): string {
   return chunk.replace(SHADOW_CALL_ORIGINAL, SHADOW_CALL_FADED)
 }
+
+const FOLIAGE_WIND_SHIFT = /* glsl */ `
+        #ifdef USE_INSTANCING
+          vec3 ldInstOrigin = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
+          float ldWindW = smoothstep( 0.22, 0.95, position.y );
+          float ldPhase = uTime * 1.45 + ldInstOrigin.x * 0.17 + ldInstOrigin.z * 0.13;
+          float ldGust = ( 0.014 + 0.018 * uWetness ) * ldWindW;
+          transformed.x += sin( ldPhase ) * ldGust;
+          transformed.z += cos( ldPhase * 0.83 + 1.3 ) * ldGust * 0.75;
+        #endif`
+
+const FOLIAGE_WIND_VERTEX = /* glsl */ `
+        ${FOLIAGE_WIND_SHIFT}
+        vec4 ldWp = vec4( transformed, 1.0 );
+        vec3 ldWn = objectNormal;
+        #ifdef USE_INSTANCING
+          ldWp = instanceMatrix * ldWp;
+          ldWn = mat3( instanceMatrix ) * ldWn;
+        #endif
+        ldWp = modelMatrix * ldWp;`
 
 /**
  * Configures global ACESFilmic tone mapping, driving-mode PMREM IBL,
@@ -121,16 +349,13 @@ export function setupDrivingLookdev(
   const { daylight, night, mobile } = options
   const preset: EnvPreset = daylight ? 'daylight' : night ? 'night' : 'sunset'
 
-  // Unified filmic tone mapping across all driving lighting modes
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = daylight ? 1.06 : night ? 0.78 : 1.02
 
-  // Real-time PCF soft directional shadows
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = true
 
-  // Mode-calibrated key / fill / fog / IBL balance
   const sunDir = daylight
     ? new T.Vector3(0.52, 0.76, -0.39).normalize()
     : night
@@ -155,7 +380,6 @@ export function setupDrivingLookdev(
     hemi.intensity = 0.66
     scene.fog = new T.FogExp2(0x333753, 0.00265)
   } else {
-    // Golden Bay Area dusk matching Ayer Street sunset azimuth
     sun.color.setHex(0xffc992)
     sun.intensity = 2.02
     hemi.color.setHex(0xffe3dc)
@@ -164,7 +388,6 @@ export function setupDrivingLookdev(
     scene.fog = new T.FogExp2(0xbc95b2, 0.00245)
   }
 
-  // Player-following shadow frustum
   const mapSize = mobile ? 1024 : 2048
   const radius = mobile ? 48 : 72
   const lead = mobile ? 14 : 22
@@ -191,9 +414,9 @@ export function setupDrivingLookdev(
   lookdevUniforms.uNight.value = night ? 1 : 0
   lookdevUniforms.uWetness.value = 0
   lookdevUniforms.uOvercast.value = 0
+  lookdevUniforms.uPostFx.value = 0
   if (scene.fog instanceof T.FogExp2) lookdevUniforms.uWeatherFog.value.copy(scene.fog.color)
 
-  // Orthonormal shadow-light basis for texel snapping (eliminates edge swimming)
   const worldUp = new T.Vector3(0, 1, 0)
   const xAxis = new T.Vector3().crossVectors(worldUp, sunDir).normalize()
   const yAxis = new T.Vector3().crossVectors(sunDir, xAxis).normalize()
@@ -223,7 +446,6 @@ export function setupDrivingLookdev(
     lookdevUniforms.uShadowCenter.value.copy(snapped)
   }
 
-  // Initial anchor at origin until first draw frame
   updateShadow(0, 0, 0, 1, 0)
 
   return {
@@ -252,8 +474,6 @@ export function setupDrivingLookdev(
 /**
  * Shared procedural PBR architectural material for building stucco walls,
  * masonry trims, fences, and pitched/flat roofs.
- * Uses UV-free world-space triplanar noise for micro-normals, roughness
- * variation, roof shingle courses, overhang soffit AO, and shadow edge fade.
  */
 export function createArchitecturalMaterial(options?: {
   vertexColors?: boolean
@@ -318,16 +538,13 @@ export function createArchitecturalMaterial(options?: {
         float ldIsFlatRoof = smoothstep( 0.96, 0.992, ldWN.y );
         float ldIsSoffit = smoothstep( -0.15, -0.65, ldWN.y );
 
-        // Triplanar wall coordinate (continuous across walls of any yaw)
         vec2 ldWallUV = abs( ldWN.x ) > abs( ldWN.z ) ? vLdWorldPos.zy : vLdWorldPos.xy;
         vec2 ldRoofUV = vLdWorldPos.xz;
 
-        // Multi-scale procedural stucco / masonry samples
         vec4 ldWallMacro = texture2D( uSurfaceNoise, ldWallUV * 0.055 );
         vec4 ldWallFine = texture2D( uSurfaceNoise, ldWallUV * 0.52 );
         vec4 ldWallMicro = texture2D( uSurfaceNoise, ldWallUV * 2.1 );
 
-        // Procedural roof shingle courses on pitched roofs & gravel on flat roofs
         float ldCourse = fract( ( vLdWorldPos.x * 0.25 + vLdWorldPos.z * 0.25 + vLdWorldPos.y * 2.9 ) );
         float ldCourseRow = floor( vLdWorldPos.y * 2.9 );
         float ldTab = fract( ( ldRoofUV.x + ldRoofUV.y ) * 1.15 + ldCourseRow * 0.43 );
@@ -336,16 +553,13 @@ export function createArchitecturalMaterial(options?: {
         vec4 ldRoofNoise = texture2D( uSurfaceNoise, ldRoofUV * 0.18 );
         float ldShingleVar = ( ldRoofNoise.b - 0.5 ) * 0.14 + ( ldShingleStep - 0.5 ) * 0.10;
 
-        // Subtle weathering & tactile surface tonal variation
         float ldWallGrain = ( ldWallFine.g - 0.5 ) * 0.09 + ( ldWallMacro.r - 0.5 ) * 0.08 + ( ldWallMicro.a - 0.5 ) * 0.04;
         float ldRoofGrain = mix( ldShingleVar - ( 1.0 - ldTabGroove ) * 0.06, ( ldRoofNoise.g - 0.5 ) * 0.14, ldIsFlatRoof );
         diffuseColor.rgb *= 1.0 + mix( ldWallGrain, ldRoofGrain, ldIsRoof ) * ( 0.45 + 0.55 * ldDetailFade );
 
-        // Physically calibrated roughness for stucco vs roof shingles vs wet rain sheen
         float ldWallRough = clamp( 0.86 + ( ldWallMacro.r - 0.5 ) * 0.14 + ( ldWallFine.g - 0.5 ) * 0.10, 0.72, 0.96 );
         float ldRoofRough = clamp( mix( 0.80, 0.90, ldIsFlatRoof ) + ( ldRoofNoise.g - 0.5 ) * 0.14, 0.68, 0.96 );
         roughnessFactor = mix( ldWallRough, ldRoofRough, ldIsRoof );
-        // Wet roofs and weathered lower stucco pick up subtle dampness in rain/wet weather
         roughnessFactor = mix( roughnessFactor, roughnessFactor * mix( 0.88, 0.64, ldIsRoof ), uWetness );
         diffuseColor.rgb *= 1.0 - uWetness * mix( 0.08, 0.16, ldIsRoof );`,
       )
@@ -353,7 +567,6 @@ export function createArchitecturalMaterial(options?: {
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
         if ( ldDetailFade > 0.005 ) {
-          // Analytic world-space stucco & shingle normal perturbation -> view space
           float ldEps = 0.09;
           float ldH0 = texture2D( uSurfaceNoise, ldWallUV * 0.85 ).g * 0.65 + ldWallMicro.g * 0.35;
           float ldHx = texture2D( uSurfaceNoise, ( ldWallUV + vec2( ldEps, 0.0 ) ) * 0.85 ).g * 0.65
@@ -389,7 +602,6 @@ export function createArchitecturalMaterial(options?: {
       .replace(
         '#include <aomap_fragment>',
         `#include <aomap_fragment>
-        // Procedural overhang / soffit / micro-crevice cavity AO
         float ldCavityAO = 1.0 - ldIsSoffit * 0.34;
         ldCavityAO *= 1.0 - ( 1.0 - ldIsRoof ) * ( 1.0 - ldWallMacro.r ) * 0.10;
         ldCavityAO *= 1.0 - ldIsRoof * ( 1.0 - ldIsFlatRoof ) * ( 1.0 - ldShingleStep ) * 0.18 * ldDetailFade;
@@ -404,70 +616,23 @@ export function createArchitecturalMaterial(options?: {
 }
 
 /**
- * Architectural glazing material for building windows:
- * - Cool/unlit glass reflects the driving-mode PMREM sky/sunset via Fresnel.
- * - Warm lit interior windows glow naturally at dusk & night, and automatically
- *   dial back to realistic dark reflective glass during bright daylight.
+ * Architectural glazing material with single-pass ray-traced 3D interior mapping
+ * (zero extra triangles across all ~16,404 buildings) combined with Fresnel PMREM
+ * sky/sunset reflection and time-of-day HDR interior glow for selective bloom.
  */
 export function createWindowGlassMaterial(): T.MeshStandardMaterial {
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
     side: T.DoubleSide,
-    roughness: 0.07,
-    metalness: 0.14,
-    envMapIntensity: 1.25,
+    roughness: 0.06,
+    metalness: 0.18,
+    envMapIntensity: 1.32,
   })
-  mat.customProgramCacheKey = () => 'ld-window-glass'
+  mat.customProgramCacheKey = () => 'ld-window-glass-v3'
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uDaylight = lookdevUniforms.uDaylight
     shader.uniforms.uNight = lookdevUniforms.uNight
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        uniform float uDaylight;
-        uniform float uNight;`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        // Detect warm interior-lit panes vs cool unlit reflective panes
-        float ldWarmPane = smoothstep( 0.08, 0.28, diffuseColor.r - diffuseColor.b );
-        vec3 ldInteriorGlow = diffuseColor.rgb * ldWarmPane;
-        // Unlit glass base stays deep tinted so sky IBL reflections read crisply
-        vec3 ldDarkGlass = mix( vec3( 0.032, 0.048, 0.082 ), vec3( 0.055, 0.082, 0.125 ), uDaylight );
-        // In daylight, warm orange panes shift back to cool dark interior glass
-        float ldLitStrength = mix( 1.0, 0.07, uDaylight ) * mix( 1.0, 1.48, uNight );
-        diffuseColor.rgb = mix( ldDarkGlass, diffuseColor.rgb * 0.42, ldWarmPane * ( 1.0 - uDaylight * 0.85 ) );
-        totalEmissiveRadiance += ldInteriorGlow * ldLitStrength * 0.92;`,
-      )
-  }
-  return mat
-}
-
-/**
- * Organic PBR foliage material with soft backlit subsurface scattering (SSS),
- * micro leaf-dapple breakup, and smooth directional shadow frustum fade.
- */
-export function createFoliageMaterial(): T.MeshStandardMaterial {
-  const mat = new T.MeshStandardMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-    roughness: 0.78,
-    metalness: 0.0,
-    envMapIntensity: 0.42,
-  })
-  mat.customProgramCacheKey = () => 'ld-foliage'
-  mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSurfaceNoise = lookdevUniforms.uSurfaceNoise
-    shader.uniforms.uWetness = lookdevUniforms.uWetness
-    shader.uniforms.uOvercast = lookdevUniforms.uOvercast
-    shader.uniforms.uSunDir = lookdevUniforms.uSunDir
-    shader.uniforms.uDaylight = lookdevUniforms.uDaylight
-    shader.uniforms.uNight = lookdevUniforms.uNight
-    shader.uniforms.uShadowCenter = lookdevUniforms.uShadowCenter
-    shader.uniforms.uShadowRadius = lookdevUniforms.uShadowRadius
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -494,6 +659,145 @@ export function createFoliageMaterial(): T.MeshStandardMaterial {
       .replace(
         '#include <common>',
         `#include <common>
+        uniform float uDaylight;
+        uniform float uNight;
+        uniform sampler2D uSurfaceNoise;
+        varying vec3 vLdWorldPos;
+        varying vec3 vLdWorldNormal;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        // Orthonormal wall frame for single-pass ray-traced 3D interior room box
+        vec3 ldGN = normalize( vLdWorldNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 );
+        vec3 ldGB = abs( ldGN.y ) > 0.92 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 0.0, 1.0, 0.0 );
+        vec3 ldGT = normalize( cross( ldGB, ldGN ) );
+        ldGB = cross( ldGN, ldGT );
+        vec3 ldViewFromCam = normalize( vLdWorldPos - cameraPosition );
+        float ldNdotV = max( dot( ldGN, -ldViewFromCam ), 0.0 );
+        float ldFres = 0.06 + 0.94 * pow( 1.0 - ldNdotV, 3.8 );
+
+        // Room cell coordinates (3.2m wide x 3.1m tall)
+        vec2 ldRoomScale = vec2( 3.2, 3.1 );
+        vec2 ldWallCoord = vec2( dot( vLdWorldPos, ldGT ), dot( vLdWorldPos, ldGB ) ) / ldRoomScale;
+        vec2 ldRoomId = floor( ldWallCoord );
+        vec2 ldRoomUv = fract( ldWallCoord );
+        vec4 ldSeed = texture2D( uSurfaceNoise, ( ldRoomId + 0.5 ) * 0.137 );
+
+        // Ray direction inside unit room box (depth = 0.92)
+        float ldDepth = 0.92;
+        vec3 ldRayR = vec3( dot( ldViewFromCam, ldGT ), dot( ldViewFromCam, ldGB ), max( 0.05, dot( ldViewFromCam, -ldGN ) ) );
+        float tX = ( ldRayR.x >= 0.0 ? ( 1.0 - ldRoomUv.x ) : -ldRoomUv.x ) / ( ldRayR.x == 0.0 ? 0.0001 : ldRayR.x );
+        float tY = ( ldRayR.y >= 0.0 ? ( 1.0 - ldRoomUv.y ) : -ldRoomUv.y ) / ( ldRayR.y == 0.0 ? 0.0001 : ldRayR.y );
+        float tZ = ldDepth / ldRayR.z;
+        float tHit = min( min( tX, tY ), tZ );
+        vec3 ldHit = vec3( ldRoomUv, 0.0 ) + ldRayR * tHit;
+        float ldDepthAtten = 1.0 - 0.52 * clamp( ldHit.z / ldDepth, 0.0, 1.0 );
+
+        // Detect warm interior-lit panes vs cool unlit reflective panes
+        float ldWarmPane = smoothstep( 0.08, 0.28, diffuseColor.r - diffuseColor.b );
+        float ldLitStrength = mix( 1.0, 0.05, uDaylight ) * mix( 1.0, 1.38, uNight );
+
+        // Interior surface albedo & subtle architectural silhouettes (rich amber/tungsten when lit)
+        vec3 ldWallCol = mix(
+          vec3( 0.075, 0.095, 0.135 ),
+          mix( vec3( 0.84, 0.55, 0.28 ), vec3( 0.92, 0.68, 0.40 ), ldSeed.r ),
+          ldWarmPane
+        );
+        vec3 ldInterior = ldWallCol * ldDepthAtten;
+        float ldFixGlow = 0.0;
+
+        if ( tHit == tZ ) {
+          // Back wall: vertical curtain / bookshelf / office partition silhouettes
+          float ldBand = step( 0.5, fract( ldHit.x * ( 2.0 + floor( ldSeed.g * 3.0 ) ) + ldSeed.b ) );
+          ldInterior *= 0.64 + 0.36 * ldBand;
+          float ldDoorSil = smoothstep( 0.30, 0.33, ldHit.x ) * ( 1.0 - smoothstep( 0.67, 0.70, ldHit.x ) ) * ( 1.0 - smoothstep( 0.68, 0.72, ldHit.y ) );
+          ldInterior *= 1.0 - 0.34 * ldDoorSil * ( 1.0 - ldSeed.a * 0.5 );
+        } else if ( tHit == tY && ldRayR.y > 0.0 ) {
+          // Ceiling: centered warm recessed light troffer rectangle
+          vec2 ldCeilD = abs( vec2( ldHit.x - 0.5, ldHit.z / ldDepth - 0.48 ) );
+          float ldLamp = ( 1.0 - smoothstep( 0.16, 0.24, ldCeilD.x ) ) * ( 1.0 - smoothstep( 0.14, 0.22, ldCeilD.y ) );
+          ldInterior = ldWallCol * 0.78;
+          ldFixGlow = ldLamp * ldWarmPane * 1.15;
+        } else if ( tHit == tY ) {
+          // Floor: darker wood / carpet gradient
+          ldInterior = ldWallCol * 0.26 * ldDepthAtten;
+        } else {
+          // Side walls with subtle frame shadow
+          ldInterior = ldWallCol * 0.56 * ldDepthAtten;
+        }
+
+        // Subtle horizontal venetian blinds / valance on upper 15-40% of selected rooms
+        float ldHasBlind = step( 0.38, ldSeed.b );
+        float ldBlindDrop = 0.62 + ldSeed.r * 0.24;
+        float ldBlindMask = ldHasBlind * smoothstep( ldBlindDrop - 0.02, ldBlindDrop + 0.02, ldRoomUv.y );
+        float ldSlats = 0.74 + 0.26 * sin( ldRoomUv.y * 85.0 );
+        ldInterior = mix( ldInterior, mix( vec3( 0.14, 0.16, 0.20 ), vec3( 0.58, 0.44, 0.32 ), ldWarmPane * ( 1.0 - uDaylight * 0.7 ) ) * ldSlats, ldBlindMask * 0.80 );
+
+        // Transmit interior through dark-tinted glass; let PMREM Fresnel reflections lead in daylight
+        vec3 ldGlassTint = mix( vec3( 0.028, 0.044, 0.078 ), vec3( 0.048, 0.076, 0.122 ), uDaylight );
+        vec3 ldRoomVis = ldInterior * ( 1.0 - ldFres * 0.72 );
+        diffuseColor.rgb = mix( ldGlassTint, ldRoomVis * 0.50, 0.45 + 0.35 * ( 1.0 - uDaylight ) );
+
+        // Warm lit interior radiance stays rich tungsten amber at dusk/night
+        vec3 ldWarmRad = mix( ldInterior, diffuseColor.rgb * 0.85 + ldInterior * 0.88, 0.42 ) * ldWarmPane * ldLitStrength * ( 1.0 - ldFres * 0.45 );
+        totalEmissiveRadiance += ldWarmRad * 0.72 + vec3( 1.0, 0.80, 0.48 ) * ldFixGlow * ldLitStrength * 0.88;
+        // Cool unlit rooms keep faint readable 3D depth in daylight straight-on glances
+        totalEmissiveRadiance += ldInterior * ( 1.0 - ldWarmPane ) * 0.20 * ( 1.0 - ldFres ) * mix( 0.45, 0.85, uDaylight );`,
+      )
+  }
+  return mat
+}
+
+/**
+ * Alpha-cutout botanical PBR foliage material backed by the 2x2 species leaf/bark atlas,
+ * smooth vertex wind sway, backlit leaf SSS translucency, and directional shadow fade.
+ */
+export function createFoliageMaterial(): T.MeshStandardMaterial {
+  const mat = new T.MeshStandardMaterial({
+    map: getFoliageAtlasTexture(),
+    alphaTest: 0.36,
+    vertexColors: true,
+    side: T.DoubleSide,
+    roughness: 0.74,
+    metalness: 0.0,
+    envMapIntensity: 0.42,
+  })
+  mat.customProgramCacheKey = () => 'ld-foliage-v3'
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSurfaceNoise = lookdevUniforms.uSurfaceNoise
+    shader.uniforms.uWetness = lookdevUniforms.uWetness
+    shader.uniforms.uOvercast = lookdevUniforms.uOvercast
+    shader.uniforms.uSunDir = lookdevUniforms.uSunDir
+    shader.uniforms.uDaylight = lookdevUniforms.uDaylight
+    shader.uniforms.uNight = lookdevUniforms.uNight
+    shader.uniforms.uTime = lookdevUniforms.uTime
+    shader.uniforms.uShadowCenter = lookdevUniforms.uShadowCenter
+    shader.uniforms.uShadowRadius = lookdevUniforms.uShadowRadius
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uTime;
+        uniform float uWetness;
+        varying vec3 vLdWorldPos;
+        varying vec3 vLdWorldNormal;
+        varying vec2 vLdUv;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        ${FOLIAGE_WIND_VERTEX}
+        vLdWorldPos = ldWp.xyz;
+        vLdWorldNormal = normalize( mat3( modelMatrix ) * ldWn );
+        vLdUv = uv;`,
+      )
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
         uniform sampler2D uSurfaceNoise;
         uniform float uWetness;
         uniform float uOvercast;
@@ -503,17 +807,19 @@ export function createFoliageMaterial(): T.MeshStandardMaterial {
         uniform vec3 uShadowCenter;
         uniform float uShadowRadius;
         varying vec3 vLdWorldPos;
-        varying vec3 vLdWorldNormal;`,
+        varying vec3 vLdWorldNormal;
+        varying vec2 vLdUv;`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        // Identify leaf vertices vs reddish-brown bark vertices
-        float ldLeafMask = smoothstep( -0.015, 0.045, diffuseColor.g - diffuseColor.r * 0.86 );
+        // Tile (1,1) is opaque furrowed bark / palm grain; all other quadrants are leaves
+        float ldBarkUv = step( 0.502, vLdUv.x ) * step( 0.502, vLdUv.y );
+        float ldLeafMask = ( 1.0 - ldBarkUv ) * smoothstep( -0.02, 0.05, diffuseColor.g - diffuseColor.r * 0.80 + 0.03 );
         vec4 ldLeafNoise = texture2D( uSurfaceNoise, vLdWorldPos.xz * 0.42 + vLdWorldPos.y * 0.27 );
-        float ldDapple = ( ldLeafNoise.g - 0.5 ) * 0.16 + ( ldLeafNoise.r - 0.5 ) * 0.10;
-        diffuseColor.rgb *= ( 1.0 + ldDapple * mix( 0.5, 1.0, ldLeafMask ) ) * ( 1.0 - uWetness * 0.12 * ldLeafMask );
-        roughnessFactor = mix( 0.90, 0.76 + ( ldLeafNoise.b - 0.5 ) * 0.14, ldLeafMask );
+        float ldDapple = ( ldLeafNoise.g - 0.5 ) * 0.14 + ( ldLeafNoise.r - 0.5 ) * 0.10;
+        diffuseColor.rgb *= ( 1.0 + ldDapple * mix( 0.45, 1.0, ldLeafMask ) ) * ( 1.0 - uWetness * 0.12 * ldLeafMask );
+        roughnessFactor = mix( 0.92, 0.72 + ( ldLeafNoise.b - 0.5 ) * 0.14, ldLeafMask );
         roughnessFactor = mix( roughnessFactor, roughnessFactor * 0.82, uWetness * ldLeafMask );`,
       )
       .replace(
@@ -522,14 +828,13 @@ export function createFoliageMaterial(): T.MeshStandardMaterial {
       )
       .replace(
         '#include <opaque_fragment>',
-        `// Warm backlit leaf subsurface translucency when looking toward the sun
-        vec3 ldViewW = normalize( cameraPosition - vLdWorldPos );
+        `vec3 ldViewW = normalize( cameraPosition - vLdWorldPos );
         vec3 ldFoliageN = normalize( vLdWorldNormal );
-        float ldBacklight = pow( clamp( dot( ldViewW, -uSunDir ), 0.0, 1.0 ), 2.6 );
+        float ldBacklight = pow( clamp( dot( ldViewW, -uSunDir ), 0.0, 1.0 ), 2.5 );
         float ldRimWrap = 0.35 + 0.65 * clamp( dot( ldFoliageN, uSunDir ) * 0.5 + 0.5, 0.0, 1.0 );
         vec3 ldSssTint = mix( vec3( 1.0, 0.58, 0.24 ), vec3( 0.92, 0.96, 0.56 ), uDaylight );
-        float ldSssGain = ldLeafMask * ( 1.0 - uNight * 0.95 ) * ( 1.0 - uOvercast * 0.85 ) * mix( 0.42, 0.28, uDaylight );
-        outgoingLight += diffuseColor.rgb * ldSssTint * ( ldBacklight * 0.85 + 0.18 * ldRimWrap ) * ldSssGain;
+        float ldSssGain = ldLeafMask * ( 1.0 - uNight * 0.95 ) * ( 1.0 - uOvercast * 0.85 ) * mix( 0.44, 0.30, uDaylight );
+        outgoingLight += diffuseColor.rgb * ldSssTint * ( ldBacklight * 0.88 + 0.20 * ldRimWrap ) * ldSssGain;
         #include <opaque_fragment>`,
       )
   }
@@ -537,10 +842,38 @@ export function createFoliageMaterial(): T.MeshStandardMaterial {
 }
 
 /**
- * Shared PBR metalwork & mechanical material for instanced architectural props:
- * rooftop HVAC units, anodized storefront canopies, aluminum sign raceways,
- * galvanized vents, downspouts, steel bollards, hydrants, and utility cabinets.
- * Vertex colors encode baked AO/grille/housing contrast and multiply with instanceColor.
+ * Alpha-tested depth material for instanced trees/shrubs so sunlight casts real
+ * dappled botanical leaf shadows synced identically with vertex wind sway.
+ */
+export function createFoliageDepthMaterial(): T.MeshDepthMaterial {
+  const mat = new T.MeshDepthMaterial({
+    depthPacking: T.RGBADepthPacking,
+    map: getFoliageAtlasTexture(),
+    alphaTest: 0.36,
+    side: T.DoubleSide,
+  })
+  mat.customProgramCacheKey = () => 'ld-foliage-depth-v3'
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = lookdevUniforms.uTime
+    shader.uniforms.uWetness = lookdevUniforms.uWetness
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uTime;
+        uniform float uWetness;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        ${FOLIAGE_WIND_SHIFT}`,
+      )
+  }
+  return mat
+}
+
+/**
+ * Shared PBR metalwork & mechanical material for instanced architectural props.
  */
 export function createMetalKitMaterial(): T.MeshStandardMaterial {
   const mat = new T.MeshStandardMaterial({
@@ -599,7 +932,6 @@ export function createMetalKitMaterial(): T.MeshStandardMaterial {
 
 /**
  * Shared PBR fabric / canvas awning material for sloped retail & cafe canopies.
- * Renders subtle woven rib texture, matte sunlight response, and rain darkening.
  */
 export function createAwningMaterial(): T.MeshStandardMaterial {
   const mat = new T.MeshStandardMaterial({
@@ -659,7 +991,8 @@ export function createAwningMaterial(): T.MeshStandardMaterial {
 /**
  * Shared time-of-day PBR backlit acrylic material for unlettered architectural
  * storefront sign cabinets, pedestrian blade signs, and coach/wall-pack sconces.
- * Reads as crisp glossy painted acrylic in daylight and glows naturally at dusk/night.
+ * Gently pushes into HDR at dusk/night for subtle selective bloom while staying
+ * restrained painted acrylic in bright daylight.
  */
 export function createSignGlowMaterial(): T.MeshStandardMaterial {
   const mat = new T.MeshStandardMaterial({
@@ -670,7 +1003,7 @@ export function createSignGlowMaterial(): T.MeshStandardMaterial {
     metalness: 0.06,
     envMapIntensity: 0.92,
   })
-  mat.customProgramCacheKey = () => 'ld-sign-glow'
+  mat.customProgramCacheKey = () => 'ld-sign-glow-v3'
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uDaylight = lookdevUniforms.uDaylight
     shader.uniforms.uNight = lookdevUniforms.uNight
@@ -685,7 +1018,7 @@ export function createSignGlowMaterial(): T.MeshStandardMaterial {
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        float ldSignGain = mix( 0.82, 0.09, uDaylight ) * mix( 1.0, 1.42, uNight );
+        float ldSignGain = mix( 1.04, 0.08, uDaylight ) * mix( 1.0, 1.24, uNight );
         totalEmissiveRadiance += diffuseColor.rgb * ldSignGain;`,
       )
   }

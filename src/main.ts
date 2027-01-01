@@ -37,7 +37,8 @@ import { hud, el } from './hud'
 import { telemetry } from './telemetry'
 import { effects } from './effects'
 import { createWeather } from './weather'
-import { setupDrivingLookdev } from './lookdev'
+import { lookdevUniforms, setupDrivingLookdev } from './lookdev'
+import { createDrivingPostFx } from './postfx'
 import type { Weather } from './surfacePhysics'
 import { driver } from './replay'
 import { racing } from './race/racing'
@@ -129,6 +130,7 @@ async function init() {
   const daylight = location.search.includes('daylight')
   const night = !daylight && query.has('night')
   const camera = new T.PerspectiveCamera(49, 1, 0.08, 5500)
+  let postFx: ReturnType<typeof createDrivingPostFx>
   const resize = () => {
     mobile = useTouchLayout()
     document.documentElement.classList.toggle('touch-ui', mobile)
@@ -138,6 +140,7 @@ async function init() {
       ? Math.min(devicePixelRatio, 1.8, Math.sqrt(1060000 / (w * h)))
       : Math.min(devicePixelRatio, 1.6, 2500 / w)
     renderer.setDrawingBufferSize(w, h, ratio)
+    postFx?.resize(w, h, ratio)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
@@ -148,6 +151,7 @@ async function init() {
   const sun = new T.DirectionalLight(night ? 0x9fb8ff : 0xffc78e, 2.0)
   scene.add(sun)
   const lookdev = setupDrivingLookdev(renderer, scene, sun, hemi, { daylight, night, mobile })
+  postFx = createDrivingPostFx(renderer, { daylight, night, mobile })
   const sky = makeSky(scene, hills, daylight, night)
   const weatherFx = createWeather(scene, sun, hemi, night, daylight, (wetness, envScale, overcast, fogColor) => {
     lookdev.setWeather(wetness, envScale, overcast, fogColor)
@@ -1090,6 +1094,7 @@ async function init() {
     track(camera.position.x, camera.position.z)
     const trainSound = train(focus ? railCam.seconds() : seconds, camera)
     sound.rail(trainSound, !!focus, railCam.paused())
+    lookdevUniforms.uTime.value = seconds
     sky(camera)
     weatherFx.update(camera, race.active() ? 'dry' : chosenWeather, seconds, lastWeatherDt)
     lastWeatherDt = 0
@@ -1108,7 +1113,8 @@ async function init() {
     const course = race.draw()
     race.discovery.draw(prev, !course && !paused && !lookout.active() && !el('hud').hidden)
     reflect?.(renderer, scene, camera, sky, mobile, frames)
-    renderer.render(scene, camera)
+    if (postFx) postFx.render(scene, camera, renderer.toneMappingExposure)
+    else renderer.render(scene, camera)
     frames++
     const pad = map.data.pad
     const street =
@@ -1250,7 +1256,8 @@ async function init() {
           camera.updateProjectionMatrix()
           lookdev.updateShadow(tx, map.height(tx, tz), tz, tx - x, tz - z)
           sky(camera)
-          renderer.render(scene, camera)
+          if (postFx) postFx.render(scene, camera, renderer.toneMappingExposure)
+          else renderer.render(scene, camera)
           camera.zoom = 1
           camera.updateProjectionMatrix()
         },

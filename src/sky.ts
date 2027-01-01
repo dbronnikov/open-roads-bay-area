@@ -69,6 +69,7 @@ const atmosphere = /* glsl */ `
   uniform bool afterDark;
   uniform bool daylightSky;
   uniform float uOvercast;
+  uniform float uPostFx;
   uniform vec3 uWeatherFog;
   uniform sampler2D ridges;
   uniform sampler2D noiseMap;
@@ -233,7 +234,7 @@ const fragmentShader = /* glsl */ `
     vec3 d = normalize(viewRay);
     vec3 sky = skyColor(d, 1. - eastWeight(d));
     float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
-    gl_FragColor = sRGBTransferEOTF(vec4(clamp(sky + (grain - .5) / 255., 0., 1.), 1.));
+    gl_FragColor = vec4(sRGBTransferEOTF(vec4(clamp(sky + (grain - .5) / 255., 0., 1.), 1.)).rgb, mix(1.0, 0.0, uPostFx));
     #include <colorspace_fragment>
   }
 `
@@ -256,6 +257,7 @@ export function makeSky(scene: THREE.Scene, hills: THREE.BufferGeometry, dayligh
       afterDark: { value: night },
       daylightSky: { value: daylight },
       uOvercast: lookdevUniforms.uOvercast,
+      uPostFx: lookdevUniforms.uPostFx,
       uWeatherFog: lookdevUniforms.uWeatherFog,
       ridges: { value: makeRidges() },
       noiseMap: { value: texture },

@@ -680,8 +680,8 @@ export function ground(
             * smoothstep( 0.095, 0.132, baseColor.b )
             * ( 1.0 - isPaint )
             * ( 1.0 - isHillZone );
-          float isGreenGrass = smoothstep( 0.012, 0.042, baseColor.g - baseColor.r )
-            * ( 1.0 - smoothstep( 0.025, 0.11, baseColor.b - baseColor.g ) );
+          float isGreenGrass = smoothstep( 0.008, 0.036, baseColor.g - baseColor.r )
+            * ( 1.0 - smoothstep( 0.035, 0.115, baseColor.b - baseColor.g ) );
           float isWarmDirt = smoothstep( 0.025, 0.085, baseColor.r - baseColor.b )
             * ( 1.0 - smoothstep( 0.088, 0.118, baseColor.b ) )
             * ( 1.0 - isPaint );
@@ -705,20 +705,35 @@ export function ground(
           float slabJoint = max( jointX, jointZ ) * isSidewalk * microFade * ( 1.0 - smoothstep( 14.0, 42.0, gDist ) );
           float slabTone = ( texture2D( uSurfaceNoise, floor( wp.xz / 1.52 ) * 0.19 ).r - 0.5 ) * 0.075 * isSidewalk;
 
-          // Neutralize dusk-violet pavement bias in bright daylight and deep night
+          // Neutralize dusk-violet pavement bias & lift twilight teal turf to sunlit California lawns in daylight
           vec3 dayAsphalt = vec3( gLuma ) * vec3( 0.96, 0.98, 1.02 );
           vec3 dayWalk = vec3( gLuma ) * vec3( 1.04, 1.01, 0.96 );
           col = mix( col, dayAsphalt, 0.62 * uDaylight * isAsphalt );
           col = mix( col, dayWalk, 0.45 * uDaylight * isSidewalk );
           col = mix( col, vec3( gLuma ) * vec3( 0.84, 0.90, 1.06 ), 0.36 * uNight * isAsphalt );
+          float mowStripe = 0.94 + 0.12 * smoothstep( -0.32, 0.32, sin( ( wp.x * 0.72 + wp.z * 0.69 ) * 1.45 ) );
+          float dryTurfPatch = smoothstep( 0.54, 0.84, nMacro.r * 0.62 + nMacro.b * 0.38 );
+          vec3 caLawn = mix( vec3( 0.25, 0.41, 0.16 ), vec3( 0.44, 0.45, 0.21 ), dryTurfPatch * 0.58 );
+          vec3 dayLawn = caLawn * clamp( gLuma * 3.8, 0.28, 1.28 ) * mowStripe;
+          col = mix( col, dayLawn, 0.78 * uDaylight * isGreenGrass * ( 1.0 - isHillZone ) );
+          // Soft warm dusk grass desaturation so residential lawns never read flat cyan-blue
+          vec3 duskLawn = mix( col, caLawn * clamp( gLuma * 2.8, 0.20, 0.95 ), 0.36 );
+          col = mix( col, duskLawn, ( 1.0 - uDaylight ) * ( 1.0 - uNight ) * isGreenGrass * ( 1.0 - isHillZone ) );
 
-          // Asphalt aggregate & weathered bitumen contrast + subtle quartz sparkle
-          float asphaltDetail = ( ( nFine.g - 0.5 ) * 0.24 + ( nMed.g - 0.5 ) * 0.15 + ( nMacro.r - 0.5 ) * 0.16 ) * isAsphalt;
+          // Asphalt aggregate & weathered bitumen contrast + subtle quartz sparkle + tar-sealant cracks
+          float asphaltDetail = ( ( nFine.g - 0.5 ) * 0.25 + ( nMed.g - 0.5 ) * 0.16 + ( nMacro.r - 0.5 ) * 0.18 ) * isAsphalt;
           float sparkle = smoothstep( 0.82, 0.97, nFine.a ) * isAsphalt * microFade * 0.045;
+          float crackFade = 1.0 - smoothstep( 22.0, 52.0, gDist );
+          vec2 crackWarp = ( nMed.rb - 0.5 ) * 0.16;
+          float nCrack = texture2D( uSurfaceNoise, wp.xz * 0.19 + crackWarp ).b;
+          float crackFw = max( 0.008, length( fwidth( wp.xz ) ) * 0.18 );
+          float crackPatch = smoothstep( 0.60, 0.78, nMacro.b );
+          float tarCrack = ( 1.0 - smoothstep( 0.0, 0.020 + crackFw, abs( nCrack - 0.5 ) ) ) * crackPatch * isAsphalt * crackFade;
           float sidewalkDetail = ( ( nFine.g - 0.5 ) * 0.11 + ( nMed.r - 0.5 ) * 0.08 + slabTone ) * isSidewalk;
-          float grassDetail = ( ( nFine.g - 0.5 ) * 0.18 + ( nMed.r - 0.5 ) * 0.20 + ( nMacro.b - 0.5 ) * 0.14 ) * isGrass;
+          float grassDetail = ( ( nFine.g - 0.5 ) * 0.20 + ( nMed.r - 0.5 ) * 0.22 + ( nMacro.b - 0.5 ) * 0.14 ) * isGrass;
 
           col *= 1.0 + asphaltDetail + sidewalkDetail + grassDetail + variation * 0.10;
+          col *= 1.0 - tarCrack * 0.24;
           col += sparkle;
           col *= 1.0 - slabJoint * 0.18;
 
@@ -759,7 +774,7 @@ export function ground(
             float nearGutter = smoothstep( 0.056, 0.020, minNbr ) * smoothstep( 0.032, 0.095, maxNbr );
             float curbEdge = smoothstep( 0.08, 0.24, maxNbr - minNbr ) * ( 1.0 - isPaint );
             float aoFade = 1.0 - smoothstep( 38.0, 72.0, gDist );
-            gContactAO = 1.0 - ( nearGutter * 0.30 + curbEdge * 0.14 + slabJoint * 0.24 ) * aoFade;
+            gContactAO = 1.0 - ( nearGutter * 0.38 + curbEdge * 0.16 + slabJoint * 0.24 ) * aoFade;
           }
           gContactAO *= railCut.z;
 
@@ -773,7 +788,7 @@ export function ground(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
           // Physically differentiated surface roughness: asphalt vs concrete vs paint vs grass
-          float dryAsphaltR = clamp( 0.78 + ( nMacro.r - 0.5 ) * 0.16 + ( nFine.g - 0.5 ) * 0.14, 0.66, 0.93 );
+          float dryAsphaltR = clamp( 0.78 + ( nMacro.r - 0.5 ) * 0.18 + ( nMed.r - 0.5 ) * 0.14 + ( nFine.g - 0.5 ) * 0.12 - tarCrack * 0.02, 0.68, 0.93 );
           float drySidewalkR = clamp( 0.87 + ( nMed.r - 0.5 ) * 0.10 + ( nFine.g - 0.5 ) * 0.08, 0.78, 0.96 );
           float dryPaintR = 0.58;
           float dryGrassR = 0.96;

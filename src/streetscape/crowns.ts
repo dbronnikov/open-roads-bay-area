@@ -15,12 +15,14 @@ function specimen(form: Habit, variant: number, far: boolean) {
   const noise = (amplitude: number) => (rand() * 2 - 1) * amplitude
   const pos: number[] = [],
     norm: number[] = [],
-    rgb: number[] = []
-  const vertex = (v: T.Vector3, color: T.Color, gain = 1, n?: T.Vector3) => {
+    rgb: number[] = [],
+    uvs: number[] = []
+  const vertex = (v: T.Vector3, color: T.Color, gain = 1, n?: T.Vector3, u = 0.25, vv = 0.25) => {
     pos.push(v.x, v.y, v.z)
     if (n) norm.push(n.x, n.y, n.z)
     else norm.push(0, 1, 0)
     rgb.push(color.r * gain, color.g * gain, color.b * gain)
+    uvs.push(u, vv)
   }
   const redwood = form === 'spire',
     narrow = form === 'gum'
@@ -47,12 +49,12 @@ function specimen(form: Habit, variant: number, far: boolean) {
         b1 = point(b, d1, rb)
       const tone = 0.86 + noise(0.21)
       const low = a.y < 0.02 ? 0.57 : 0.88
-      vertex(a0, bark, low * tone, d0)
-      vertex(a1, bark, low * tone, d1)
-      vertex(b0, bark, tone, d0)
-      vertex(b0, bark, tone, d0)
-      vertex(a1, bark, low * tone, d1)
-      vertex(b1, bark, tone, d1)
+      vertex(a0, bark, low * tone, d0, 0.56 + (i / n) * 0.38, 0.56)
+      vertex(a1, bark, low * tone, d1, 0.56 + ((i + 1) / n) * 0.38, 0.56)
+      vertex(b0, bark, tone, d0, 0.56 + (i / n) * 0.38, 0.94)
+      vertex(b0, bark, tone, d0, 0.56 + (i / n) * 0.38, 0.94)
+      vertex(a1, bark, low * tone, d1, 0.56 + ((i + 1) / n) * 0.38, 0.56)
+      vertex(b1, bark, tone, d1, 0.56 + ((i + 1) / n) * 0.38, 0.94)
     }
   }
   function tuft(p: T.Vector3, rx: number, ry: number, rz: number, factor: number) {
@@ -75,7 +77,10 @@ function specimen(form: Habit, variant: number, far: boolean) {
       if (globalN.lengthSq() < 1e-6) globalN.set(0, 1, 0)
       else globalN.normalize()
       const smoothN = localN.multiplyScalar(0.34).addScaledVector(globalN, 0.66).normalize()
-      vertex(worldP, tint, factor, smoothN)
+      // Solid opaque interior of oak (0,0) or cypress (1,0) tile so distant district crowns stay lush
+      const leafU = (redwood ? 0.75 : 0.25) + localN.x * 0.08
+      const leafV = 0.25 + localN.z * 0.08
+      vertex(worldP, tint, factor, smoothN, leafU, leafV)
     }
   }
   // Stagger smaller sprays around each branch tip to let sky through.
@@ -98,9 +103,10 @@ function specimen(form: Habit, variant: number, far: boolean) {
         fanN.y += 0.14
         if (fanN.lengthSq() < 1e-6) fanN.set(0, 1, 0)
         else fanN.normalize()
-        vertex(root.clone().sub(side), mid, 1, fanN)
-        vertex(root.clone().add(side), mid, 1, fanN)
-        vertex(end, color, 1, fanN)
+        const fanU = redwood ? 0.75 : 0.25
+        vertex(root.clone().sub(side), mid, 1, fanN, fanU - 0.06, 0.22)
+        vertex(root.clone().add(side), mid, 1, fanN, fanU + 0.06, 0.22)
+        vertex(end, color, 1, fanN, fanU, 0.30)
       }
     }
   }
@@ -164,6 +170,7 @@ function specimen(form: Habit, variant: number, far: boolean) {
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
   g.computeBoundingBox()
   const size = g.boundingBox!.getSize(new V())
   const scale = 1 / Math.max(size.x, size.z)

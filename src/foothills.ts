@@ -101,7 +101,7 @@ export function addFoothills(
           vec3 original = skyColor(d, 1.);
           col = mix(original, col, east);
         }
-        gl_FragColor = sRGBTransferEOTF(vec4(clamp(col,0.,1.), 1.));
+        gl_FragColor = vec4(sRGBTransferEOTF(vec4(clamp(col,0.,1.), 1.)).rgb, mix(1.0, 0.0, uPostFx));
         #include <colorspace_fragment>
       }`,
   })

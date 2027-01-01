@@ -3,6 +3,7 @@ import type { Batches } from './batch'
 import type { Flat } from './ground'
 import type { Terrain } from './map'
 import { BAY_AREA_FLEET, pickFleetVehicle, type FleetModelSpec } from './bayAreaFleet.ts'
+import { lookdevUniforms } from './lookdev.ts'
 
 // One instance per vehicle. Each silhouette shares its wheels, trim, glass,
 // light signatures and body in a single instanced mesh.
@@ -24,7 +25,14 @@ import { BAY_AREA_FLEET, pickFleetVehicle, type FleetModelSpec } from './bayArea
 const finishes = new T.ShaderMaterial({
   side: T.DoubleSide,
   fog: true,
-  uniforms: T.UniformsUtils.clone(T.UniformsLib.fog),
+  uniforms: {
+    ...T.UniformsUtils.clone(T.UniformsLib.fog),
+    uSunDir: lookdevUniforms.uSunDir,
+    uDaylight: lookdevUniforms.uDaylight,
+    uNight: lookdevUniforms.uNight,
+    uOvercast: lookdevUniforms.uOvercast,
+    uWetness: lookdevUniforms.uWetness,
+  },
   vertexShader: `
     #include <fog_pars_vertex>
     attribute vec4 finish;
@@ -54,6 +62,8 @@ const finishes = new T.ShaderMaterial({
     }`,
   fragmentShader: `
     #include <fog_pars_fragment>
+    uniform vec3 uSunDir;
+    uniform float uDaylight, uNight, uOvercast, uWetness;
     varying vec3 eye, n;
     varying vec4 panel;
     varying float height;
@@ -66,11 +76,8 @@ const finishes = new T.ShaderMaterial({
         if (lamps.x < 1. && lamps.x < fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))))) discard;
       #endif
       vec3 N = gl_FrontFacing ? normalize(n) : -normalize(n);
-      vec3 sun = normalize(vec3(9., 6., -2.));
       vec3 base = panel.rgb;
       if (panel.w > 2.5) {
-        // Local coordinates on the wheel disc. Alloy spokes, dark brake recess,
-        // and tire sidewall all share the same wheel disc fan.
         vec2 uv = panel.xy;
         float r = length(uv);
         float phase = atan(uv.y, uv.x + .00001);
@@ -93,13 +100,19 @@ const finishes = new T.ShaderMaterial({
       bool isLidar = panel.w > 2.15 && panel.w < 2.5;
       bool isStainless = panel.w > 1.38 && panel.w < 1.65;
 
-      // Harmonized with automotiveShader.ts v2 sunset/dusk PBR palette:
-      // sunDir = (0.967, 0.151, -0.203) matching src/sky.ts, with elevated diffuse
-      // key modeling and warm dusk asphalt ground bounce (zero pitch-black flaps or chalky roofs).
-      vec3 sunKey = normalize(vec3(.92, .34, -.19));
-      vec3 sunSpecDir = normalize(vec3(.967, .151, -.203));
-      float sunDiff = max(0., dot(N, sunKey));
-      vec3 diffLight = vec3(.36, .34, .44) + .24 * N.y + vec3(.46, .32, .22) * sunDiff;
+      // Mode-synced key / fill / sky clearcoat lighting matching lookdev.ts
+      vec3 sunKey = normalize(uSunDir);
+      vec3 sunSpecDir = normalize(uSunDir);
+      float sunDiff = max(0., dot(N, sunKey)) * (1. - uOvercast * .62);
+      vec3 duskAmb = vec3(.36, .34, .44) + .24 * N.y;
+      vec3 dayAmb = vec3(.44, .48, .56) + .28 * N.y;
+      vec3 nightAmb = vec3(.14, .18, .30) + .12 * N.y;
+      vec3 amb = mix(mix(duskAmb, dayAmb, uDaylight), nightAmb, uNight);
+      vec3 duskSun = vec3(.46, .32, .22);
+      vec3 daySun = vec3(.64, .60, .52);
+      vec3 nightSun = vec3(.18, .22, .34);
+      vec3 keyCol = mix(mix(duskSun, daySun, uDaylight), nightSun, uNight);
+      vec3 diffLight = amb + keyCol * sunDiff;
       vec3 c = isGlass
         ? vec3(.006, .011, .024) * (.55 + .15 * sunDiff)
         : base * diffLight;
@@ -110,60 +123,58 @@ const finishes = new T.ShaderMaterial({
         float ndv = clamp(dot(N, V), 0., 1.);
         float fresnel = pow(1. - ndv, 3.3);
         float horizon = .055 + .018 * sin(39. * R.x) + .013 * sin(83. * R.z);
-        float sunSpec = max(0., dot(R, sunSpecDir));
+        float sunSpec = max(0., dot(R, sunSpecDir)) * (1. - uOvercast * .78);
+        vec3 sunTint = mix(mix(vec3(1.02, .78, .50), vec3(1.05, 1.0, .92), uDaylight), vec3(.52, .62, .85), uNight);
 
         if (isGlass) {
-          // Sleek dark dusk sky reflection on windshields & panoramic glass roofs:
-          // narrow sunset rim at horizon fading quickly into deep twilight indigo (never opaque tan!).
-          vec3 gGround = vec3(.012, .014, .028);
-          vec3 gHorizon = vec3(.34, .20, .25);
-          vec3 gZenith = vec3(.042, .058, .145);
+          vec3 gGround = mix(vec3(.012, .014, .028), vec3(.04, .048, .055), uDaylight);
+          vec3 gHorizon = mix(mix(vec3(.34, .20, .25), vec3(.46, .60, .78), uDaylight), vec3(.09, .12, .22), uNight);
+          vec3 gZenith = mix(mix(vec3(.042, .058, .145), vec3(.16, .34, .66), uDaylight), vec3(.02, .035, .09), uNight);
           float hBand = smoothstep(horizon - .02, horizon + .04, R.y) * (1. - smoothstep(horizon + .07, horizon + .24, R.y));
           vec3 gSky = mix(gGround, gZenith, smoothstep(horizon, horizon + .22, R.y));
           gSky = mix(gSky, gHorizon, hBand * .82);
-          c += gSky * (.11 + .34 * fresnel);
-          c += vec3(.96, .76, .54) * .75 * pow(sunSpec, 108.);
+          c += gSky * (.11 + .36 * fresnel) * (1. - uOvercast * .35);
+          c += sunTint * .75 * pow(sunSpec, 108.);
         } else if (isLidar) {
           vec3 lSky = mix(vec3(.02, .08, .14), vec3(.14, .44, .58), smoothstep(.0, .45, R.y));
           c += lSky * (.22 + .35 * fresnel);
           c += vec3(.86, .95, 1.) * .85 * pow(sunSpec, 88.);
         } else {
-          // Smooth Bay Area sunset clearcoat reflection matching automotiveShader.ts v2:
-          // warm dusk asphalt bounce -> golden horizon -> rose-violet dusk -> cobalt twilight zenith.
           vec3 gBounce = mix(vec3(.14, .13, .19), vec3(.24, .21, .26), smoothstep(-.65, -.02, R.y));
-          vec3 sHoriz = vec3(.84, .47, .32);
-          vec3 sViolet = vec3(.42, .26, .48);
-          vec3 sZenith = vec3(.14, .17, .38);
-          vec3 skyCol = mix(sHoriz, sViolet, smoothstep(.10, .28, R.y));
-          skyCol = mix(skyCol, sZenith, smoothstep(.24, .54, R.y));
-          vec3 env = mix(gBounce, skyCol, smoothstep(horizon - .03, horizon + .05, R.y));
-          float reflStrength = isStainless ? .24 : .042;
-          float edgeWeight = isStainless ? .38 : .25;
+          vec3 duskSky = mix(mix(vec3(.84, .47, .32), vec3(.42, .26, .48), smoothstep(.10, .28, R.y)), vec3(.14, .17, .38), smoothstep(.24, .54, R.y));
+          vec3 daySky = mix(mix(vec3(.62, .74, .88), vec3(.32, .56, .86), smoothstep(.08, .32, R.y)), vec3(.18, .38, .74), smoothstep(.28, .62, R.y));
+          vec3 nightSky = mix(vec3(.08, .11, .22), vec3(.03, .05, .12), smoothstep(.08, .52, R.y));
+          vec3 skyCol = mix(mix(duskSky, daySky, uDaylight), nightSky, uNight);
+          skyCol = mix(skyCol, vec3(dot(skyCol, vec3(.299, .587, .114))) * 1.05, uOvercast * .75);
+          vec3 env = mix(gBounce * (1. - uNight * .55), skyCol, smoothstep(horizon - .03, horizon + .05, R.y));
+          float reflStrength = (isStainless ? .24 : .048) * (1. + uWetness * .28);
+          float edgeWeight = (isStainless ? .38 : .27) * (1. + uWetness * .22);
           float corona = isStainless
             ? pow(sunSpec, 28.) * .42 + pow(sunSpec, 110.) * .72
             : pow(sunSpec, 36.) * .22 + pow(sunSpec, 140.) * .82;
           c += env * (reflStrength + edgeWeight * fresnel);
-          c += vec3(1.02, .78, .50) * corona;
+          c += sunTint * corona;
         }
       }
       float ao = isGlass ? 1. : (.58 + .42 * smoothstep(.05, .72, height));
       gl_FragColor = vec4(c * ao, 1.);
       #ifdef MOVING
         if (panel.w < -.5) {
+          float hdrL = mix(mix(1.22, 0.72, uDaylight), 1.48, uNight);
           if (panel.w < -5.5) {
-            gl_FragColor.rgb = vec3(1.55, .78, .08);
+            gl_FragColor.rgb = hdrL * vec3(1.55, .78, .08);
           } else if (panel.w < -4.5) {
             float pulse = .74 + .26 * sin(lamps.z * .42 + 3.14159);
-            gl_FragColor.rgb = pulse * vec3(.12, .54, 2.05);
+            gl_FragColor.rgb = hdrL * pulse * vec3(.14, .62, 2.35);
           } else if (panel.w < -3.5) {
             float pulse = .74 + .26 * sin(lamps.z * .42);
-            gl_FragColor.rgb = pulse * vec3(1.85, .07, .05);
+            gl_FragColor.rgb = hdrL * pulse * vec3(2.2, .08, .05);
           } else if (panel.w < -2.5) {
-            gl_FragColor.rgb = vec3(1.68, 1.74, 1.90);
+            gl_FragColor.rgb = hdrL * vec3(1.55, 1.62, 1.82);
           } else if (panel.w < -1.5) {
-            gl_FragColor.rgb = lamps.y * vec3(1.55, .030, .024);
+            gl_FragColor.rgb = hdrL * lamps.y * vec3(1.95, .042, .030);
           } else {
-            gl_FragColor.rgb = vec3(1.62, 1.40, 1.02);
+            gl_FragColor.rgb = hdrL * vec3(1.85, 1.56, 1.12);
           }
         }
       #endif
