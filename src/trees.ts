@@ -6,7 +6,7 @@ const C = T.Color
 const turn = 2 * Math.PI
 const radial = (a: number, r: number, h = 0) => new V(Math.cos(a) * r, h, Math.sin(a) * r)
 
-// Layered, organic unit-height tree & shrub meshes with smooth canopy-transferred
+// Layered, organic indexed unit-height tree & shrub meshes with smooth canopy-transferred
 // normals, interior-to-tip canopy AO, and smooth cylindrical bark geometry.
 // Colors are linear in the vertex buffer; PBR lighting, SSS, and scale come from the scene.
 export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
@@ -16,13 +16,16 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
   const pos: number[] = []
   const norm: number[] = []
   const rgb: number[] = []
+  const idx: number[] = []
 
   const tmpN = new V()
 
-  function pushVert(p: T.Vector3, n: T.Vector3, c: T.Color) {
+  function addVert(p: T.Vector3, n: T.Vector3, c: T.Color): number {
+    const id = pos.length / 3
     pos.push(p.x, p.y, p.z)
     norm.push(n.x, n.y, n.z)
     rgb.push(c.r, c.g, c.b)
+    return id
   }
 
   function tri(
@@ -36,9 +39,10 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
     cb = ca,
     cc = ca,
   ) {
-    pushVert(a, na, ca)
-    pushVert(b, nb, cb)
-    pushVert(c, nc, cc)
+    const ia = addVert(a, na, ca)
+    const ib = addVert(b, nb, cb)
+    const ic = addVert(c, nc, cc)
+    idx.push(ia, ib, ic)
   }
 
   type RingPoint = { p: T.Vector3; n: T.Vector3 }
@@ -57,13 +61,17 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
   }
 
   function band(a: RingPoint[], b: RingPoint[], lo: T.Color, hi: T.Color) {
-    for (let i = 0; i < a.length; i++) {
-      const j = (i + 1) % a.length
-      const f = 1 + jitter(0.08)
-      const l = lo.clone().multiplyScalar(f)
-      const h = hi.clone().multiplyScalar(f)
-      tri(a[i].p, b[i].p, a[j].p, a[i].n, b[i].n, a[j].n, l, h, l)
-      tri(a[j].p, b[i].p, b[j].p, a[j].n, b[i].n, b[j].n, l, h, h)
+    const n = a.length
+    const rowA: number[] = []
+    const rowB: number[] = []
+    for (let i = 0; i < n; i++) {
+      const f = 1 + jitter(0.06)
+      rowA.push(addVert(a[i].p, a[i].n, lo.clone().multiplyScalar(f)))
+      rowB.push(addVert(b[i].p, b[i].n, hi.clone().multiplyScalar(f)))
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n
+      idx.push(rowA[i], rowB[i], rowA[j], rowA[j], rowB[i], rowB[j])
     }
   }
 
@@ -89,7 +97,7 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
   const midGreen = new C(0x296e5a).lerp(new C(0x4c7d46), rand() * 0.72)
   const tipSun = new C(0x7eb06a).lerp(new C(0xc2a85b), rand() * 0.55)
 
-  // Compact, scalloped organic foliage cushion pad (2 elevation rings + apex/base)
+  // Compact, indexed scalloped organic foliage cushion pad (2 elevation rings + apex/base)
   // with smooth canopy-transferred normals and interior-to-outer AO gradation.
   function leafCluster(
     center: T.Vector3,
@@ -98,7 +106,7 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
     rz: number,
     crownCenter: T.Vector3,
     crownRadius: number,
-    sides = 6,
+    sides = 7,
     aoBoost = 1,
     warmShift = 0,
   ) {
@@ -106,10 +114,10 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
     const padTone = midGreen.clone().lerp(tipSun, T.MathUtils.clamp(rand() * 0.28 + warmShift, 0, 0.75))
     const padPhase = rand() * turn
 
-    const evalPoint = (elev: number, az: number): { p: T.Vector3; n: T.Vector3; c: T.Color } => {
+    const evalVert = (elev: number, az: number): number => {
       const cosE = Math.cos(elev)
       const sinE = Math.sin(elev)
-      const scallop = 1 + 0.16 * Math.sin(az * 3 + padPhase) + 0.09 * Math.cos(az * 2 - padPhase * 0.7)
+      const scallop = 1 + 0.14 * Math.sin(az * 3 + padPhase) + 0.08 * Math.cos(az * 2 - padPhase * 0.7)
       const local = new V(Math.cos(az) * cosE * rx * scallop, sinE * ry, Math.sin(az) * cosE * rz * scallop)
       local.applyEuler(rot)
       const worldP = local.clone().add(center)
@@ -134,26 +142,25 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
           ? deepShade.clone().lerp(padTone, heightShade / 0.54)
           : padTone.clone().lerp(tipSun, (heightShade - 0.54) * 1.85)
       col.multiplyScalar(coreAO)
-      return { p: worldP, n: blendedN, c: col }
+      return addVert(worldP, blendedN, col)
     }
 
-    const botCenter = evalPoint(-Math.PI * 0.48, 0)
-    const topCenter = evalPoint(Math.PI * 0.48, 0)
-    const rLow = Array.from({ length: sides }, (_, i) => evalPoint(-0.26, (turn * i) / sides))
-    const rHigh = Array.from({ length: sides }, (_, i) => evalPoint(0.44, (turn * (i + 0.45)) / sides))
+    const botId = evalVert(-Math.PI * 0.48, 0)
+    const topId = evalVert(Math.PI * 0.48, 0)
+    const rLow = Array.from({ length: sides }, (_, i) => evalVert(-0.26, (turn * i) / sides))
+    const rHigh = Array.from({ length: sides }, (_, i) => evalVert(0.44, (turn * (i + 0.45)) / sides))
 
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides
-      tri(botCenter.p, rLow[j].p, rLow[i].p, botCenter.n, rLow[j].n, rLow[i].n, botCenter.c, rLow[j].c, rLow[i].c)
-      tri(rLow[i].p, rLow[j].p, rHigh[i].p, rLow[i].n, rLow[j].n, rHigh[i].n, rLow[i].c, rLow[j].c, rHigh[i].c)
-      tri(rLow[j].p, rHigh[j].p, rHigh[i].p, rLow[j].n, rHigh[j].n, rHigh[i].n, rLow[j].c, rHigh[j].c, rHigh[i].c)
-      tri(rHigh[i].p, rHigh[j].p, topCenter.p, rHigh[i].n, rHigh[j].n, topCenter.n, rHigh[i].c, rHigh[j].c, topCenter.c)
+      idx.push(botId, rLow[j], rLow[i])
+      idx.push(rLow[i], rLow[j], rHigh[i])
+      idx.push(rLow[j], rHigh[j], rHigh[i])
+      idx.push(rHigh[i], rHigh[j], topId)
     }
   }
 
-  // Compound layered bough: one broad primary foliage pad surrounded by 2-3 smaller
-  // nested peripheral leaf puffs hugging the silhouette (creates organic ruffled edges
-  // with ZERO sharp spikes!).
+  // Compound layered bough: one broad smooth primary foliage pad (sides=7) with nested
+  // peripheral leaf puffs hugging the silhouette for organic ruffled canopy edges.
   function layeredBough(
     center: T.Vector3,
     rx: number,
@@ -161,19 +168,20 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
     rz: number,
     crownCenter: T.Vector3,
     crownRadius: number,
-    puffs = 3,
+    puffs = 2,
     aoBoost = 1,
+    primarySides = 7,
   ) {
-    leafCluster(center, rx, ry, rz, crownCenter, crownRadius, 6, aoBoost * 0.96, 0)
+    leafCluster(center, rx, ry, rz, crownCenter, crownRadius, primarySides, aoBoost * 0.96, 0)
     const baseA = rand() * turn
     for (let k = 0; k < puffs; k++) {
-      const a = baseA + (k * turn) / puffs + jitter(0.32)
+      const a = baseA + (k * turn) / puffs + jitter(0.35)
       const off = new V(
-        Math.cos(a) * rx * (0.58 + rand() * 0.24),
-        jitter(ry * 0.42) + ry * 0.14,
-        Math.sin(a) * rz * (0.58 + rand() * 0.24),
+        Math.cos(a) * rx * (0.58 + rand() * 0.22),
+        jitter(ry * 0.38) + ry * 0.14,
+        Math.sin(a) * rz * (0.58 + rand() * 0.22),
       )
-      const subScale = 0.44 + rand() * 0.18
+      const subScale = 0.46 + rand() * 0.18
       leafCluster(
         center.clone().add(off),
         rx * subScale,
@@ -275,16 +283,16 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
     const crownHub = radial(turn * rand(), 0.030, 0.49)
     band(ring(new V(), 0.062, 9, 0, 0.14), ring(foot, 0.044, 9, 0.1, 0.06), darkBark.clone().multiplyScalar(0.78), darkBark)
     band(ring(foot, 0.044, 9, 0.1, 0.06), ring(fork, 0.033, 9, 0.2, 0.04), darkBark, bark)
-    limbSegment(fork, crownHub, 0.031, 0.022, 7, bark, darkBark)
+    limbSegment(fork, crownHub, 0.031, 0.022, 6, bark, darkBark)
 
     const crownCenter = new V(0, 0.69, 0)
     const crownRadius = 0.44
 
     // Shaded inner heart bough + sunlit crown crest
-    leafCluster(new V(0, 0.68, 0), 0.24, 0.16, 0.23, crownCenter, crownRadius, 6, 0.78, -0.05)
-    layeredBough(new V(jitter(0.04), 0.87, jitter(0.04)), 0.21, 0.125, 0.20, crownCenter, crownRadius, 3, 1.06)
+    leafCluster(new V(0, 0.68, 0), 0.25, 0.16, 0.24, crownCenter, crownRadius, 6, 0.78, -0.05)
+    layeredBough(new V(jitter(0.04), 0.87, jitter(0.04)), 0.23, 0.13, 0.22, crownCenter, crownRadius, 2, 1.06, 7)
 
-    // 5 primary scaffold limbs supporting tiered, airy multi-puff leaf boughs
+    // 5 primary scaffold limbs supporting smooth, tiered multi-puff leaf boughs
     const limbCount = 5
     const baseAngle = rand() * turn
     for (let i = 0; i < limbCount; i++) {
@@ -294,63 +302,61 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
       limbSegment(fork, elbow, 0.024, 0.017, 6, bark, darkBark)
       limbSegment(elbow, tipB, 0.016, 0.008, 5, darkBark, bark)
 
-      // Lower spreading leafy bough with peripheral sub-puffs
-      const lowCenter = radial(a, 0.29 + jitter(0.03), 0.56 + jitter(0.04))
-      layeredBough(lowCenter, 0.185 + jitter(0.02), 0.11 + jitter(0.014), 0.175 + jitter(0.02), crownCenter, crownRadius, 3, 0.94)
+      // Lower spreading leafy bough with 2 peripheral sub-puffs
+      const lowCenter = radial(a, 0.28 + jitter(0.03), 0.56 + jitter(0.04))
+      layeredBough(lowCenter, 0.195 + jitter(0.02), 0.115 + jitter(0.014), 0.185 + jitter(0.02), crownCenter, crownRadius, 2, 0.94, 7)
 
       // Staggered mid-upper foliage tier between limbs
       const midAngle = a + turn / (limbCount * 2) + jitter(0.18)
-      const midCenter = radial(midAngle, 0.23 + jitter(0.025), 0.73 + jitter(0.04))
-      layeredBough(midCenter, 0.175 + jitter(0.02), 0.115 + jitter(0.015), 0.165 + jitter(0.02), crownCenter, crownRadius, 2, 1.02)
-
-      // Upper shoulder tuft
-      const hiCenter = radial(a + 0.3 + jitter(0.2), 0.145 + jitter(0.02), 0.85 + jitter(0.03))
-      leafCluster(hiCenter, 0.14 + jitter(0.018), 0.10 + jitter(0.015), 0.135 + jitter(0.018), crownCenter, crownRadius, 6, 1.05, 0.1)
+      const midCenter = radial(midAngle, 0.22 + jitter(0.025), 0.75 + jitter(0.04))
+      leafCluster(midCenter, 0.185 + jitter(0.02), 0.12 + jitter(0.015), 0.175 + jitter(0.02), crownCenter, crownRadius, 7, 1.03, 0.08)
     }
   } else if (kind === 'cypress') {
-    // Tapered smooth trunk + 13 spiraled overlapping evergreen foliage whorls (no spikes)
-    band(ring(new V(), 0.032, 8), ring(new V(0, 0.22, 0), 0.020, 8), darkBark, bark)
-    limbSegment(new V(0, 0.18, 0), new V(0, 0.92, 0), 0.018, 0.004, 6, darkBark, bark)
+    // Tapered smooth trunk + 9 spiraled overlapping evergreen foliage whorls
+    band(ring(new V(), 0.032, 7), ring(new V(0, 0.22, 0), 0.020, 7), darkBark, bark)
+    limbSegment(new V(0, 0.18, 0), new V(0, 0.92, 0), 0.018, 0.004, 5, darkBark, bark)
 
     const crownCenter = new V(0, 0.54, 0)
     const crownRadius = 0.42
-    const tiers = 12
+    const tiers = 9
     for (let i = 0; i < tiers; i++) {
       const t = i / (tiers - 1)
-      const y = 0.15 + t * 0.79
-      const envelope = Math.sin(Math.pow(t, 0.72) * Math.PI * 0.92) * (0.118 + 0.02 * Math.sin(t * 9))
-      const r = Math.max(0.024, envelope)
+      const y = 0.15 + t * 0.78
+      const envelope = Math.sin(Math.pow(t, 0.72) * Math.PI * 0.92) * (0.122 + 0.02 * Math.sin(t * 9))
+      const r = Math.max(0.026, envelope)
       const swayX = 0.014 * Math.sin(t * 4.8 + variant)
       const swayZ = 0.012 * Math.cos(t * 3.7 + variant)
-      const whorls = t < 0.78 ? 3 : 2
+      const whorls = t < 0.75 ? 2 : 1
       for (let w = 0; w < whorls; w++) {
         const a = i * 2.39996 + (w * turn) / whorls + jitter(0.24)
-        const offR = r * (0.46 + rand() * 0.2)
+        const offR = whorls > 1 ? r * (0.42 + rand() * 0.18) : 0
         const c = new V(swayX + Math.cos(a) * offR, y + jitter(0.014), swayZ + Math.sin(a) * offR)
-        leafCluster(c, r * 0.84, 0.068 + (1 - t) * 0.026, r * 0.78, crownCenter, crownRadius, 5, 0.88 + t * 0.18, t * 0.14)
+        leafCluster(c, r * 0.92, 0.082 + (1 - t) * 0.028, r * 0.86, crownCenter, crownRadius, 5, 0.88 + t * 0.18, t * 0.14)
       }
     }
-    leafCluster(new V(0.01 * Math.sin(variant), 0.965, 0), 0.032, 0.052, 0.032, crownCenter, crownRadius, 5, 1.08, 0.18)
+    leafCluster(new V(0.01 * Math.sin(variant), 0.965, 0), 0.034, 0.056, 0.034, crownCenter, crownRadius, 5, 1.08, 0.18)
   } else {
-    // Organic layered ornamental shrub mound: nested soft scalloped leaf puffs (no spikes!)
+    // Organic layered ornamental shrub mound: central dome + 6 staggered smooth scalloped lobes
     const crownCenter = new V(0, 0.40, 0)
     const crownRadius = 0.72
-    leafCluster(new V(0, 0.56, 0), 0.46, 0.30, 0.44, crownCenter, crownRadius, 6, 1.02, 0.08)
-    const lobes = 8
+    leafCluster(new V(0, 0.54, 0), 0.48, 0.31, 0.46, crownCenter, crownRadius, 7, 1.02, 0.08)
+    const lobes = 6
+    const baseA = rand() * turn
     for (let i = 0; i < lobes; i++) {
-      const a = (i * turn) / lobes + jitter(0.24)
+      const a = baseA + (i * turn) / lobes + jitter(0.26)
       const tier = i % 2
-      const distR = tier === 0 ? 0.46 + jitter(0.06) : 0.34 + jitter(0.05)
-      const y = tier === 0 ? 0.33 + jitter(0.04) : 0.52 + jitter(0.05)
-      layeredBough(
+      const distR = tier === 0 ? 0.46 + jitter(0.06) : 0.35 + jitter(0.05)
+      const y = tier === 0 ? 0.33 + jitter(0.04) : 0.50 + jitter(0.05)
+      leafCluster(
         radial(a, distR, y),
-        0.29 + jitter(0.04),
-        0.21 + jitter(0.03),
-        0.27 + jitter(0.04),
+        0.34 + jitter(0.04),
+        0.24 + jitter(0.03),
+        0.32 + jitter(0.04),
         crownCenter,
         crownRadius,
-        2,
+        6,
         tier === 0 ? 0.88 : 1.03,
+        tier === 0 ? 0.02 : 0.12,
       )
     }
   }
@@ -359,6 +365,7 @@ export function treeGeo(kind: Species, variant: number): T.BufferGeometry {
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  geo.setIndex(idx)
   geo.computeBoundingBox()
   const { min, max } = geo.boundingBox!
   const height = max.y - min.y

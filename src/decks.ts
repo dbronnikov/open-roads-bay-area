@@ -9,6 +9,7 @@ import { segDist, type Road, type Terrain } from './map'
 import { dixonOvercrossing, type DixonSide } from './dixonOvercrossing'
 import { vehicleLight, type RoadLights } from './roadLighting'
 import { nimitzWalk } from './nimitzWalks'
+import { lookdevUniforms, patchDirectionalShadowFade } from './lookdev'
 
 type Row = { x: number; y: number; z: number; rx: number; rz: number; at: number }
 type Vertex = [number, number, number]
@@ -89,20 +90,97 @@ export function decks(scene: T.Scene, map: Terrain, lights: RoadLights, rails: B
     side: T.DoubleSide,
     roughness: 0.84,
     metalness: 0.03,
-    envMapIntensity: 0.65,
+    envMapIntensity: 0.68,
   })
   concrete.customProgramCacheKey = () => 'ld-deck-concrete'
   concrete.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, lights)
-    shader.vertexShader =
-      'varying vec3 deckPos;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n deckPos = position;')
-    shader.fragmentShader =
-      'varying vec3 deckPos;\n' +
-      vehicleLight +
-      shader.fragmentShader.replace(
+    Object.assign(shader.uniforms, lights, {
+      uSurfaceNoise: lookdevUniforms.uSurfaceNoise,
+      uWetness: lookdevUniforms.uWetness,
+      uDaylight: lookdevUniforms.uDaylight,
+      uNight: lookdevUniforms.uNight,
+    })
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 deckPos;
+        varying vec3 deckNormal;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        deckPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+        deckNormal = normalize( mat3( modelMatrix ) * objectNormal );`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 deckPos;
+        varying vec3 deckNormal;
+        uniform sampler2D uSurfaceNoise;
+        uniform float uWetness, uDaylight, uNight;
+        ${vehicleLight}`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float dCamDist = distance( cameraPosition, deckPos );
+        float dMicroFade = 1.0 - smoothstep( 28.0, 115.0, dCamDist );
+        float dUpY = normalize( deckNormal ).y * ( gl_FrontFacing ? 1.0 : -1.0 );
+        float dIsTop = smoothstep( 0.62, 0.88, dUpY );
+        vec4 dNMacro = texture2D( uSurfaceNoise, deckPos.xz * 0.042 );
+        vec4 dNMed = texture2D( uSurfaceNoise, deckPos.xz * 0.34 );
+        vec4 dNFine = texture2D( uSurfaceNoise, deckPos.xz * 2.4 );
+        float dPuddle = smoothstep( 0.42, 0.72, dNMacro.b * 0.62 + dNMed.r * 0.38 ) * uWetness * dIsTop;
+        float dGrain = ( ( dNFine.g - 0.5 ) * 0.14 + ( dNMacro.r - 0.5 ) * 0.10 ) * dIsTop;
+        diffuseColor.rgb *= ( 1.0 + dGrain ) * ( 1.0 - uWetness * dIsTop * ( 0.22 + 0.16 * dPuddle ) );`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        float dBaseR = clamp( 0.82 + ( dNMacro.r - 0.5 ) * 0.14 + ( dNFine.g - 0.5 ) * 0.10, 0.68, 0.94 );
+        float dWetR = mix( dBaseR * 0.58, 0.26, dPuddle );
+        roughnessFactor = mix( dBaseR, dWetR, uWetness * dIsTop );`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        if ( dMicroFade > 0.005 && dIsTop > 0.05 ) {
+          float dEps = 0.07;
+          float dH0 = dNFine.g * 0.65 + dNMed.g * 0.35;
+          float dHx = texture2D( uSurfaceNoise, ( deckPos.xz + vec2( dEps, 0.0 ) ) * 2.4 ).g * 0.65
+                    + texture2D( uSurfaceNoise, ( deckPos.xz + vec2( dEps, 0.0 ) ) * 0.34 ).g * 0.35;
+          float dHz = texture2D( uSurfaceNoise, ( deckPos.xz + vec2( 0.0, dEps ) ) * 2.4 ).g * 0.65
+                    + texture2D( uSurfaceNoise, ( deckPos.xz + vec2( 0.0, dEps ) ) * 0.34 ).g * 0.35;
+          float dAmp = 0.56 * dIsTop * ( 1.0 - dPuddle * 0.80 ) * dMicroFade;
+          vec3 dBump = vec3( -( dHx - dH0 ) * dAmp, 0.0, -( dHz - dH0 ) * dAmp );
+          normal = normalize( normal + ( viewMatrix * vec4( dBump, 0.0 ) ).xyz );
+        }`,
+      )
+      .replace(
+        '#include <lights_fragment_begin>',
+        patchDirectionalShadowFade(T.ShaderChunk.lights_fragment_begin),
+      )
+      .replace(
         '#include <opaque_fragment>',
-        'outgoingLight = vehicleLight(outgoingLight, deckPos);\n#include <opaque_fragment>',
+        `if ( abs( deckPos.y - carY ) <= 3.0 ) {
+          vec2 dRel = deckPos.xz - vehicle.xy;
+          float dAlong = dot( dRel, vehicle.zw );
+          float dSide = abs( dot( dRel, vec2( -vehicle.w, vehicle.z ) ) );
+          float dLane = exp( -pow( abs( dSide - footprint.x * 0.78 ) / ( 0.68 + max( 0.0, dAlong ) * 0.13 ), 2.0 ) );
+          float dBeam = smoothstep( footprint.y - 0.4, footprint.y + 2.0, dAlong ) * ( 1.0 - smoothstep( 4.0, 26.0, dAlong ) );
+          float dHeadGain = mix( 0.44, 0.05, uDaylight ) * mix( 1.0, 3.2, uNight );
+          float dWetBoost = 1.0 + uWetness * ( 0.40 + 0.45 * dPuddle );
+          outgoingLight += vec3( 0.22, 0.205, 0.175 ) * dLane * dBeam * dHeadGain * dWetBoost;
+          float dTailGain = mix( 0.95, 0.48, uDaylight ) * mix( 1.0, 1.45, uNight );
+          outgoingLight += vec3( 0.28, 0.022, 0.015 ) * ( 0.42 + brake ) * exp( -4.0 * abs( dSide - footprint.x * 0.76 ) - abs( dAlong + footprint.y + 0.1 ) * 2.0 ) * dTailGain * dWetBoost;
+          vec2 dCarShad = vec2( dSide, abs( dAlong ) ) / footprint;
+          outgoingLight *= mix( 0.30, 1.0, smoothstep( 0.78, 1.30, length( dCarShad ) ) );
+          outgoingLight *= mix( 0.48, 1.0, smoothstep( 0.70, 1.06, max( dCarShad.x, dCarShad.y ) ) );
+        }
+        #include <opaque_fragment>`,
       )
   }
 

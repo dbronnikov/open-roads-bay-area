@@ -37,9 +37,10 @@ vec3 sierraMaterial(vec3 col,vec3 base,vec3 p,vec3 n,float d,float fine,float pe
     vec3 soil=mix(vec3(.12,.076,.053),vec3(.405,.286,.173),.22+.36*band+.21*streak+.27*broken);
     vec3 gravel=mix(vec3(.115,.087,.073),vec3(.41,.317,.228),.12+.28*ochre+.40*grit);
     color=mix(mix(straw,soil,talus),gravel,shoulder);
-    color*=vec3(.53,.60,.76)+vec3(.76,.65,.47)*sun;
-    color*=mix(vec3(.76,.73,.86),vec3(1.08,1.10,1.09),day);
-    color*=.65+.15*grit+.20*broken+.25*streak+.24*fine+.26*pebble;
+    // Live PBR sun + hemisphere + 3D shadows light the hills; keep only subtle warm/cool aspect tint.
+    color*=mix(vec3(.88,.90,.96),vec3(1.12,1.06,.96),sun);
+    color*=mix(vec3(.92,.91,.98),vec3(1.04,1.04,1.02),day);
+    color*=.72+.14*grit+.18*broken+.22*streak+.20*fine+.22*pebble;
     float strands=svNoise(vec2(dot(p.xz,vec2(1.6,1.1)),dot(p.xz,vec2(-8.,12.))));
     float dryDrift=smoothstep(.28,.82,bed*.72+moss*.43+.25*pebble);
     color+=vec3(.14,.081,.017)*dryDrift*(.4+strands)*(1.-max(shoulder,cut))*(1.-land.r);
@@ -57,7 +58,8 @@ vec3 sierraMaterial(vec3 col,vec3 base,vec3 p,vec3 n,float d,float fine,float pe
   } else {
     color*=.91+.09*day+.17*fine+.1*(broken-.5);
   }
-  color*=mix(vec3(1.),vec3(.23,.30,.48),min(1.,shade));
+  // Reserve baked canopy shade for distant hillsides outside the live 3D shadow frustum.
+  color*=mix(vec3(1.),vec3(.58,.64,.76),min(1.,shade)*smoothstep(34.,96.,d));
   return mix(col,color,w);
 }
 `

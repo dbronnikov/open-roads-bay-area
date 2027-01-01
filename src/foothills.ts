@@ -61,19 +61,24 @@ export function addFoothills(
         // The original terrain tiles are streamed to ~790 m. Their outer
         // band is almost entirely city fog and overlaps this mesh.
         if (east <= 0. || range < 520.) discard;
-        float light = terrain.y, coverTone = terrain.x;
+        float light = terrain.y * (1. - uOvercast * .84), coverTone = terrain.x;
         float grass = max(0., coverTone), trees = max(0., -coverTone);
         float far = 1. - exp(-range * .00013);
-        vec3 fog = daylight ? vec3(.655, .753, .875) : vec3(.737, .584, .698);
+        vec3 weatherFogSrgb = linToSrgb(uWeatherFog);
+        vec3 fog = mix(daylight ? vec3(.655, .753, .875) : vec3(.737, .584, .698), weatherFogSrgb, uOvercast);
         vec3 col;
         if (daylight) {
           // Muted dry grass and wooded draws, softened by distance.
           vec3 base = vec3(.413,.413,.396) + vec3(.237,.132,-.034) * grass
                     - vec3(.195,.095,.083) * trees;
-          col = mix(base, vec3(.615,.712,.842), far);
+          col = mix(base, mix(vec3(.615,.712,.842), fog, uOvercast * .8), far);
           col += vec3(.46,.415,.34) * light * (1. - .68 * far);
+          if (uOvercast > .001) {
+            float luma = dot(col, vec3(.299, .587, .114));
+            col = mix(col, mix(vec3(luma), fog * .86, .55), uOvercast * .76);
+          }
         } else {
-          float glow = exp(-5.2 * length(d - toSun));
+          float glow = exp(-5.2 * length(d - toSun)) * (1. - smoothstep(.14, .68, uOvercast));
           float warm = smoothstep(-.25, 1., dot(d.xz, toSun.xz));
           vec3 nearRidge = mix(vec3(.306,.314,.557), vec3(.364,.302,.505), warm);
           vec3 farRidge = mix(vec3(.532,.414,.654), vec3(.786,.398,.549), warm);
@@ -81,11 +86,15 @@ export function addFoothills(
           col += vec3(.24,.104,.052) * glow * (.51 + .49 * far);
           col += vec3(.32,.234,.182) * light * (1. - .68 * far);
           col += (vec3(.065,.031,-.012)*grass - vec3(.124,.077,.04)*trees) * (1. - far);
+          if (uOvercast > .001) {
+            col = mix(col, fog * (.72 + .18 * far), uOvercast * .82);
+          }
         }
-        float air = smoothstep(735.,1420.,range) * smoothstep(.009,.064,d.y);
+        float air = smoothstep(735.,1420.,range) * smoothstep(.009,.064,d.y) * (1. - uOvercast * .35);
         if (afterDark) {
-          fog = vec3(.20,.216,.325);
+          fog = mix(vec3(.20,.216,.325), weatherFogSrgb, uOvercast);
           col = vec3(.089,.102,.19) + vec3(.062,.045,.066)*far + .04*light;
+          if (uOvercast > .001) col = mix(col, fog * .76, uOvercast * .65);
         }
         col = mix(fog, col, air);
         if (east < 1.) {

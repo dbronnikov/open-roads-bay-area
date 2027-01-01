@@ -576,7 +576,7 @@ export function ground(
       color: 0xffffff,
       roughness: 0.82,
       metalness: 0.02,
-      envMapIntensity: 0.85,
+      envMapIntensity: 0.72,
       fog: true,
     })
     material.customProgramCacheKey = () => `ld-ground-${night ? 'n' : daylight ? 'd' : 's'}`
@@ -670,16 +670,23 @@ export function ground(
           float gMinC = min( baseColor.r, min( baseColor.g, baseColor.b ) );
           float gSat = ( gMaxC - gMinC ) / max( gMaxC, 0.001 );
           float isPaint = clamp(
-            smoothstep( 0.34, 0.50, gLuma ) +
-            smoothstep( 0.22, 0.42, baseColor.r - baseColor.b ) * smoothstep( 0.20, 0.38, baseColor.r ),
+            smoothstep( 0.40, 0.49, gLuma ) +
+            smoothstep( 0.24, 0.44, baseColor.r - baseColor.b ) * smoothstep( 0.28, 0.45, baseColor.r ),
             0.0, 1.0
           );
-          float isGrass = clamp(
-            smoothstep( 0.006, 0.038, baseColor.g - baseColor.r ) * ( 1.0 - smoothstep( 0.025, 0.11, baseColor.b - baseColor.g ) ) +
-            smoothstep( 0.02, 0.085, baseColor.r - baseColor.b ) * ( 1.0 - isPaint ),
-            0.0, 1.0
-          );
-          float isSidewalk = smoothstep( 0.135, 0.225, gLuma ) * ( 1.0 - gSat * 2.1 ) * ( 1.0 - isPaint ) * ( 1.0 - isGrass );
+          float isHillZone = smoothstep( 1100.0, 1220.0, wp.x );
+          // Warm streetlight & yard-mast pools sit on cool urban asphalt/sidewalk/ballast (b >= 0.10)
+          float streetPoolMask = smoothstep( 0.022, 0.072, baseColor.r - baseColor.g )
+            * smoothstep( 0.095, 0.132, baseColor.b )
+            * ( 1.0 - isPaint )
+            * ( 1.0 - isHillZone );
+          float isGreenGrass = smoothstep( 0.012, 0.042, baseColor.g - baseColor.r )
+            * ( 1.0 - smoothstep( 0.025, 0.11, baseColor.b - baseColor.g ) );
+          float isWarmDirt = smoothstep( 0.025, 0.085, baseColor.r - baseColor.b )
+            * ( 1.0 - smoothstep( 0.088, 0.118, baseColor.b ) )
+            * ( 1.0 - isPaint );
+          float isGrass = clamp( isGreenGrass + isWarmDirt * ( 0.85 + 0.15 * isHillZone ), 0.0, 1.0 ) * ( 1.0 - streetPoolMask );
+          float isSidewalk = smoothstep( 0.145, 0.235, gLuma ) * ( 1.0 - gSat * 1.45 ) * ( 1.0 - isPaint ) * ( 1.0 - isGrass );
           float isAsphalt = clamp( ( 1.0 - isGrass ) * ( 1.0 - isSidewalk ) * ( 1.0 - isPaint * 0.65 ), 0.0, 1.0 );
 
           // Multi-scale world-space procedural PBR surface noise
@@ -758,10 +765,9 @@ export function ground(
 
           // Calibrated reflectance gain for lit PBR ground across dusk / daylight / night
           float albedoGain = mix( 1.22, 1.08, uDaylight ) * mix( 1.0, 1.24, uNight );
-          // Warm streetlight pools painted onto the night canvas stay emissive at night
-          float streetPoolMask = smoothstep( 0.03, 0.16, baseColor.r - baseColor.b ) * ( 1.0 - isPaint ) * ( 1.0 - isGrass );
           diffuseColor.rgb = min( col * albedoGain, vec3( 0.94 ) );
-          totalEmissiveRadiance += baseColor * vec3( 1.25, 0.84, 0.42 ) * streetPoolMask * mix( 0.14, 0.68, uNight ) * ( 1.0 - uDaylight );`,
+          // Warm streetlight pools painted onto the night/dusk canvas stay softly emissive & reflect in wet weather
+          totalEmissiveRadiance += baseColor * vec3( 1.32, 0.88, 0.44 ) * streetPoolMask * mix( 0.18, 0.82, uNight ) * ( 1.0 - uDaylight );`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -774,8 +780,8 @@ export function ground(
           float baseRough = dryAsphaltR * isAsphalt + drySidewalkR * isSidewalk + dryGrassR * isGrass;
           float wSum = max( 0.001, isAsphalt + isSidewalk + isGrass );
           baseRough = mix( baseRough / wSum, dryPaintR, isPaint * 0.75 );
-          // Wet & puddle roughness drops cleanly for realistic rain-slicked reflections without mirror blowout
-          float wetRough = mix( baseRough * 0.58, 0.21, gPuddle );
+          // Wet & puddle roughness drops cleanly for realistic rain-slicked reflections without glare blowout
+          float wetRough = mix( baseRough * 0.62, 0.27, gPuddle );
           roughnessFactor = mix( baseRough, wetRough, uWetness * ( 1.0 - isGrass * 0.74 ) );`,
         )
         .replace(
@@ -825,11 +831,29 @@ export function ground(
             outgoingLight *= mix( 0.30, 1.0, smoothstep( 0.78, 1.30, length( gCarShad ) ) );
             outgoingLight *= mix( 0.48, 1.0, smoothstep( 0.70, 1.06, max( gCarShad.x, gCarShad.y ) ) );
           }
-          if ( strength > 0.0 ) {
-            vec3 farColor = hillside( wp, ridge, gDist, fogCol );
-            outgoingLight = mix( outgoingLight, farColor, smoothstep( 60.0, 460.0, gDist ) * strength );
-          }
           #include <opaque_fragment>`,
+        )
+        .replace(
+          '#include <fog_fragment>',
+          `#ifdef USE_FOG
+            #ifdef FOG_EXP2
+              float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+            #else
+              float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+            #endif
+            // At Sierra high elevation (strength -> 1), suppress close city fog and
+            // blend directly into the tone-mapped ridge vista shader to match vista.ts seamlessly.
+            gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * ( 1.0 - strength ) );
+            if ( strength > 0.0 ) {
+              vec3 farLin = hillsideTerrain( wp, ridge, gDist, uDaylight, uNight );
+              #if defined( TONE_MAPPING )
+                farLin = toneMapping( farLin );
+              #endif
+              vec3 farSrgb = linearToOutputTexel( vec4( farLin, 1.0 ) ).rgb;
+              farSrgb = mix( farSrgb, fogColor, hillsideHaze( wp, gDist ) );
+              gl_FragColor.rgb = mix( gl_FragColor.rgb, farSrgb, smoothstep( 60.0, 460.0, gDist ) * strength );
+            }
+          #endif`,
         )
     }
     const mesh = new T.Mesh(geometry, material)

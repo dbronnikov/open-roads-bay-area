@@ -59,7 +59,10 @@ try {
   for (const shot of shots) {
     await page.goto(baseUrl + shot.query, { waitUntil: 'load' })
     await page.waitForSelector('#loading', { state: 'detached', timeout: 30000 })
-    await page.evaluate(() => document.fonts.ready)
+    await page.evaluate(() => {
+      localStorage.removeItem('open-roads.weather')
+      return document.fonts.ready
+    })
     await page.waitForTimeout(350)
     await page.evaluate(() => window.gameTest.draw())
     await page.waitForTimeout(100)
@@ -91,15 +94,61 @@ try {
       if (hud) hud.hidden = true
     })
     await page.screenshot({ path: resolve(outDir, 'edge-rain.png') })
-    // Cycle weather via O key (rain -> dry -> wet) and render each
+    // Cycle weather via O key (rain -> dry -> wet) and render each, then clear persisted weather
     await page.keyboard.press('o')
     await page.evaluate(() => window.gameTest.draw())
     await page.keyboard.press('o')
-    await page.evaluate(() => window.gameTest.draw())
+    await page.evaluate(() => {
+      window.gameTest.draw()
+      localStorage.removeItem('open-roads.weather')
+    })
     console.log(`Edge check 1 (rain + moving shadow follow + weather toggle): PASSED (${moved.meters.toFixed(1)}m)`)
 
-    // 2. Cockpit view + live rearview mirror pass (verifies shadowMap.autoUpdate save/restore)
-    await page.goto(baseUrl + '?test&traffic=off&car=r34gtr&view=cockpit&mirror=1', { waitUntil: 'load' })
+    // 2. Daylight & night rain overcast sky + wet elevated freeway flyover
+    for (const [label, q] of [
+      ['edge-rain-daylight.png', '?test&traffic=off&car=r34gtr&daylight&weather=rain'],
+      ['edge-rain-night.png', '?test&traffic=off&car=r34gtr&night&weather=rain'],
+      ['edge-flyover-rain.png', '?test&traffic=off&car=r34gtr&weather=rain&place=I-880+Flyover'],
+    ]) {
+      await page.goto(baseUrl + q, { waitUntil: 'load' })
+      await page.waitForSelector('#loading', { state: 'detached', timeout: 30000 })
+      await page.evaluate(() => {
+        localStorage.removeItem('open-roads.weather')
+        window.gameTest.draw()
+        const hud = document.getElementById('hud')
+        if (hud) hud.hidden = true
+      })
+      await page.waitForTimeout(120)
+      await page.screenshot({ path: resolve(outDir, label) })
+    }
+    console.log('Edge check 2 (daylight/night rain overcast + wet elevated flyover): PASSED')
+
+    // 3. Sierra Vista high-altitude overlook (dusk & daylight) + Nimitz overpass bridge
+    for (const [label, q, px, pz, pyaw] of [
+      ['edge-sierra-overlook-daylight.png', '?test&traffic=off&car=r34gtr&daylight&weather=dry', 5835, 2565, -1.55],
+      ['edge-sierra-overlook-dusk.png', '?test&traffic=off&car=r34gtr&weather=dry', 5835, 2565, -1.55],
+      ['edge-nimitz-dusk.png', '?test&traffic=off&car=r34gtr&weather=dry', -2843.82, 1086.78, -1.5],
+    ]) {
+      await page.goto(baseUrl + q, { waitUntil: 'load' })
+      await page.waitForSelector('#loading', { state: 'detached', timeout: 45000 })
+      await page.evaluate(
+        async ([x, z, yaw]) => {
+          localStorage.removeItem('open-roads.weather')
+          await window.gameTest.ensureRegion(x, z)
+          window.gameTest.inspection(x, z, yaw)
+          window.gameTest.draw()
+          const hud = document.getElementById('hud')
+          if (hud) hud.hidden = true
+        },
+        [px, pz, pyaw],
+      )
+      await page.waitForTimeout(120)
+      await page.screenshot({ path: resolve(outDir, label) })
+    }
+    console.log('Edge check 3 (Sierra Vista overlook & Nimitz overpass): PASSED')
+
+    // 4. Cockpit view + live rearview mirror pass (clean dry weather; verifies shadowMap.autoUpdate save/restore)
+    await page.goto(baseUrl + '?test&traffic=off&car=r34gtr&weather=dry&view=cockpit&mirror=1', { waitUntil: 'load' })
     await page.waitForSelector('#loading', { state: 'detached', timeout: 30000 })
     await page.waitForTimeout(300)
     // Advance several frames so mirror warmup (>= 2 frames) triggers offscreen render
@@ -108,10 +157,10 @@ try {
       await page.waitForTimeout(120)
     }
     await page.screenshot({ path: resolve(outDir, 'edge-cockpit.png') })
-    console.log('Edge check 2 (cockpit + live rearview mirror): PASSED')
+    console.log('Edge check 4 (cockpit + live rearview mirror): PASSED')
 
-    // 3. Garage open -> close roundtrip (verifies ACESFilmic toneMapping & exposure restore)
-    await page.goto(baseUrl + '?test&traffic=off&car=r34gtr&night', { waitUntil: 'load' })
+    // 5. Garage open -> close roundtrip (verifies ACESFilmic toneMapping & exposure restore)
+    await page.goto(baseUrl + '?test&traffic=off&car=r34gtr&night&weather=dry', { waitUntil: 'load' })
     await page.waitForSelector('#loading', { state: 'detached', timeout: 30000 })
     await page.keyboard.press('g')
     await page.waitForSelector('#garage', { state: 'visible', timeout: 10000 })
@@ -119,9 +168,9 @@ try {
     await page.keyboard.press('Escape')
     await page.waitForSelector('#garage', { state: 'hidden', timeout: 10000 })
     await page.evaluate(() => window.gameTest.draw())
-    console.log('Edge check 3 (garage open/close ACES restore in night mode): PASSED')
+    console.log('Edge check 5 (garage open/close ACES restore in night mode): PASSED')
 
-    // 4. Mobile touch layout (1024 shadow map + layered distant crown() LODs)
+    // 6. Mobile touch layout (1024 shadow map + layered distant crown() LODs)
     const mobileContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
       deviceScaleFactor: 2,
@@ -133,13 +182,13 @@ try {
     mPage.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(`mobile console.error: ${msg.text()}`)
     })
-    await mPage.goto(baseUrl + '?test&traffic=off&car=r34gtr', { waitUntil: 'load' })
+    await mPage.goto(baseUrl + '?test&traffic=off&car=r34gtr&weather=dry', { waitUntil: 'load' })
     await mPage.waitForSelector('#loading', { state: 'detached', timeout: 30000 })
     await mPage.waitForTimeout(250)
     await mPage.evaluate(() => window.gameTest.draw())
     await mPage.screenshot({ path: resolve(outDir, 'edge-mobile.png') })
     await mobileContext.close()
-    console.log('Edge check 4 (mobile 1024 shadow map + layered crown LOD): PASSED')
+    console.log('Edge check 6 (mobile 1024 shadow map + layered crown LOD): PASSED')
   }
 
   if (errors.length || failed.length) {

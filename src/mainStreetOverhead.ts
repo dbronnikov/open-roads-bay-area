@@ -27,6 +27,7 @@ function skin(stations: number[], profile: Profile, point: Position, scale: numb
   g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setIndex(index)
+  g.computeVertexNormals()
   return g
 }
 
@@ -82,7 +83,7 @@ function paving(west: boolean, length: number, half: number, daylight: boolean) 
   g.fillStyle = base
   g.fillRect(-half, 0, 2 * half, length)
   if (!daylight) {
-    g.fillStyle = '#18203f71'
+    g.fillStyle = '#18203f26'
     g.fillRect(-half, 0, 2 * half, length)
   }
   // Subtle traffic wear and dark gutter lines along the concrete pour.
@@ -160,7 +161,14 @@ export function mainStreetOverhead(
   const west = way === 157811615,
     length = stations.at(-1)!
   const daylight = location.search.includes('daylight')
-  const pavement = new T.MeshBasicMaterial({ map: paving(west, length, half, daylight), side: T.DoubleSide })
+  const pavement = new T.MeshStandardMaterial({
+    map: paving(west, length, half, daylight),
+    side: T.DoubleSide,
+    roughness: 0.84,
+    metalness: 0.03,
+    envMapIntensity: 0.68,
+  })
+  pavement.customProgramCacheKey = () => 'ld-mainst-overhead'
   pavement.onBeforeCompile = concrete.onBeforeCompile
   const road = new T.Mesh(
     skin(
@@ -176,6 +184,7 @@ export function mainStreetOverhead(
     pavement,
   )
   road.name = 'Main Street Overhead pavement ' + way
+  road.receiveShadow = true
   scene.add(road)
 
   const walk = west ? 1.5 : 0

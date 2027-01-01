@@ -79,10 +79,10 @@ function finish(base: T.Material, point: Position, length: number, half: number,
         float wear = exp(-track*track*7.);
         float joint = 1.-smoothstep(.025,.076,abs(d-48.));
         vec3 pavement = vec3(.079,.065,.048)*(1.-.45*wear);
-        outgoingLight += roadway * (1.-litWalk*.8) * pavement;
+        outgoingLight += roadway * (1.-litWalk*.75) * pavement;
         outgoingLight *= 1.-roadway*(.083*wear+.36*joint);
-        outgoingLight *= mix(vec3(1.),vec3(.45,.48,.6),litWalk);
-        outgoingLight += litWalk * vec3(.26,.172,.094) * falloff * top;
+        outgoingLight *= mix(vec3(1.),vec3(.88,.90,.96),litWalk);
+        outgoingLight += litWalk * vec3(.22,.148,.082) * falloff * top;
         float lens = step(23.,deckPos.y)*step(.99,vColor.r);
         outgoingLight += litWalk * lens * vec3(1.9,1.28,.69);
         #include <opaque_fragment>

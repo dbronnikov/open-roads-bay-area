@@ -5,17 +5,22 @@ import type { Terrain } from './map'
 // A distant, visual-only level of detail for the actual terrain. The near
 // tiles converge to the same triangles before they leave the streaming ring.
 export const ridgeShader = /* glsl */`
-  vec3 hillside(vec3 p, vec3 n, float d, vec3 fogCol) {
-    float light = clamp(.51 + n.x*.84 - n.z*.52, 0., 1.);
-    vec3 grass = mix(vec3(.061,.043,.083),vec3(.26,.154,.083),light);
-    vec3 valley = vec3(.05,.052,.105);
-    vec3 ground = mix(valley,grass,smoothstep(65.,240.,p.y));
-    float softness = 1.-exp(-d*.00034);
-    vec3 range = mix(ground,vec3(.226,.117,.238),softness);
+  float hillsideHaze(vec3 p, float d) {
     float edge = min(min(10944.-p.x, p.x+5376.),min(5568.-p.z,p.z+4608.));
     if(p.x>4500.) edge=min(edge,p.z+3072.);
-    float haze = max(1.-smoothstep(0.,1200.,edge),smoothstep(2700.,11500.,d));
-    return mix(range,fogCol,haze);
+    return max(1.-smoothstep(0.,1200.,edge),smoothstep(2700.,11500.,d));
+  }
+  vec3 hillsideTerrain(vec3 p, vec3 n, float d, float day, float night) {
+    float light = clamp(.51 + n.x*.84 - n.z*.52, 0., 1.);
+    vec3 duskGrass = mix(vec3(.061,.043,.083),vec3(.26,.154,.083),light);
+    vec3 dayGrass = mix(vec3(.17,.16,.13),vec3(.44,.35,.20),light);
+    vec3 grass = mix(duskGrass, dayGrass, day);
+    vec3 valley = mix(vec3(.05,.052,.105), vec3(.18,.21,.24), day);
+    vec3 ground = mix(valley,grass,smoothstep(65.,240.,p.y));
+    float softness = 1.-exp(-d*.00034);
+    vec3 rangeTint = mix(vec3(.226,.117,.238), vec3(.32,.43,.58), day);
+    vec3 range = mix(ground, rangeTint, softness);
+    return mix(range, range * vec3(.24,.30,.46), night);
   }
 `
 
@@ -69,9 +74,18 @@ export function vista(scene: T.Scene, map: Terrain, fog: T.Color) {
       void main() {
         float d=distance(cameraPosition,wp);
         if(distance(cameraPosition.xz,wp.xz)<530.) discard;
-        gl_FragColor=vec4(mix(fogCol,hillside(wp,N,d,fogCol),strength),1.);
-        gl_FragColor.rgb=overValley(wp,N,d,gl_FragColor.rgb);
+        vec3 terrain=hillsideTerrain(wp,N,d,timeOfDay.x,timeOfDay.y);
+        float haze=hillsideHaze(wp,d);
+        vec2 vMix=overValleyWeights(wp,d);
+        if(vMix.x>0.) {
+          terrain=mix(terrain,overValleyColor(wp,N),vMix.x);
+          haze=mix(haze,vMix.y,vMix.x);
+        }
+        gl_FragColor=vec4(terrain,1.);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        vec3 fogSrgb=linearToOutputTexel(vec4(fogCol,1.)).rgb;
+        gl_FragColor.rgb=mix(fogSrgb,mix(gl_FragColor.rgb,fogSrgb,haze),strength);
       }`,
   })
   const ridges = new T.Mesh(mesh, material)

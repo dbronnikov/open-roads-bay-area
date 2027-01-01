@@ -22,30 +22,12 @@ export function createWeather(
   hemi: T.HemisphereLight,
   night = false,
   daylight = false,
-  onWetness?: (wetness: number, envScale: number) => void,
+  onWeather?: (wetness: number, envScale: number, overcast: number, fogColor?: T.Color) => void,
 ): WeatherController {
   const origFog = scene.fog instanceof T.FogExp2 ? { color: scene.fog.color.clone(), density: scene.fog.density } : null
   const origBg = scene.background instanceof T.Color ? scene.background.clone() : null
   const origSun = { color: sun.color.clone(), intensity: sun.intensity }
   const origHemi = { color: hemi.color.clone(), ground: hemi.groundColor.clone(), intensity: hemi.intensity }
-
-  // Share the single fogCol uniform object created by ground.ts so wet/rain
-  // darkens the terrain horizon cleanly and restores cleanly in dry.
-  let groundFogRef: T.Color | null = null
-  let origGroundFog: T.Color | null = null
-  const findGroundFog = () => {
-    if (groundFogRef) return groundFogRef
-    for (const obj of scene.children) {
-      if (!(obj instanceof T.Mesh)) continue
-      const mat = obj.material
-      if (mat instanceof T.ShaderMaterial && mat.uniforms?.grain && mat.uniforms?.fogCol?.value instanceof T.Color) {
-        groundFogRef = mat.uniforms.fogCol.value
-        origGroundFog = groundFogRef.clone()
-        return groundFogRef
-      }
-    }
-    return null
-  }
 
   // Deterministic PRNG for rain drop layout.
   let seed = 8771
@@ -154,12 +136,9 @@ export function createWeather(
       hemi.color.copy(origHemi.color)
       hemi.groundColor.copy(origHemi.ground)
       hemi.intensity = origHemi.intensity
-      if (groundFogRef && origGroundFog) groundFogRef.copy(origGroundFog)
-      onWetness?.(0, 1)
+      onWeather?.(0, 1, 0, scene.fog instanceof T.FogExp2 ? scene.fog.color : undefined)
       return
     }
-
-    onWetness?.(isRain ? 0.92 : isWet ? 0.68 : 0, isRain ? 0.72 : 0.88)
 
     const fogMix = isRain ? 0.68 : 0.36
     const fogTarget = isRain ? rainFogTint : wetFogTint
@@ -173,29 +152,25 @@ export function createWeather(
     }
 
     sun.color.copy(origSun.color).lerp(isRain ? rainSunTint : wetSunTint, isRain ? 0.7 : 0.42)
-    sun.intensity = origSun.intensity * (isRain ? 0.38 : 0.66)
+    sun.intensity = origSun.intensity * (isRain ? 0.32 : 0.64)
 
     hemi.color.copy(origHemi.color).lerp(isRain ? rainHemiTint : wetHemiTint, isRain ? 0.68 : 0.4)
     tmpColor.copy(origHemi.ground).multiplyScalar(isRain ? 0.76 : 0.88)
     hemi.groundColor.copy(tmpColor)
-    hemi.intensity = origHemi.intensity * (isRain ? 0.8 : 0.92)
+    hemi.intensity = origHemi.intensity * (isRain ? 0.78 : 0.9)
 
-    const gFog = findGroundFog()
-    if (gFog && origGroundFog) {
-      gFog.copy(origGroundFog).lerp(fogTarget, isRain ? 0.68 : isWet ? 0.34 : 0)
-    }
+    onWeather?.(
+      isRain ? 0.92 : isWet ? 0.68 : 0,
+      isRain ? 0.54 : 0.78,
+      isRain ? 0.88 : isWet ? 0.44 : 0,
+      scene.fog instanceof T.FogExp2 ? scene.fog.color : undefined,
+    )
   }
 
   function update(camera: T.Camera, weather: Weather, seconds: number, dt: number) {
     if (weather !== applied) {
       applied = weather
       applyAtmosphere(weather)
-    } else if (weather !== 'dry' && !groundFogRef) {
-      // Pick up ground tiles if they streamed in after initial frame.
-      const gFog = findGroundFog()
-      if (gFog && origGroundFog) {
-        gFog.copy(origGroundFog).lerp(weather === 'rain' ? rainFogTint : wetFogTint, weather === 'rain' ? 0.68 : 0.34)
-      }
     }
 
     const active = weather === 'rain'

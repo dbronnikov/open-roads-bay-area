@@ -148,9 +148,8 @@ async function init() {
   scene.add(sun)
   const lookdev = setupDrivingLookdev(renderer, scene, sun, hemi, { daylight, night, mobile })
   const sky = makeSky(scene, hills, daylight, night)
-  const weatherFx = createWeather(scene, sun, hemi, night, daylight, (wetness, envScale) => {
-    lookdev.setWetness(wetness)
-    lookdev.setEnvScale(envScale)
+  const weatherFx = createWeather(scene, sun, hemi, night, daylight, (wetness, envScale, overcast, fogColor) => {
+    lookdev.setWeather(wetness, envScale, overcast, fogColor)
   })
   const flow = traffic(scene, map)
   map.rail = new RailPlan(rail, map)

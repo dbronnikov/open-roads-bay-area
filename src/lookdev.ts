@@ -7,6 +7,7 @@ export interface LookdevController {
   updateShadow: (focusX: number, focusY: number, focusZ: number, forwardX: number, forwardZ: number) => void
   setWetness: (wetness: number) => void
   setEnvScale: (scale: number) => void
+  setWeather: (wetness: number, envScale: number, overcast: number, fogColor?: T.Color) => void
   dispose: () => void
 }
 
@@ -82,9 +83,11 @@ export function getSurfaceNoiseTexture(): T.DataTexture {
   return tex
 }
 
-/** Shared global uniforms read by ground, architectural, glass, and foliage shaders. */
+/** Shared global uniforms read by ground, deck, sky, architectural, glass, and foliage shaders. */
 export const lookdevUniforms = {
   uWetness: { value: 0 },
+  uOvercast: { value: 0 },
+  uWeatherFog: { value: new T.Color(0xbc95b2) },
   uShadowCenter: { value: new T.Vector3() },
   uShadowRadius: { value: 72 },
   uSunDir: { value: new T.Vector3(0.88, 0.41, -0.20).normalize() },
@@ -97,7 +100,7 @@ const SHADOW_CALL_ORIGINAL =
   'getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )'
 
 const SHADOW_CALL_FADED =
-  'mix( getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), 1.0, smoothstep( uShadowRadius * 0.76, uShadowRadius * 0.98, length( vLdWorldPos.xz - uShadowCenter.xz ) ) )'
+  'mix( getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), 1.0, max( smoothstep( 0.74, 0.97, length( ( vDirectionalShadowCoord[ i ].xy - 0.5 ) * 2.0 ) ), smoothstep( 0.92, 0.995, abs( vDirectionalShadowCoord[ i ].z - 0.5 ) * 2.0 ) ) )'
 
 export function patchDirectionalShadowFade(chunk: string): string {
   return chunk.replace(SHADOW_CALL_ORIGINAL, SHADOW_CALL_FADED)
@@ -187,6 +190,8 @@ export function setupDrivingLookdev(
   lookdevUniforms.uDaylight.value = daylight ? 1 : 0
   lookdevUniforms.uNight.value = night ? 1 : 0
   lookdevUniforms.uWetness.value = 0
+  lookdevUniforms.uOvercast.value = 0
+  if (scene.fog instanceof T.FogExp2) lookdevUniforms.uWeatherFog.value.copy(scene.fog.color)
 
   // Orthonormal shadow-light basis for texel snapping (eliminates edge swimming)
   const worldUp = new T.Vector3(0, 1, 0)
@@ -230,6 +235,13 @@ export function setupDrivingLookdev(
     },
     setEnvScale(scale: number) {
       envHandle.setIntensity(baseEnvIntensity * scale)
+    },
+    setWeather(wetness: number, envScale: number, overcast: number, fogColor?: T.Color) {
+      lookdevUniforms.uWetness.value = T.MathUtils.clamp(wetness, 0, 1)
+      lookdevUniforms.uOvercast.value = T.MathUtils.clamp(overcast, 0, 1)
+      envHandle.setIntensity(baseEnvIntensity * envScale)
+      if (fogColor) lookdevUniforms.uWeatherFog.value.copy(fogColor)
+      else if (scene.fog instanceof T.FogExp2) lookdevUniforms.uWeatherFog.value.copy(scene.fog.color)
     },
     dispose() {
       envHandle.dispose()
@@ -334,7 +346,8 @@ export function createArchitecturalMaterial(options?: {
         float ldRoofRough = clamp( mix( 0.80, 0.90, ldIsFlatRoof ) + ( ldRoofNoise.g - 0.5 ) * 0.14, 0.68, 0.96 );
         roughnessFactor = mix( ldWallRough, ldRoofRough, ldIsRoof );
         // Wet roofs and weathered lower stucco pick up subtle dampness in rain/wet weather
-        roughnessFactor = mix( roughnessFactor, roughnessFactor * mix( 0.84, 0.48, ldIsRoof ), uWetness );`,
+        roughnessFactor = mix( roughnessFactor, roughnessFactor * mix( 0.88, 0.64, ldIsRoof ), uWetness );
+        diffuseColor.rgb *= 1.0 - uWetness * mix( 0.08, 0.16, ldIsRoof );`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -355,8 +368,15 @@ export function createArchitecturalMaterial(options?: {
           float ldR0 = texture2D( uSurfaceNoise, ldRoofUV * 0.75 ).g;
           float ldRx = texture2D( uSurfaceNoise, ( ldRoofUV + vec2( 0.12, 0.0 ) ) * 0.75 ).g;
           float ldRz = texture2D( uSurfaceNoise, ( ldRoofUV + vec2( 0.0, 0.12 ) ) * 0.75 ).g;
-          float ldStepBump = ( 1.0 - ldIsFlatRoof ) * ( 0.5 - ldShingleStep ) * 0.28;
-          vec3 ldRoofPerturb = vec3( -( ldRx - ldR0 ) * 0.65 + ldStepBump, 0.0, -( ldRz - ldR0 ) * 0.65 + ldStepBump );
+          vec2 ldRoofSlope = ldWN.xz;
+          float ldSlopeLen = length( ldRoofSlope );
+          vec2 ldSlopeDir = ldSlopeLen > 0.01 ? ldRoofSlope / ldSlopeLen : vec2( 0.7071, 0.7071 );
+          float ldStepBump = ( 1.0 - ldIsFlatRoof ) * ( 0.5 - ldShingleStep ) * 0.24;
+          vec3 ldRoofPerturb = vec3(
+            -( ldRx - ldR0 ) * 0.58 + ldSlopeDir.x * ldStepBump,
+            0.0,
+            -( ldRz - ldR0 ) * 0.58 + ldSlopeDir.y * ldStepBump
+          );
 
           vec3 ldWorldBump = mix( ldWallPerturb, ldRoofPerturb, ldIsRoof ) * ldDetailFade;
           normal = normalize( normal + ( viewMatrix * vec4( ldWorldBump, 0.0 ) ).xyz );
@@ -364,7 +384,7 @@ export function createArchitecturalMaterial(options?: {
       )
       .replace(
         '#include <lights_fragment_begin>',
-        T.ShaderChunk.lights_fragment_begin.replace(SHADOW_CALL_ORIGINAL, SHADOW_CALL_FADED),
+        patchDirectionalShadowFade(T.ShaderChunk.lights_fragment_begin),
       )
       .replace(
         '#include <aomap_fragment>',
@@ -442,6 +462,7 @@ export function createFoliageMaterial(): T.MeshStandardMaterial {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSurfaceNoise = lookdevUniforms.uSurfaceNoise
     shader.uniforms.uWetness = lookdevUniforms.uWetness
+    shader.uniforms.uOvercast = lookdevUniforms.uOvercast
     shader.uniforms.uSunDir = lookdevUniforms.uSunDir
     shader.uniforms.uDaylight = lookdevUniforms.uDaylight
     shader.uniforms.uNight = lookdevUniforms.uNight
@@ -475,6 +496,7 @@ export function createFoliageMaterial(): T.MeshStandardMaterial {
         `#include <common>
         uniform sampler2D uSurfaceNoise;
         uniform float uWetness;
+        uniform float uOvercast;
         uniform vec3 uSunDir;
         uniform float uDaylight;
         uniform float uNight;
@@ -490,13 +512,13 @@ export function createFoliageMaterial(): T.MeshStandardMaterial {
         float ldLeafMask = smoothstep( -0.015, 0.045, diffuseColor.g - diffuseColor.r * 0.86 );
         vec4 ldLeafNoise = texture2D( uSurfaceNoise, vLdWorldPos.xz * 0.42 + vLdWorldPos.y * 0.27 );
         float ldDapple = ( ldLeafNoise.g - 0.5 ) * 0.16 + ( ldLeafNoise.r - 0.5 ) * 0.10;
-        diffuseColor.rgb *= 1.0 + ldDapple * mix( 0.5, 1.0, ldLeafMask );
-        roughnessFactor = mix( 0.90, 0.74 + ( ldLeafNoise.b - 0.5 ) * 0.14, ldLeafMask );
-        roughnessFactor = mix( roughnessFactor, roughnessFactor * 0.58, uWetness * ldLeafMask );`,
+        diffuseColor.rgb *= ( 1.0 + ldDapple * mix( 0.5, 1.0, ldLeafMask ) ) * ( 1.0 - uWetness * 0.12 * ldLeafMask );
+        roughnessFactor = mix( 0.90, 0.76 + ( ldLeafNoise.b - 0.5 ) * 0.14, ldLeafMask );
+        roughnessFactor = mix( roughnessFactor, roughnessFactor * 0.82, uWetness * ldLeafMask );`,
       )
       .replace(
         '#include <lights_fragment_begin>',
-        T.ShaderChunk.lights_fragment_begin.replace(SHADOW_CALL_ORIGINAL, SHADOW_CALL_FADED),
+        patchDirectionalShadowFade(T.ShaderChunk.lights_fragment_begin),
       )
       .replace(
         '#include <opaque_fragment>',
@@ -506,7 +528,7 @@ export function createFoliageMaterial(): T.MeshStandardMaterial {
         float ldBacklight = pow( clamp( dot( ldViewW, -uSunDir ), 0.0, 1.0 ), 2.6 );
         float ldRimWrap = 0.35 + 0.65 * clamp( dot( ldFoliageN, uSunDir ) * 0.5 + 0.5, 0.0, 1.0 );
         vec3 ldSssTint = mix( vec3( 1.0, 0.58, 0.24 ), vec3( 0.92, 0.96, 0.56 ), uDaylight );
-        float ldSssGain = ldLeafMask * ( 1.0 - uNight * 0.95 ) * mix( 0.42, 0.28, uDaylight );
+        float ldSssGain = ldLeafMask * ( 1.0 - uNight * 0.95 ) * ( 1.0 - uOvercast * 0.85 ) * mix( 0.42, 0.28, uDaylight );
         outgoingLight += diffuseColor.rgb * ldSssTint * ( ldBacklight * 0.85 + 0.18 * ldRimWrap ) * ldSssGain;
         #include <opaque_fragment>`,
       )

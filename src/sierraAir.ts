@@ -14,26 +14,27 @@ export const descentMask = /* glsl */ `
 export const valleyAir = /* glsl */ `
   ${descentMask}
   uniform vec2 timeOfDay;
-  vec3 overValley(vec3 p, vec3 n, float d, vec3 base) {
+  vec2 overValleyWeights(vec3 p, float d) {
     vec3 ray=(p-cameraPosition)/d;
     float amount=westView(ray)*smoothstep(630.,1390.,d);
-    if(amount<=0.) return base;
+    if(amount<=0.) return vec2(0.);
+    float edge=min(min(5568.-p.z,p.z+4608.),p.x+5376.);
+    float haze=max(1.-smoothstep(0.,1950.,edge),smoothstep(2800.,11000.,d));
+    return vec2(amount, haze);
+  }
+  vec3 overValleyColor(vec3 p, vec3 n) {
     float day=timeOfDay.x, night=timeOfDay.y;
     // Keep relief of the existing foothills. Cool the valley plain, then
     // merge the rectangular limits of the simulation into the lower sky.
     float field=smoothstep(78.,242.,p.y);
     float sun=clamp(.5+.88*n.x-.43*n.z,0.,1.);
-    vec3 plain=mix(vec3(.164,.11,.188),vec3(.266,.297,.311),day);
+    vec3 plain=mix(vec3(.164,.11,.188),vec3(.24,.28,.31),day);
     vec3 hill=mix(vec3(.137,.101,.105),vec3(.352,.237,.125),sun);
     // Subtle field tones follow elevation and aspect. Use the original
     // street samples for developments on the valley floor.
     hill*=.97+.077*sin(.067*p.y+3.*n.x)+.045*sin(p.x*.025+p.z*.016);
     vec3 terrain=mix(plain,hill,field);
-    terrain=mix(terrain,terrain*vec3(.22,.29,.5),night);
-    float edge=min(min(5568.-p.z,p.z+4608.),p.x+5376.);
-    float haze=max(1.-smoothstep(0.,1950.,edge),smoothstep(2800.,11000.,d));
-    vec3 air=mix(fogCol,vec3(.515,.606,.697),day);
-    return mix(base,mix(terrain,air,haze),amount);
+    return mix(terrain,terrain*vec3(.22,.29,.5),night);
   }
 `
 

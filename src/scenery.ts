@@ -52,13 +52,21 @@ function crown(kind: Plant) {
   const pos: number[] = []
   const norm: number[] = []
   const col: number[] = []
-  const c = new T.Color()
+  const idx: number[] = []
   const vA = new T.Vector3()
   const vB = new T.Vector3()
   const vC = new T.Vector3()
   const nA = new T.Vector3()
   const nB = new T.Vector3()
   const nC = new T.Vector3()
+
+  function addVert(p: T.Vector3, n: T.Vector3, color: T.Color): number {
+    const id = pos.length / 3
+    pos.push(p.x, p.y, p.z)
+    norm.push(n.x, n.y, n.z)
+    col.push(color.r, color.g, color.b)
+    return id
+  }
 
   function pushTri(
     a: T.Vector3,
@@ -71,27 +79,24 @@ function crown(kind: Plant) {
     cb: T.Color,
     cd: T.Color,
   ) {
-    pos.push(a.x, a.y, a.z, b.x, b.y, b.z, d.x, d.y, d.z)
-    norm.push(na.x, na.y, na.z, nb.x, nb.y, nb.z, nd.x, nd.y, nd.z)
-    col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cd.r, cd.g, cd.b)
+    idx.push(addVert(a, na, ca), addVert(b, nb, cb), addVert(d, nd, cd))
   }
 
   function addTrunk(rBot: number, rTop: number, y0: number, y1: number, sides: number, loHex: number, hiHex: number) {
     const lo = new T.Color(loHex)
     const hi = new T.Color(hiHex)
+    const rowBot: number[] = []
+    const rowTop: number[] = []
     for (let i = 0; i < sides; i++) {
       const a0 = (i * 2 * pi) / sides
-      const a1 = ((i + 1) * 2 * pi) / sides
       const c0 = Math.cos(a0), s0 = Math.sin(a0)
-      const c1 = Math.cos(a1), s1 = Math.sin(a1)
-      vA.set(c0 * rBot, y0, s0 * rBot)
-      vB.set(c0 * rTop, y1, s0 * rTop)
-      vC.set(c1 * rBot, y0, s1 * rBot)
-      const vD = new T.Vector3(c1 * rTop, y1, s1 * rTop)
       nA.set(c0, 0.05, s0).normalize()
-      nB.set(c1, 0.05, s1).normalize()
-      pushTri(vA, vB, vC, nA, nA, nB, lo, hi, lo)
-      pushTri(vC, vB, vD, nB, nA, nB, lo, hi, hi)
+      rowBot.push(addVert(vA.set(c0 * rBot, y0, s0 * rBot), nA, lo))
+      rowTop.push(addVert(vB.set(c0 * rTop, y1, s0 * rTop), nA, hi))
+    }
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides
+      idx.push(rowBot[i], rowTop[i], rowBot[j], rowBot[j], rowTop[i], rowTop[j])
     }
   }
 
@@ -112,24 +117,20 @@ function crown(kind: Plant) {
     const lowCol = new T.Color(lowHex)
     const midCol = new T.Color(midHex)
     const hiCol = new T.Color(hiHex)
-    const topP = new T.Vector3(cx, cy + ry, cz)
-    const botP = new T.Vector3(cx, cy - ry * 0.72, cz)
-    const topN = new T.Vector3(0, 1, 0)
-    const botN = new T.Vector3(0, -0.7, 0).normalize()
-    const rimP: T.Vector3[] = []
-    const rimN: T.Vector3[] = []
+    const topId = addVert(vA.set(cx, cy + ry, cz), nA.set(0, 1, 0), hiCol)
+    const botId = addVert(vB.set(cx, cy - ry * 0.72, cz), nB.set(0, -1, 0), lowCol)
+    const rimIds: number[] = []
     for (let i = 0; i < sides; i++) {
       const a = phase + (i * 2 * pi) / sides
       const scallop = 1 + 0.1 * Math.sin(a * 3 + phase)
-      const p = new T.Vector3(cx + Math.cos(a) * rx * scallop, cy, cz + Math.sin(a) * rz * scallop)
-      const n = new T.Vector3(p.x, (p.y - crownY) * 1.15 + 0.12, p.z).normalize()
-      rimP.push(p)
-      rimN.push(n)
+      vC.set(cx + Math.cos(a) * rx * scallop, cy, cz + Math.sin(a) * rz * scallop)
+      nC.set(vC.x, (vC.y - crownY) * 1.15 + 0.12, vC.z).normalize()
+      rimIds.push(addVert(vC, nC, midCol))
     }
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides
-      pushTri(rimP[i], rimP[j], topP, rimN[i], rimN[j], topN, midCol, midCol, hiCol)
-      pushTri(botP, rimP[j], rimP[i], botN, rimN[j], rimN[i], lowCol, midCol, midCol)
+      idx.push(rimIds[i], rimIds[j], topId)
+      idx.push(botId, rimIds[j], rimIds[i])
     }
   }
 
@@ -168,17 +169,18 @@ function crown(kind: Plant) {
     addTierPad(0.02, 0.86, -0.02, 0.27, 0.14, 0.26, 0.68, 7, 0x385e58, 0x588b5e, 0x9ab36d, 0.7)
   } else if (kind === 'cypress') {
     addTrunk(0.028, 0.018, 0, 0.2, 6, 0x433148, 0x634852)
-    // 5 stacked layered evergreen whorls tapering cleanly to a spire
+    // 6 generously overlapping layered evergreen whorls tapering smoothly to a spire
     const whorls: [number, number, number, number][] = [
-      [0.24, 0.108, 0.11, 0x2a3b56],
-      [0.42, 0.116, 0.12, 0x315659],
-      [0.60, 0.102, 0.12, 0x3d6e5c],
-      [0.78, 0.076, 0.11, 0x4f8360],
-      [0.92, 0.042, 0.08, 0x7da06b],
+      [0.24, 0.112, 0.16, 0x2a3b56],
+      [0.37, 0.118, 0.16, 0x2f5058],
+      [0.50, 0.110, 0.16, 0x37645b],
+      [0.64, 0.095, 0.15, 0x43765e],
+      [0.78, 0.072, 0.14, 0x528862],
+      [0.90, 0.044, 0.11, 0x7da06b],
     ]
     for (let i = 0; i < whorls.length; i++) {
       const [y, r, ry, midHex] = whorls[i]
-      addTierPad(0.012 * Math.sin(y * 5), y, 0, r, ry, r, 0.55, 7, 0x233148, midHex, 0x89a66d, i * 0.9)
+      addTierPad(0.010 * Math.sin(y * 5), y, 0, r, ry, r, 0.55, 7, 0x233148, midHex, 0x89a66d, i * 0.9)
     }
   } else {
     // Layered 3-lobe shrub mound
@@ -187,12 +189,41 @@ function crown(kind: Plant) {
     addTierPad(-0.22, 0.54, -0.18, 0.48, 0.28, 0.46, 0.42, 7, 0x2c4154, 0x4c7b5a, 0x87a268, 2.5)
   }
 
-  void c
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+  g.setIndex(idx)
   return g
+}
+
+function desktopTreeDetail(shared: Batches) {
+  const trees = new Map<T.BufferGeometry, { full: T.BufferGeometry; low: T.BufferGeometry; shrub: boolean }>()
+  for (const kind of ['oak', 'palm', 'shrub', 'cypress'] as const) {
+    const low = crown(kind)
+    for (const variant of [0, 1]) {
+      const full = shared.parts.get(kind + variant)!.geo
+      trees.set(full, { full, low, shrub: kind === 'shrub' })
+    }
+  }
+  const originals = new WeakMap<T.InstancedMesh, T.BufferGeometry>()
+  return (batch: Batches, x: number, z: number) => {
+    for (const { group } of batch.cells.values()) {
+      if (!group.visible) continue
+      for (const o of group.children) {
+        if (!(o instanceof T.InstancedMesh)) continue
+        const center = o.boundingSphere!.center
+        const d = Math.hypot(center.x - x, center.z - z)
+        if (crownDetail(o, d)) continue
+        const high = originals.get(o) ?? o.geometry
+        const plant = trees.get(high)
+        if (!plant) continue
+        originals.set(o, high)
+        const near = plant.shrub ? 165 : 210
+        o.geometry = d > near + (o.geometry === high ? 25 : 0) ? plant.low : high
+      }
+    }
+  }
 }
 
 function mobileDetail(shared: Batches) {
@@ -818,11 +849,11 @@ export function scenery(scene: T.Scene, map: Terrain, lots: Lots, roofs: Uint16A
   const mods = getLoadedDistricts()
   const core = district(scene, map, lots, roofs, null, mods)
   const mobile = document.documentElement.classList.contains('touch-ui')
-  const detail = mobile ? mobileDetail(core.batch) : null
+  const detail = mobile ? mobileDetail(core.batch) : desktopTreeDetail(core.batch)
   const refresh = (batch: Batches, x: number, z: number) => {
     batch.update(x, z)
-    if (detail) detail(batch, x, z)
-    else desktopCrowns(batch, x, z)
+    detail(batch, x, z)
+    if (!mobile) desktopCrowns(batch, x, z)
   }
 
   let freeway: ReturnType<typeof FreewayPlanFn> | undefined
