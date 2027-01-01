@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Batches } from '../batch.ts'
 import type { Vertex } from '../roof.ts'
-import { hashUnit, toneColor, type SurfaceWriter, type WallContext } from './contract.ts'
+import { hashUnit, toneColor, type SurfaceWriter, type WallContext, type WallEdge } from './contract.ts'
 import { placeWallSconce } from './microProps.ts'
 
 export type WindowStyle = 'residential' | 'storefront' | 'office' | 'clerestory'
@@ -40,6 +40,8 @@ export function emitWallBox(
     skipBottom?: boolean
     skipTop?: boolean
     skipFront?: boolean
+    skipLeft?: boolean
+    skipRight?: boolean
   },
 ) {
   const fCol = shadeTone(hex, opts?.frontShade ?? 1.0)
@@ -61,8 +63,8 @@ export function emitWallBox(
   if (!opts?.skipFront) surface.quad(a0, b0, c0, d0, fLo, fCol)
   if (!opts?.skipBack) surface.quad(b1, a1, d1, c1, sLo, sCol)
   // Right (+u) and Left (-u)
-  surface.quad(b0, b1, c1, c0, sLo, sCol)
-  surface.quad(a1, a0, d0, d1, sLo, sCol)
+  if (!opts?.skipRight) surface.quad(b0, b1, c1, c0, sLo, sCol)
+  if (!opts?.skipLeft) surface.quad(a1, a0, d0, d1, sLo, sCol)
   // Top (+h) and Bottom (-h)
   if (!opts?.skipTop) surface.quad(d0, c0, c1, d1, tCol, tCol)
   if (!opts?.skipBottom) surface.quad(a1, b1, b0, a0, bCol, bCol)
@@ -123,46 +125,47 @@ export function emitRecessedWindow(
   const revealDepth = detailed ? (isStorefront ? 0.17 : 0.135) : 0.09
   const glassT = 0.042
 
-  // 1. Deeply shadowed 3D inner reveal jambs, head soffit & recessed sill bed
+  // 1. Deeply shadowed 3D inner reveal jambs (non-overlapping with outer casing / lintel / sill!)
   const revealCol = shadeTone(frameColor, 0.58)
   const soffitCol = shadeTone(frameColor, 0.42)
-  const bedCol = shadeTone(trimColor, 0.72)
   // Left inner jamb (faces +u)
   shell.quad(pos(l, low, revealDepth), pos(l, low, glassT), pos(l, hi, glassT), pos(l, hi, revealDepth), revealCol, soffitCol)
   // Right inner jamb (faces -u)
   shell.quad(pos(r, low, glassT), pos(r, low, revealDepth), pos(r, hi, revealDepth), pos(r, hi, glassT), revealCol, soffitCol)
-  // Top inner head soffit (faces -h)
-  shell.quad(pos(l, hi, glassT), pos(r, hi, glassT), pos(r, hi, revealDepth), pos(l, hi, revealDepth), soffitCol, soffitCol)
-  // Bottom inner sill bed (faces +h)
-  shell.quad(pos(l, low, revealDepth), pos(r, low, revealDepth), pos(r, low, glassT), pos(l, low, glassT), bedCol, bedCol)
 
-  // 2. Raised 3D outer casing surround (side jambs + profiled head lintel + sill)
+  // 2. Raised 3D outer casing surround (zero coplanar overlap with reveal jambs, lintel, or sill)
   const outerCol = isStorefront || isOffice ? frameColor : trimColor
   if (!detailed) {
-    // Lean recessed casing for rear/side walls: outer trim ring + crisp projecting sill
+    // Lean recessed casing for rear/side walls: top soffit + flat outer trim ring + projecting sill
+    shell.quad(pos(l, hi, glassT), pos(r, hi, glassT), pos(r, hi, revealDepth), pos(l, hi, revealDepth), soffitCol, soffitCol)
     const trimCol = toneColor(outerCol)
     const trimLo = shadeTone(outerCol, 0.88)
-    shell.quad(pos(l - casingW, low - 0.02, revealDepth), pos(l, low - 0.02, revealDepth), pos(l, hi + casingW, revealDepth), pos(l - casingW, hi + casingW, revealDepth), trimLo, trimCol)
-    shell.quad(pos(r, low - 0.02, revealDepth), pos(r + casingW, low - 0.02, revealDepth), pos(r + casingW, hi + casingW, revealDepth), pos(r, hi + casingW, revealDepth), trimLo, trimCol)
+    shell.quad(pos(l - casingW, low, revealDepth), pos(l, low, revealDepth), pos(l, hi + casingW, revealDepth), pos(l - casingW, hi + casingW, revealDepth), trimLo, trimCol)
+    shell.quad(pos(r, low, revealDepth), pos(r + casingW, low, revealDepth), pos(r + casingW, hi + casingW, revealDepth), pos(r, hi + casingW, revealDepth), trimLo, trimCol)
     shell.quad(pos(l, hi, revealDepth), pos(r, hi, revealDepth), pos(r, hi + casingW, revealDepth), pos(l, hi + casingW, revealDepth), trimCol, trimCol)
-    emitWallBox(shell, pos, l - casingW - 0.02, r + casingW + 0.02, low - 0.085, low + 0.005, 0.015, revealDepth + 0.04, trimColor, {
+    // Sill top face forms the recessed inner sill bed cleanly at h = low
+    emitWallBox(shell, pos, l - casingW - 0.02, r + casingW + 0.02, low - 0.085, low, 0.015, revealDepth + 0.04, trimColor, {
       skipBack: true,
       skipBottom: true,
+      topShade: 0.84,
     })
   } else {
-    // Full 3D projecting side jambs & profiled head lintel on street-facing walls
-    emitWallBox(shell, pos, l - casingW, l, low - 0.02, hi + casingW * 0.9, 0.015, revealDepth, outerCol, {
+    // Full 3D projecting side jambs: skip inner faces (reveal already emitted) & terminate cleanly at [low, hi]
+    emitWallBox(shell, pos, l - casingW, l, low, hi, 0.015, revealDepth, outerCol, {
       skipBack: true,
+      skipRight: true,
       skipBottom: true,
       skipTop: true,
     })
-    emitWallBox(shell, pos, r, r + casingW, low - 0.02, hi + casingW * 0.9, 0.015, revealDepth, outerCol, {
+    emitWallBox(shell, pos, r, r + casingW, low, hi, 0.015, revealDepth, outerCol, {
       skipBack: true,
+      skipLeft: true,
       skipBottom: true,
       skipTop: true,
     })
     const headExtra = !isStorefront ? 0.055 : 0.015
     const headH = isStorefront ? 0.13 : 0.14
+    // Head lintel underside forms the deep shadowed head soffit directly at h = hi (no duplicate quad!)
     emitWallBox(
       shell,
       pos,
@@ -173,10 +176,10 @@ export function emitRecessedWindow(
       0.015,
       revealDepth + 0.045,
       outerCol,
-      { skipBack: true },
+      { skipBack: true, bottomShade: 0.42 },
     )
 
-    // Projecting sloped/stepped sill (residential & office) or storefront kickplate bulkhead
+    // Projecting sill (residential & office) or storefront kickplate bulkhead (top forms sill bed cleanly at h = low)
     if (isStorefront && opts.kickplateHeight && opts.kickplateHeight > 0.12) {
       const kh = opts.kickplateHeight
       emitWallBox(
@@ -185,21 +188,23 @@ export function emitRecessedWindow(
         l - casingW,
         r + casingW,
         low - kh,
-        low,
+        low - 0.045,
         0.015,
         revealDepth + 0.03,
         opts.kickplateColor ?? trimColor,
-        { skipBack: true, skipBottom: true, frontShade: 0.92 },
+        { skipBack: true, skipBottom: true, skipTop: true, frontShade: 0.92 },
       )
-      emitWallBox(shell, pos, l - 0.02, r + 0.02, low - 0.02, low + 0.045, glassT, revealDepth + 0.04, frameColor, {
+      emitWallBox(shell, pos, l - casingW, r + casingW, low - 0.045, low, 0.015, revealDepth + 0.04, frameColor, {
         skipBack: true,
         skipBottom: true,
+        topShade: 0.78,
       })
     } else {
       const sillProj = revealDepth + 0.095
       const sillExtra = casingW + 0.065
-      emitWallBox(shell, pos, l - sillExtra, r + sillExtra, low - 0.1, low + 0.01, 0.015, sillProj, trimColor, {
+      emitWallBox(shell, pos, l - sillExtra, r + sillExtra, low - 0.1, low, 0.015, sillProj, trimColor, {
         skipBack: true,
+        topShade: 0.86,
         bottomShade: 0.48,
       })
     }
@@ -312,17 +317,29 @@ export function emitRecessedGarage(
   const jambDepth = 0.23
   const doorT = 0.055
 
-  // 1. Recessed shadow reveal jambs & lintel soffit
+  // 1. Recessed shadow reveal jambs (non-overlapping with outer jambs & header soffit!)
   const innerCol = shadeTone(frameColor, 0.5)
   const soffitCol = shadeTone(frameColor, 0.38)
   shell.quad(pos(l, bottom, jambDepth), pos(l, bottom, doorT), pos(l, high, doorT), pos(l, high, jambDepth), innerCol, soffitCol)
   shell.quad(pos(r, bottom, doorT), pos(r, bottom, jambDepth), pos(r, high, jambDepth), pos(r, high, doorT), innerCol, soffitCol)
-  shell.quad(pos(l, high, doorT), pos(r, high, doorT), pos(r, high, jambDepth), pos(l, high, jambDepth), soffitCol, soffitCol)
 
-  // 2. Sculpted outer garage portal jamb columns & projecting header beam
-  emitWallBox(shell, pos, l - 0.16, l, bottom, high + 0.04, 0.015, jambDepth, trimColor, { skipBack: true, skipBottom: true })
-  emitWallBox(shell, pos, r, r + 0.16, bottom, high + 0.04, 0.015, jambDepth, trimColor, { skipBack: true, skipBottom: true })
-  emitWallBox(shell, pos, l - 0.22, r + 0.22, high, high + 0.19, 0.015, jambDepth + 0.09, trimColor, { skipBack: true })
+  // 2. Sculpted outer garage portal jamb columns & projecting header beam (zero coplanar faces)
+  emitWallBox(shell, pos, l - 0.16, l, bottom, high, 0.015, jambDepth, trimColor, {
+    skipBack: true,
+    skipRight: true,
+    skipBottom: true,
+    skipTop: true,
+  })
+  emitWallBox(shell, pos, r, r + 0.16, bottom, high, 0.015, jambDepth, trimColor, {
+    skipBack: true,
+    skipLeft: true,
+    skipBottom: true,
+    skipTop: true,
+  })
+  emitWallBox(shell, pos, l - 0.22, r + 0.22, high, high + 0.19, 0.015, jambDepth + 0.09, trimColor, {
+    skipBack: true,
+    bottomShade: 0.38,
+  })
 
   // 3. Recessed garage door leaf with vertical gradient & sectional panel reveals
   const dCol = toneColor(doorColor)
@@ -350,6 +367,7 @@ export function emitRecessedGarage(
   if (gw > 4.2 && opts.doubleBayDivider) {
     emitWallBox(shell, pos, gx - 0.06, gx + 0.06, bottom, high, doorT, jambDepth - 0.04, trimColor, {
       skipBack: true,
+      skipTop: true,
       skipBottom: true,
     })
   }
@@ -378,9 +396,12 @@ export function emitRecessedGarage(
     )
   }
 
-  // 5. Flanking coach lanterns via instanced kit sconce + time-of-day glow
+  // 5. Flanking coach lanterns via instanced kit sconce + time-of-day glow (guarded within wall bounds & eave headroom)
   for (const side of [-1, 1] as const) {
-    const [sx, sy, sz] = pos(gx + side * (gw * 0.5 + 0.24), high - 0.3, 0.02)
+    const su = gx + side * (gw * 0.5 + 0.24)
+    if (Math.abs(su) > wall.half - 0.16) continue
+    if (wall.headroom(su, 0.24) < high - 0.05) continue
+    const [sx, sy, sz] = pos(su, high - 0.3, 0.02)
     placeWallSconce(batch, sx, sy, sz, yaw, 0.18, 0.34, 0.2, sconceColor, '#ffd592')
   }
 }
@@ -391,14 +412,35 @@ export interface ParapetOptions {
   wallColor: string
   copingColor: string
   corniceColor: string
-  frontEdgeIndex?: number
+  /** Primary front OSM wall edge matched geometrically against decoded LiDAR roof edges. */
+  frontEdge?: WallEdge
   pedimentBoost?: number
+}
+
+/**
+ * Tests whether a decoded LiDAR roof perimeter edge aligns geometrically with
+ * a given OSM wall edge (independent of plan vs roof winding or split roof vertices).
+ */
+export function roofEdgeMatchesWall(a: Vertex, p: Vertex, wall: WallEdge): boolean {
+  const dx = p[0] - a[0]
+  const dz = p[2] - a[2]
+  const len = Math.hypot(dx, dz)
+  if (len < 0.35) return false
+  const ox = dz / len
+  const oz = -dx / len
+  if (ox * wall.s + oz * wall.c < 0.86) return false
+  const rmx = (a[0] + p[0]) * 0.5
+  const rmz = (a[2] + p[2]) * 0.5
+  const perp = Math.abs((rmx - wall.mx) * wall.s + (rmz - wall.mz) * wall.c)
+  if (perp > 0.45) return false
+  const along = Math.abs((rmx - wall.mx) * wall.c - (rmz - wall.mz) * wall.s)
+  return along <= wall.width * 0.5 + 0.5
 }
 
 /**
  * Walks a flat commercial/retail building's decoded LiDAR roof perimeter and
  * extrudes a true 3D architectural parapet wall, stepped exterior cornice band,
- * metallic coping cap, and interior roof return wall (no paper-thin roof edges).
+ * metallic coping cap, interior roof return wall, and closed pediment end-caps.
  */
 export function emitParapet(
   shell: SurfaceWriter,
@@ -411,22 +453,39 @@ export function emitParapet(
   const wallShade = shadeTone(opts.wallColor, 0.84)
   const innerCol = shadeTone(opts.wallColor, 0.72)
   const corniceCol = toneColor(opts.corniceColor)
+  const corniceTop = shadeTone(opts.corniceColor, 1.03)
   const corniceSoffit = shadeTone(opts.corniceColor, 0.54)
   const copingCol = toneColor(opts.copingColor)
   const copingTop = shadeTone(opts.copingColor, 1.05)
+  const copingSoffit = shadeTone(opts.copingColor, 0.56)
 
   const thickness = opts.thickness
   const lip = 0.11
+  const capLip = lip + 0.03
+  const capH = 0.075
 
+  // Precompute owned edges and their target parapet heights so raised front
+  // pediments and open transitions emit closed vertical end-caps cleanly.
+  const edgeHeights = new Float32Array(perimeter)
   for (let i = 0; i < perimeter; i++) {
     if (!canOwnEdge(i)) continue
+    const a = points[i]
+    const p = points[(i + 1) % perimeter]
+    const len = Math.hypot(p[0] - a[0], p[2] - a[2])
+    if (len < 0.35 || Math.abs(p[1] - a[1]) > 0.18) continue
+    const isBoosted = Boolean(opts.pedimentBoost && opts.frontEdge && roofEdgeMatchesWall(a, p, opts.frontEdge))
+    edgeHeights[i] = opts.height + (isBoosted ? opts.pedimentBoost! : 0)
+  }
+
+  for (let i = 0; i < perimeter; i++) {
+    const h = edgeHeights[i]
+    if (h <= 0) continue
     const j = (i + 1) % perimeter
     const a = points[i]
     const p = points[j]
     const dx = p[0] - a[0]
     const dz = p[2] - a[2]
     const len = Math.hypot(dx, dz)
-    if (len < 0.35 || Math.abs(p[1] - a[1]) > 0.18) continue
 
     // All roofs in roofs.bin have positive winding -> outward horizontal normal is (dz/len, -dx/len)
     const ox = dz / len
@@ -434,8 +493,6 @@ export function emitParapet(
     const ix = -ox
     const iz = -oz
 
-    const boost = opts.pedimentBoost && opts.frontEdgeIndex === i ? opts.pedimentBoost : 0
-    const h = opts.height + boost
     const topA = a[1] + h
     const topP = p[1] + h
 
@@ -456,7 +513,7 @@ export function emitParapet(
     const ip1: Vertex = [p[0] + ix * thickness, topP, p[2] + iz * thickness]
     shell.quad(ia0, ip0, ip1, ia1, innerCol, wallShade)
 
-    // 3. Projecting stepped cornice molding near top of parapet
+    // 3. Projecting stepped cornice molding near top of parapet (front + top + soffit)
     const cBotA = topA - 0.24
     const cBotP = topP - 0.24
     const cTopA = topA - 0.06
@@ -466,20 +523,48 @@ export function emitParapet(
     const oa1: Vertex = [a[0] + ox * lip, cTopA, a[2] + oz * lip]
     const op1: Vertex = [p[0] + ox * lip, cTopP, p[2] + oz * lip]
     shell.quad(op0, oa0, oa1, op1, corniceCol, corniceCol)
-    // Cornice underside soffit (dark shadow line!)
+    shell.quad(op1, oa1, [a[0], cTopA, a[2]], [p[0], cTopP, p[2]], corniceTop, corniceTop)
     shell.quad([p[0], cBotP, p[2]], [a[0], cBotA, a[2]], oa0, op0, corniceSoffit, corniceSoffit)
 
-    // 4. Sheet-metal coping cap spanning outer overhang + inner return
-    const capLip = lip + 0.03
-    const capH = 0.075
+    // 4. Sheet-metal coping cap spanning outer overhang, top deck, underside drip & inner lip
     const coa0: Vertex = [a[0] + ox * capLip, topA - 0.02, a[2] + oz * capLip]
     const cop0: Vertex = [p[0] + ox * capLip, topP - 0.02, p[2] + oz * capLip]
     const coa1: Vertex = [a[0] + ox * capLip, topA + capH, a[2] + oz * capLip]
     const cop1: Vertex = [p[0] + ox * capLip, topP + capH, p[2] + oz * capLip]
+    const cia0: Vertex = [a[0] + ix * (thickness + 0.03), topA - 0.02, a[2] + iz * (thickness + 0.03)]
+    const cip0: Vertex = [p[0] + ix * (thickness + 0.03), topP - 0.02, p[2] + iz * (thickness + 0.03)]
     const cia1: Vertex = [a[0] + ix * (thickness + 0.03), topA + capH, a[2] + iz * (thickness + 0.03)]
     const cip1: Vertex = [p[0] + ix * (thickness + 0.03), topP + capH, p[2] + iz * (thickness + 0.03)]
     shell.quad(cop0, coa0, coa1, cop1, copingCol, copingCol)
+    shell.quad([p[0], topP - 0.02, p[2]], [a[0], topA - 0.02, a[2]], coa0, cop0, copingSoffit, copingSoffit)
     shell.quad(cop1, coa1, cia1, cip1, copingTop, copingTop)
+    shell.quad(cia0, cip0, cip1, cia1, copingCol, copingCol)
+
+    // 5. Closed vertical end-caps where a raised pediment or partial parapet meets a lower/absent neighbor
+    const prevH = edgeHeights[(i + perimeter - 1) % perimeter]
+    if (h > prevH + 0.04) {
+      const lowA = a[1] + prevH
+      shell.quad(
+        [a[0], lowA, a[2]],
+        [a[0] + ix * thickness, lowA, a[2] + iz * thickness],
+        [a[0] + ix * thickness, topA + capH, a[2] + iz * thickness],
+        [a[0], topA + capH, a[2]],
+        wallShade,
+        wallCol,
+      )
+    }
+    const nextH = edgeHeights[j]
+    if (h > nextH + 0.04) {
+      const lowP = p[1] + nextH
+      shell.quad(
+        [p[0] + ix * thickness, lowP, p[2] + iz * thickness],
+        [p[0], lowP, p[2]],
+        [p[0], topP + capH, p[2]],
+        [p[0] + ix * thickness, topP + capH, p[2] + iz * thickness],
+        wallShade,
+        wallCol,
+      )
+    }
   }
 }
 

@@ -141,9 +141,30 @@ export class Batches {
   ) {
     const o = this.obj
     o.position.set(x, y, z)
-    o.rotation.set(0, yaw, 0)
+    o.rotation.set(0, yaw, 0, 'XYZ')
     o.scale.set(w, h, d)
     this.put(form + (lit ? 'Lit' : ''), color)
+  }
+  shapeOriented(
+    form: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    yaw: number,
+    pitch = 0,
+    roll = 0,
+    lit = false,
+  ) {
+    const o = this.obj
+    o.position.set(x, y, z)
+    o.rotation.set(pitch, yaw, roll, 'YXZ')
+    o.scale.set(w, h, d)
+    this.put(form + (lit ? 'Lit' : ''), color)
+    o.rotation.set(0, 0, 0, 'XYZ')
   }
   frame(x: number, y: number, z: number, rotation: number): Add {
     const c = Math.cos(rotation),
@@ -213,7 +234,7 @@ export class Batches {
         const spec = o.userData.partSpec as BatchPartSpec | undefined
         if (!spec) continue
         const bs = (o.userData.partBounds as T.Sphere | undefined) ?? o.boundingSphere!
-        const edgeDist = Math.max(0, Math.hypot(bs.center.x - x, bs.center.z - z) - Math.min(bs.radius, 120))
+        const edgeDist = Math.max(0, Math.hypot(bs.center.x - x, bs.center.z - z) - Math.min(bs.radius, 140))
         const cull = mobile
           ? (spec.mobileCullDistance ?? (spec.cullDistance !== undefined ? spec.cullDistance * 0.72 : undefined))
           : spec.cullDistance

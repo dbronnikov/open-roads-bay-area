@@ -124,19 +124,19 @@ export function decorateStreetCell({
     const segLen = seg.l
     if (segLen < 2.2) continue
 
-    // 1. Beveled 3D concrete street curbs along urban street verges
-    //    Strictly skip intersections, driveways, parking mouths, rail crossings, and steep grades.
+    // 1. Beveled 3D concrete street curbs along urban street verges, pitched cleanly to terrain grade!
+    //    Centered on ground.ts's painted curb strip (halfW + 0.06..0.375 -> center halfW + 0.21).
+    //    Strictly skip intersections, driveways, parking mouths, rail crossings, and sharp vertical kinks.
     const pieceCount = Math.max(1, Math.round(segLen / 3.9))
     const pieceLen = segLen / pieceCount
     for (const sign of [-1, 1] as const) {
-      // One-way divided arterials keep cleaner outside curbs
       const curbYaw = -seg.heading - sign * (Math.PI * 0.5)
-      const offset = sign * (halfW + 0.14)
+      const offset = sign * (halfW + 0.21)
 
       for (let i = 0; i < pieceCount; i++) {
-        const t0 = (i + 0.04) / pieceCount
+        const t0 = i / pieceCount
         const tMid = (i + 0.5) / pieceCount
-        const t1 = (i + 0.96) / pieceCount
+        const t1 = (i + 1) / pieceCount
         const [cx, cz] = sidePoint(seg, tMid, offset)
         if (excludedZone(cx, cz)) continue
         if (map.parking?.contains(cx, cz) || map.driveways.contains(cx, cz) || map.rail?.occupied(cx, cz, 2.2)) {
@@ -149,9 +149,9 @@ export function decorateStreetCell({
         const [x1, z1] = sidePoint(seg, t1, offset)
         // Confirm midpoint & both ends stay cleanly outside any crossing road's pavement
         if (
-          map.closest(cx, cz, 0).margin < 0.05 ||
-          map.closest(x0, z0, 0).margin < 0.03 ||
-          map.closest(x1, z1, 0).margin < 0.03
+          map.closest(cx, cz, 0).margin < 0.08 ||
+          map.closest(x0, z0, 0).margin < 0.06 ||
+          map.closest(x1, z1, 0).margin < 0.06
         ) {
           continue
         }
@@ -162,14 +162,20 @@ export function decorateStreetCell({
         const y0 = map.height(x0, z0)
         const y1 = map.height(x1, z1)
         const yMid = map.height(cx, cz)
-        // Skip curb block on steep vertical grade breaks so flat boxes never stair-step
-        if (Math.abs(y1 - y0) > 0.11 || Math.abs(yMid - 0.5 * (y0 + y1)) > 0.04) continue
+        const dy = y1 - y0
+        // Allow smooth grade-pitched curbs up to ~14% slope; skip only extreme cliffs or sharp kinks
+        if (Math.abs(dy) > 0.62 || Math.abs(yMid - 0.5 * (y0 + y1)) > 0.06) continue
 
-        placeCurb(batch, cx, Math.min(yMid, y0, y1), cz, curbYaw, Math.max(0.6, pieceLen - 0.08), 0.135, 0.22, '#aba59d')
+        // Local +X points along -T when sign === +1 (toward P0) and along +T when sign === -1 (toward P1)
+        const dyLocalX = sign === 1 ? y0 - y1 : y1 - y0
+        const curbRoll = Math.atan2(dyLocalX, pieceLen)
+        const len3D = Math.hypot(pieceLen, dyLocalX) + 0.02
+        placeCurb(batch, cx, 0.5 * (y0 + y1), cz, curbYaw, Math.max(0.6, len3D), 0.135, 0.24, '#aba59d', curbRoll)
       }
     }
 
-    // 2. Deterministic urban street-edge fire hydrants & PG&E utility transformer boxes
+    // 2. Deterministic urban street-edge fire hydrants (curb-edge furniture zone) &
+    //    PG&E utility transformer boxes (strictly BEHIND the 0.46..2.00m pedestrian sidewalk!).
     const prevDist = distByRoad.get(road.name) ?? 0
     distByRoad.set(road.name, prevDist + segLen)
     const spacing = road.rank <= 2 ? 96 : 112
@@ -179,9 +185,10 @@ export function decorateStreetCell({
 
     const t = ((k0 + 1) * spacing - prevDist) / segLen
     const pickSeed = Math.round(seg.a[0] * 17 + seg.a[1] * 31 + k0 * 97)
-    const sign: -1 | 1 = hashUnit(pickSeed, 1) < 0.5 ? -1 : 1
+    // On one-way divided arterials (road.dir), place props strictly on the outer right verge (+1), never center medians!
+    const sign: -1 | 1 = road.dir ? 1 : hashUnit(pickSeed, 1) < 0.5 ? -1 : 1
     const isHydrant = hashUnit(pickSeed, 2) < 0.68
-    const vergeOffset = sign * (halfW + (isHydrant ? 0.92 : 1.48))
+    const vergeOffset = sign * (halfW + (isHydrant ? 0.54 : 2.58))
     const [px, pz] = sidePoint(seg, t, vergeOffset)
 
     if (excludedZone(px, pz)) continue
@@ -194,7 +201,7 @@ export function decorateStreetCell({
     if (collision(px, pz, 1.55) || obstructed?.(px, pz, 1.65)) continue
 
     const hit = map.closest(px, pz, 0)
-    const minMargin = isHydrant ? 0.72 : 1.12
+    const minMargin = isHydrant ? 0.46 : 2.15
     if (hit.margin < minMargin) continue
 
     const propYaw = -seg.heading - sign * (Math.PI * 0.5)
@@ -204,7 +211,7 @@ export function decorateStreetCell({
       const col = road.rank <= 2 && hashUnit(pickSeed, 3) < 0.25 ? '#b93f34' : '#d8aa2c'
       placeHydrant(batch, px, py, pz, propYaw, col)
     } else {
-      // Pad-mounted PG&E dark-sage electrical transformer / telecom cabinet
+      // Pad-mounted PG&E dark-sage electrical transformer / telecom cabinet (off sidewalk!)
       placeUtilityBox(batch, px, py, pz, propYaw, 1.06, 1.14, 0.88, '#4c6a53')
     }
   }

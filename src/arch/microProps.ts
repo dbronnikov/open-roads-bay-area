@@ -230,14 +230,14 @@ function buildCanopyBlade(low = false): T.BufferGeometry {
     for (const z of [0.22, 0.46, 0.70]) {
       b.box(-0.46, -0.025, z - 0.03, 0.46, 0.01, z + 0.03, { side: 0.36, bottom: 0.32, top: 0.5 })
     }
-    // Two angled steel tie-rod struts back to upper wall plates
+    // Two slender angled steel tie-rod struts back to compact upper wall plates
     for (const s of [-0.36, 0.36]) {
-      const rw = 0.02
+      const rw = 0.008
       b.quad([s - rw, 0.24, 0.76], [s + rw, 0.24, 0.76], [s + rw, 0.98, 0.03], [s - rw, 0.98, 0.03], 0.75)
       b.quad([s + rw, 0.24, 0.76], [s + rw, 0.20, 0.76], [s + rw, 0.94, 0.03], [s + rw, 0.98, 0.03], 0.62)
       b.quad([s - rw, 0.20, 0.76], [s - rw, 0.24, 0.76], [s - rw, 0.98, 0.03], [s - rw, 0.94, 0.03], 0.62)
-      // Wall mounting plate
-      b.box(s - 0.045, 0.90, 0, s + 0.045, 1.0, 0.04, { side: 0.68, skipBack: true })
+      // Compact wall mounting plate
+      b.box(s - 0.02, 0.91, 0, s + 0.02, 1.0, 0.04, { side: 0.68, skipBack: true })
     }
   }
   return b.build()
@@ -298,11 +298,11 @@ function buildSignBox(): T.BufferGeometry {
   const b = new KitBuilder()
   // Main aluminum box body
   b.box(-0.5, -0.5, 0, 0.5, 0.5, 0.86, { side: 0.86, top: 0.96, bottom: 0.56, front: 0.25, skipBack: true })
-  // Projecting front bezel frame around recessed acrylic face
-  b.box(-0.51, 0.42, 0.82, 0.51, 0.51, 1.0, { side: 0.92, top: 1.0, bottom: 0.52 })
-  b.box(-0.51, -0.51, 0.82, 0.51, -0.42, 1.0, { side: 0.92, top: 0.84, bottom: 0.5 })
-  b.box(-0.51, -0.42, 0.82, -0.45, 0.42, 1.0, { side: 0.88 })
-  b.box(0.45, -0.42, 0.82, 0.51, 0.42, 1.0, { side: 0.88 })
+  // Slim projecting front bezel frame around recessed acrylic face (stays proportional on wide signs)
+  b.box(-0.506, 0.43, 0.82, 0.506, 0.506, 1.0, { side: 0.92, top: 1.0, bottom: 0.52 })
+  b.box(-0.506, -0.506, 0.82, 0.506, -0.43, 1.0, { side: 0.92, top: 0.84, bottom: 0.5 })
+  b.box(-0.506, -0.43, 0.82, -0.486, 0.43, 1.0, { side: 0.88 })
+  b.box(0.486, -0.43, 0.82, 0.506, 0.43, 1.0, { side: 0.88 })
   return b.build()
 }
 
@@ -451,16 +451,16 @@ function buildTrashBin(): T.BufferGeometry {
 /** Vertical architectural rain downspout with collector head, straps & elbow: y in [0,1], z in [0,1]. */
 function buildDownspout(): T.BufferGeometry {
   const b = new KitBuilder()
-  // Top rain collector scupper head
-  b.box(-0.5, 0.9, 0, 0.5, 1.0, 1.0, { side: 0.9, top: 0.96, bottom: 0.56, skipBack: true })
+  // Compact top rain collector scupper head (stays well-proportioned on tall commercial walls)
+  b.box(-0.46, 0.955, 0, 0.46, 1.0, 0.96, { side: 0.9, top: 0.96, bottom: 0.56, skipBack: true })
   // Main fluted vertical leader pipe
-  b.box(-0.26, 0.08, 0.12, 0.26, 0.9, 0.68, { side: 0.94, sideLow: 0.82 })
+  b.box(-0.26, 0.045, 0.12, 0.26, 0.955, 0.68, { side: 0.94, sideLow: 0.82 })
   // 3 horizontal wall mounting straps
   for (const y of [0.24, 0.52, 0.78]) {
-    b.box(-0.38, y - 0.015, 0, 0.38, y + 0.015, 0.74, { side: 0.68, skipBack: true })
+    b.box(-0.36, y - 0.006, 0, 0.36, y + 0.006, 0.74, { side: 0.68, skipBack: true })
   }
-  // Bottom kick-out splash elbow
-  b.box(-0.28, -0.04, 0.12, 0.28, 0.12, 0.98, { side: 0.84, top: 0.92 })
+  // Compact bottom kick-out splash elbow
+  b.box(-0.28, -0.02, 0.12, 0.28, 0.055, 0.96, { side: 0.84, top: 0.92 })
   return b.build()
 }
 
@@ -799,13 +799,15 @@ export function placeSignCabinet(
   const s = Math.sin(yaw),
     c = Math.cos(yaw)
   batch.shape(KIT_PARTS.signBox, x, y, z, width, height, depth, frameColor, yaw)
+  const glowW = Math.max(width * 0.72, Math.min(width * 0.968, width - 0.12))
+  const glowH = Math.max(height * 0.72, Math.min(height * 0.85, height - 0.1))
   batch.shape(
     KIT_PARTS.signGlow,
     x + s * depth * 0.84,
     y,
     z + c * depth * 0.84,
-    width * 0.89,
-    height * 0.81,
+    glowW,
+    glowH,
     depth * 0.14,
     glowColor,
     yaw,
@@ -1004,8 +1006,13 @@ export function placeCurb(
   height = 0.145,
   depth = 0.24,
   color = '#aca69f',
+  roll = 0,
 ) {
-  batch.shape(KIT_PARTS.curbSegment, x, y, z, length, height, depth, color, yaw)
+  if (Math.abs(roll) > 1e-4) {
+    batch.shapeOriented(KIT_PARTS.curbSegment, x, y, z, length, height, depth, color, yaw, 0, roll)
+  } else {
+    batch.shape(KIT_PARTS.curbSegment, x, y, z, length, height, depth, color, yaw)
+  }
 }
 
 export function placeWheelStop(

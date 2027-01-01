@@ -78,6 +78,14 @@ export function hashRange(min: number, max: number, a: number, b = 0, c = 0): nu
   return min + (max - min) * hashUnit(a, b, c)
 }
 
+const OFFICE_SUITE_RE =
+  /company|hotel|office|works|industrial|factory|research|financial|laboratory|engineer|storage|^it$/
+
+/** Shared predicate identifying non-retail office/industrial directory suites (which shopfronts.ts does not infill). */
+export function isOfficeSuiteKind(kind: string): boolean {
+  return OFFICE_SUITE_RE.test(kind)
+}
+
 const toneCache = new Map<string, T.Color>()
 export function toneColor(hex: string): T.Color {
   let c = toneCache.get(hex)
@@ -208,7 +216,7 @@ export function computeBuildingMetrics(
     let officeCount = 0
     for (const s of suites) {
       if (food.has(s.kind)) isFoodVenue = true
-      if (/company|hotel|office|works|industrial|factory|research|financial|laboratory|engineer|storage|^it$/.test(s.kind)) {
+      if (isOfficeSuiteKind(s.kind)) {
         officeCount++
       }
     }

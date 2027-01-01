@@ -188,15 +188,44 @@ export function createBaseFallbackArchetype(
       const { w, half, yaw, yard, isStreetFacing, hasSuiteFrontage, replaced, parkway, refaced, loc, pos, headroom, rnd } = wall
       const y = metrics.baseY
 
+      // Unified structural bay grid so industrial pilasters sit strictly on bay dividers
+      // and never slice through windows, canopies, or rear service doors.
+      const baySpacing = isMobileHome ? 3.8 : isIndustrial ? 6.2 : isStreetFacing ? 4.4 : 5.2
+      const bayCount = w >= 4.2 ? Math.max(1, Math.min(20, Math.round(w / baySpacing))) : 1
+      const bayPitch = w / bayCount
+      const hasRearServiceDoor =
+        !parkway &&
+        !refaced &&
+        !replaced &&
+        !hasSuiteFrontage &&
+        !isMobileHome &&
+        !isStreetFacing &&
+        isIndustrial &&
+        w > 10 &&
+        headroom(0, 1.8) > 3.0
+      const serviceBayIdx = hasRearServiceDoor ? Math.floor(bayCount / 2) : -1
+      const serviceDoorU = serviceBayIdx >= 0 ? -half + (serviceBayIdx + 0.5) * bayPitch : 0
+
+      let wainscotTop = 0
       if (!replaced && !parkway && !refaced && !hasSuiteFrontage && !isMobileHome && w >= 6) {
-        const yBot = Math.min(-0.1, map.height(...loc(0, 0)) - y - 0.25)
-        emitWainscot(shell, wall, -half + 0.04, half - 0.04, yBot, 0.72 - yBot, 0.06, palette.wainscot, palette.trim)
-        if (isIndustrial && w >= 9) {
-          const bays = Math.max(2, Math.min(10, Math.round(w / 7.5)))
-          for (let i = 0; i <= bays; i++) {
-            const pu = -half + (w * i) / bays + (i === 0 ? 0.24 : i === bays ? -0.24 : 0)
+        const groundH = Math.min(0.72, headroom(0, w - 0.4) - 2.15)
+        if (groundH >= 0.42) {
+          const yBot = Math.min(-0.1, map.height(...loc(0, 0)) - y - 0.25)
+          if (hasRearServiceDoor) {
+            const gap = 0.64
+            emitWainscot(shell, wall, -half + 0.04, serviceDoorU - gap, yBot, groundH - yBot, 0.06, palette.wainscot, palette.trim)
+            emitWainscot(shell, wall, serviceDoorU + gap, half - 0.04, yBot, groundH - yBot, 0.06, palette.wainscot, palette.trim)
+          } else {
+            emitWainscot(shell, wall, -half + 0.04, half - 0.04, yBot, groundH - yBot, 0.06, palette.wainscot, palette.trim)
+          }
+          wainscotTop = groundH + 0.09
+        }
+        if (isIndustrial && w >= 9 && bayCount >= 2) {
+          for (let i = 0; i <= bayCount; i++) {
+            const pu = -half + i * bayPitch + (i === 0 ? 0.24 : i === bayCount ? -0.24 : 0)
             const topH = headroom(pu, 0.5)
             if (topH > 3.2) {
+              const yBot = Math.min(-0.1, map.height(...loc(pu, 0)) - y - 0.25)
               emitPilaster(shell, wall, pu, yBot, topH - 0.06, 0.38, 0.1, palette.accent, palette.wainscot, palette.trim)
             }
           }
@@ -204,30 +233,51 @@ export function createBaseFallbackArchetype(
       }
 
       const floors = isMobileHome ? 1 : Math.min(12, Math.ceil((lot.survey ?? lot.height ?? (lot.levels ?? 2) * 3.3) / 3.2))
+      const entryBayIdx =
+        !parkway &&
+        !refaced &&
+        !replaced &&
+        !hasSuiteFrontage &&
+        (isIndustrial || id === 'civic-campus') &&
+        isStreetFacing &&
+        w >= 10 &&
+        yard > 2.2 &&
+        bayCount >= 2
+          ? Math.floor(bayCount / 2)
+          : -1
+
       for (let floor = 0; floor < floors; floor++) {
-        const l = -half + 0.42
-        const r = half - 0.42
-        const span = r - l
-        if (span < 1.45) continue
-        const spacing = isMobileHome ? 3.8 : isIndustrial ? 4.8 : isStreetFacing ? 3.6 : 5.0
-        const count = Math.min(48, Math.max(1, Math.floor(span / spacing)))
-        const slot = span / count
-        const cy = (isMobileHome ? 2.6 : 3.25) * floor + (isMobileHome ? 1.42 : 1.62)
-        const h = isMobileHome ? 1.05 : isIndustrial ? 1.48 : 1.56
-        for (let i = 0; i < count; i++) {
-          const u = l + slot * (i + 0.5)
-          const width = Math.min(isMobileHome ? 1.65 : 4.2, slot * (isIndustrial ? 0.72 : 0.68))
-          if (headroom(u, width + 0.18) < cy + h * 0.5 + 0.2) continue
+        if (w < 1.8) continue
+        const groundLow = isMobileHome ? 0.88 : Math.max(0.94, wainscotTop + 0.14)
+        for (let i = 0; i < bayCount; i++) {
+          const u = -half + (i + 0.5) * bayPitch
+          const maxWinW = Math.max(0.75, bayPitch - (isIndustrial ? 1.05 : 0.72))
+          const width = Math.min(isMobileHome ? 1.65 : 4.2, maxWinW * (isIndustrial ? 0.84 : 0.78))
+          if (width < 0.85) continue
+          const availHead = headroom(u, width + 0.2)
+          const h =
+            floor === 0
+              ? isMobileHome
+                ? Math.min(1.05, availHead - groundLow - 0.22)
+                : Math.min(isIndustrial ? 1.48 : 1.52, availHead - groundLow - 0.24)
+              : isIndustrial
+                ? 1.48
+                : 1.52
+          if (h < 0.88) continue
+          const cy = floor === 0 ? groundLow + h * 0.5 : 3.25 * floor + 1.66
+          if (availHead < cy + h * 0.5 + 0.22) continue
           const bright = rnd() < (isStreetFacing ? 0.42 : 0.22)
           const tint = (bright ? WARM_GLASS : COOL_GLASS)[Math.floor(rnd() * (bright ? WARM_GLASS.length : COOL_GLASS.length))]
-          if (parkway || refaced || replaced || (hasSuiteFrontage && floor === 0)) continue
+          if (parkway || refaced || replaced) continue
+          if (hasSuiteFrontage && cy - h * 0.5 < 5.75) continue
+          if (floor === 0 && i === serviceBayIdx) continue
 
           emitRecessedWindow(shell, lit, wall, {
             u,
             cy,
             width,
             height: h,
-            style: isMobileHome ? 'residential' : isIndustrial ? 'office' : 'office',
+            style: isMobileHome ? 'residential' : floor === 0 && i === entryBayIdx ? 'storefront' : 'office',
             frameColor: palette.frame,
             trimColor: palette.trim,
             glassColor: tint,
@@ -236,28 +286,41 @@ export function createBaseFallbackArchetype(
             seed: metrics.seed + wall.edgeIndex * 89 + floor * 29 + i * 7,
           })
         }
-        if (!parkway && !refaced && !replaced && floor > 0 && span > 4 && headroom(0, span) > cy + 0.4) {
-          emitWallBox(shell, pos, -half, half, cy - 1.36, cy - 1.2, 0.015, 0.095, palette.accent, { skipBack: true })
+        if (!parkway && !refaced && !replaced && floor > 0 && w > 4.8 && headroom(0, w - 0.6) > 3.25 * floor + 0.65) {
+          const bandY = 3.25 * floor + 0.24
+          if (!hasSuiteFrontage || bandY >= 5.75) {
+            emitWallBox(shell, pos, -half + 0.06, half - 0.06, bandY, bandY + 0.16, 0.015, 0.085, palette.accent, {
+              skipBack: true,
+            })
+          }
         }
       }
 
       if (!parkway && !refaced && !replaced && !hasSuiteFrontage && !isMobileHome) {
-        if (isStreetFacing && w > 8 && yard > 2.2 && headroom(0, 3.6) > 3.7) {
-          const [ax, ay, az] = pos(0, 3.05, 0.02)
-          placeCanopyBlade(batch, ax, ay, az, yaw, Math.min(4.2, w * 0.36), 0.78, Math.min(1.2, yard - 0.9), palette.frame)
-        } else if (!isStreetFacing && isIndustrial && w > 10 && headroom(0, 1.6) > 3.0) {
-          const yBot = Math.min(-0.04, map.height(...loc(0, 0)) - y - 0.08)
-          emitServiceDoor(shell, batch, wall, 0, yBot, palette.frame, '#505660', palette.frame)
+        if (entryBayIdx >= 0) {
+          const eu = -half + (entryBayIdx + 0.5) * bayPitch
+          const canopyW = Math.min(bayPitch - 0.72, 4.2)
+          if (canopyW >= 1.8 && headroom(eu, canopyW) > 3.7) {
+            const [ax, ay, az] = pos(eu, 2.86, 0.02)
+            placeCanopyBlade(batch, ax, ay, az, yaw, canopyW, 0.6, Math.min(1.15, yard - 0.9), palette.frame)
+          }
+        } else if (hasRearServiceDoor && headroom(serviceDoorU, 1.6) > 3.0) {
+          const yBot = Math.min(-0.04, map.height(...loc(serviceDoorU, 0)) - y - 0.08)
+          emitServiceDoor(shell, batch, wall, serviceDoorU, yBot, palette.frame, '#505660', palette.frame)
         }
         if (ctx.state.downspoutCount < 2 && w >= 6.5) {
           const du = half - 0.48
           const eaveH = headroom(du, 0.4)
           if (eaveH > 2.6 && eaveH < 12) {
             const [dx, dz] = loc(du, 0.02)
-            const gY = map.height(dx, dz)
-            if (y + eaveH - gY > 2.2) {
-              placeDownspout(batch, dx, gY, dz, yaw, y + eaveH - gY - 0.15, palette.coping)
-              ctx.state.downspoutCount++
+            const tooClose = ctx.state.downspouts.some(([ox, oz]) => (ox - dx) ** 2 + (oz - dz) ** 2 < 9.0)
+            if (!tooClose) {
+              const gY = map.height(dx, dz)
+              if (y + eaveH - gY > 2.2) {
+                placeDownspout(batch, dx, gY, dz, yaw, y + eaveH - gY - 0.15, palette.coping)
+                ctx.state.downspouts.push([dx, dz])
+                ctx.state.downspoutCount++
+              }
             }
           }
         }

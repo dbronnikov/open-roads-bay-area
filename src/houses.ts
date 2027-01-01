@@ -22,6 +22,7 @@ import { cadillacWall } from './cadillac.ts'
 import { createArchitecturalMaterial, createWindowGlassMaterial } from './lookdev'
 import {
   computeBuildingMetrics,
+  isOfficeSuiteKind,
   type BuildingContext,
   type WallContext,
 } from './arch/contract'
@@ -159,12 +160,26 @@ export function buildings(
     const industrial = yardIndustryIds.has(b.osmId)
     const tasman = tasmanOffice(b, shell, lit, foot)
     const genericShell = !industrial && !bhawan && b.osmId !== oliveId && !tasman
-    const hasParapetCrown =
+    const serra = serraSite(b)
+    const works = isMilmontWorks(b)
+    const bespokeMcCarthy = b.osmId === 39042000 && Boolean(b.suites?.length)
+    const allowRoofArch =
       !site &&
-      !home &&
-      genericShell &&
-      !centerWall?.complete &&
-      (metrics.isFlatRoof || metrics.flatRoofRatio > 0.52)
+      !serra &&
+      !works &&
+      !bespokeMcCarthy &&
+      b.osmId !== 129081203 &&
+      b.osmId !== 129081204 &&
+      b.osmId !== 157809662 &&
+      b.osmId !== 297377647 &&
+      b.osmId !== 297377648
+    const emitsParapet =
+      archetypeId === 'california-ranch'
+        ? metrics.isFlatRoof && metrics.absArea > 60 && b.type !== 'static_caravan'
+        : archetypeId === 'strip-retail'
+          ? metrics.isFlatRoof || metrics.flatRoofRatio > 0.52
+          : archetypeId !== 'mobile-home' && (metrics.isFlatRoof || metrics.flatRoofRatio > 0.55)
+    const hasParapetCrown = allowRoofArch && genericShell && !centerWall?.complete && emitsParapet
     // Plane intersections can include vertical faces for a stepped roof.
     if (genericShell && !centerWall) for (let i = 0; i < indices.length; i += 3) {
       const a = points[indices[i]],
@@ -177,7 +192,6 @@ export function buildings(
     }
     // Perimeter runs include measured peaks and duplicate horizontal
     // positions at height steps. Build fascia along the slope of each run.
-    const serra = serraSite(b)
     // Open the two porch walls under the cross gables. Keep all four
     // OSM perimeter contacts and the fitted roof, including its steps.
     const porchFace = (s: number, c: number) => serra === 'corner' && (s > .94 || c < -.94)
@@ -274,10 +288,10 @@ export function buildings(
       .sort((a, b) => a.projection - b.projection)
     const front = fronts.find((e) => e.width >= 5.2) ?? fronts[0]
     const porch = front && front.width >= 9 ? front : (fronts.find((e) => e !== front) ?? front)
-    const works = isMilmontWorks(b)
     const jacklin = jacklinFacade(batch, b, y, shell)
     const mattos = b.osmId === 1217462013 || b.osmId === 1217462014
       ? mattosFront(b, batch, map, shell, lit) : undefined
+    if (bespokeMcCarthy) continue
 
     const canOwnRoofEdge = (edgeIdx: number) => {
       if (centerWall?.owns(edgeIdx)) return false
@@ -318,7 +332,7 @@ export function buildings(
     }
 
     // Apply shared archetype roofline & mechanicals (parapets, coping, HVAC RTUs, roof vents)
-    if (!site && !serra && !works && b.osmId !== 157809662 && b.osmId !== 297377647 && b.osmId !== 297377648) {
+    if (allowRoofArch) {
       archetype.decorateRoof(archCtx)
     }
 
@@ -411,17 +425,24 @@ export function buildings(
       const refaced = Boolean(works && milmontWall(b, batch, map, shell, { mx, mz, w, add, pos, panel }))
       const face = e.score > 0.42 && yard < 31
 
-      // Detect whether shopfronts.ts owns ground-level retail suites along this wall edge
+      // Detect whether shopfronts.ts (or modeled retail overlays) actually owns ground-level
+      // retail infill along this wall edge; never blank walls for office-only suites!
+      const canHaveRetailSuites =
+        !works &&
+        b.osmId !== 174702114 &&
+        b.osmId !== 129081203 &&
+        b.osmId !== 129081204
       const hasSuiteFrontage = Boolean(
-        b.suites?.some((m) => {
-          if (!m.front) return false
-          const [fx, fz, fyaw] = m.front
-          const align = Math.sin(fyaw) * s + Math.cos(fyaw) * c
-          if (align < 0.62) return false
-          const perp = Math.abs((fx - mx) * s + (fz - mz) * c)
-          const along = Math.abs((fx - mx) * c - (fz - mz) * s)
-          return perp < 2.6 && along < half + 2.0
-        }),
+        canHaveRetailSuites &&
+          b.suites?.some((m) => {
+            if (!m.front || isOfficeSuiteKind(m.kind)) return false
+            const [fx, fz, fyaw] = m.front
+            const align = Math.sin(fyaw) * s + Math.cos(fyaw) * c
+            if (align < 0.62) return false
+            const perp = Math.abs((fx - mx) * s + (fz - mz) * c)
+            const along = Math.abs((fx - mx) * c - (fz - mz) * s)
+            return perp < 2.6 && along < half + 2.0
+          }),
       )
 
       const wallCtx: WallContext = {

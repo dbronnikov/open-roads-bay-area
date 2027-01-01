@@ -190,6 +190,7 @@ export const californiaRanchArchetype: BuildingArchetype = {
     let side = 1
     let garageCenterU: number | undefined
     let garageWidth = 0
+    let porchPlanterU: number | undefined
 
     // 1. Sculpted recessed residential garage portal + coach lanterns
     if (main && w > 5.15 && metrics.absArea > 70 && lot.type !== 'static_caravan') {
@@ -257,12 +258,17 @@ export const californiaRanchArchetype: BuildingArchetype = {
         const [lx, ly, lz] = pos(px, h - 0.22, span * 0.54)
         placeWallSconce(batch, lx, ly, lz, yaw, 0.22, 0.2, 0.22, palette.frame, '#ffe49e')
 
-        // Architectural porch planter box beside entry steps
+        // Architectural porch planter box beside entry steps (kept clear of porch-side shrub row)
         if (!replaced && span > 0.85 && pw > 2.05) {
           const planterSide = side === 1 ? 1 : -1
-          const [plx, plz] = loc(px + planterSide * (pw * 0.5 + 0.34), Math.min(0.68, span * 0.65))
-          if (map.closest(plx, plz, 0).margin > 1.2) {
-            placePlanter(batch, plx, map.height(plx, plz), plz, yaw, 0.62, 0.54, 0.62, '#b68970')
+          const candU = px + planterSide * (pw * 0.5 + 0.36)
+          const sideShrubU = side * (-half + 0.2)
+          if (Math.abs(candU) < half - 0.35 && Math.abs(candU - sideShrubU) > 0.9) {
+            const [plx, plz] = loc(candU, Math.min(0.68, span * 0.65))
+            if (map.closest(plx, plz, 0).margin > 1.2) {
+              placePlanter(batch, plx, map.height(plx, plz), plz, yaw, 0.62, 0.54, 0.62, '#b68970')
+              porchPlanterU = candU
+            }
           }
         }
         pave(px, 1.12, '#8b848e')
@@ -359,12 +365,14 @@ export const californiaRanchArchetype: BuildingArchetype = {
       }
     }
 
-    // 6. Discreet side-yard AC condenser unit (strictly off street, driveways, and parking)
+    // 6. Discreet side/rear-yard AC condenser unit (never on front lawns or inner-L front walls!)
     if (
       !ctx.state.hasAcUnit &&
       !replaced &&
       !isFront &&
       !isPorch &&
+      !isStreetFacing &&
+      wall.edge.score < -0.1 &&
       w > 4.2 &&
       yard > 3.2 &&
       lot.type !== 'static_caravan' &&
@@ -372,7 +380,13 @@ export const californiaRanchArchetype: BuildingArchetype = {
     ) {
       const au = hashRange(-half + 1.3, half - 1.3, metrics.seed, wall.edgeIndex, 57)
       const [ax, az] = loc(au, 0.62)
-      if (map.closest(ax, az, 0).margin > 1.9 && !map.parking?.contains(ax, az) && !map.rail?.occupied(ax, az, 1.5)) {
+      const acMargin = map.closest(ax, az, 0).margin
+      if (
+        acMargin > 1.9 &&
+        acMargin >= metrics.roadDist - 0.4 &&
+        !map.parking?.contains(ax, az) &&
+        !map.rail?.occupied(ax, az, 1.5)
+      ) {
         placeAcCondenser(batch, ax, map.height(ax, az), az, yaw, '#9ba2a8')
         ctx.state.hasAcUnit = true
       }
@@ -385,7 +399,11 @@ export const californiaRanchArchetype: BuildingArchetype = {
       decor.paving.push({ x: gx, z: gz, w: w + 0.26, d: yard * 1.1, yaw: -yaw, color: lawn, grass: true })
     }
     if (right - left > 1.6) {
-      for (let u = left + 0.53; u < right - 0.15; u += 0.96) plant(...loc(u, 1.34), 0.82 + rnd() * 0.49, 'shrub')
+      for (let u = left + 0.53; u < right - 0.15; u += 0.96) {
+        const sh = 0.82 + rnd() * 0.49
+        if (porchPlanterU !== undefined && Math.abs(u - porchPlanterU) < 0.85) continue
+        plant(...loc(u, 1.34), sh, 'shrub')
+      }
     }
     if (entry && yard > 4.5 && w > 5.4) {
       const off = side * (-half + 0.2)

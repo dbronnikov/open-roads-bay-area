@@ -161,7 +161,7 @@ export const stripRetailArchetype: BuildingArchetype = {
         wallColor: palette.wall,
         corniceColor: palette.trim,
         copingColor: palette.coping,
-        frontEdgeIndex: frontEdge?.i,
+        frontEdge,
         pedimentBoost: frontEdge && frontEdge.width > 8 ? 0.34 : 0,
       })
 
@@ -208,21 +208,37 @@ export const stripRetailArchetype: BuildingArchetype = {
     const commercialFront = isStreetFacing && w > 5.8
     const useFabricAwning = metrics.isFoodVenue || (!metrics.isOfficeSuite && hashUnit(metrics.seed, 401) < 0.54)
 
-    // 1. Ground-level masonry wainscot plinth along non-suite walls (gives solid commercial base!)
+    // Unified structural bay grid: pilasters sit strictly on bay dividers, and ground/upper
+    // windows + awnings + service doors center cleanly INSIDE bays (zero pilaster-window overlaps!).
+    const bayCount = w >= 6.4 ? Math.max(2, Math.min(10, Math.round(w / (commercialFront ? 5.2 : 5.8)))) : 1
+    const bayPitch = w / bayCount
+    const serviceBayIdx = !commercialFront && !hasSuiteFrontage && bayCount >= 2 ? Math.floor(bayCount / 2) : -1
+    const plannedDoorU =
+      !parkway && !refaced && !replaced && !hasSuiteFrontage && !commercialFront && w >= 6.4
+        ? serviceBayIdx >= 0
+          ? -half + (serviceBayIdx + 0.5) * bayPitch
+          : 0
+        : undefined
+    const hasServiceDoor = plannedDoorU !== undefined && headroom(plannedDoorU, 1.8) > 2.95
+
+    // 1. Ground-level masonry wainscot plinth along non-suite walls (cut cleanly around rear service door!)
     let wainscotTop = 0
     if (!replaced && !parkway && !refaced && !hasSuiteFrontage && w >= 3.2) {
       const groundH = Math.min(0.8, headroom(0, w - 0.4) - 2.2)
       if (groundH >= 0.45) {
         const yBot = Math.min(-0.1, map.height(...loc(0, 0)) - y - 0.25)
-        emitWainscot(shell, wall, -half + 0.04, half - 0.04, yBot, groundH - yBot, 0.075, palette.wainscot, palette.trim)
+        if (hasServiceDoor && plannedDoorU !== undefined) {
+          const gap = 0.64
+          emitWainscot(shell, wall, -half + 0.04, plannedDoorU - gap, yBot, groundH - yBot, 0.075, palette.wainscot, palette.trim)
+          emitWainscot(shell, wall, plannedDoorU + gap, half - 0.04, yBot, groundH - yBot, 0.075, palette.wainscot, palette.trim)
+        } else {
+          emitWainscot(shell, wall, -half + 0.04, half - 0.04, yBot, groundH - yBot, 0.075, palette.wainscot, palette.trim)
+        }
         wainscotTop = groundH + 0.09
       }
     }
 
-    // 2. Unified structural bay grid: pilasters sit strictly on bay dividers, and ground/upper
-    //    windows + awnings + service doors center cleanly INSIDE bays (zero pilaster-window overlaps!).
-    const bayCount = w >= 6.4 ? Math.max(2, Math.min(10, Math.round(w / (commercialFront ? 5.2 : 5.8)))) : 1
-    const bayPitch = w / bayCount
+    // 2. Structural bay pilasters
     if (!replaced && !parkway && !refaced && w >= 6.4) {
       for (let i = 0; i <= bayCount; i++) {
         // Keep interior pilasters clear of shopfronts.ts ground displays on suite-owned walls
@@ -237,7 +253,6 @@ export const stripRetailArchetype: BuildingArchetype = {
 
     // 3. Recessed commercial windows aligned to the unified bay grid
     const floors = Math.min(12, Math.ceil((lot.survey ?? lot.height ?? (lot.levels ?? 2) * 3.3) / 3.2))
-    const serviceBayIdx = !commercialFront && !hasSuiteFrontage && bayCount >= 2 ? Math.floor(bayCount / 2) : -1
     let serviceDoorBayU: number | undefined
     const hasSignBand = !hasSuiteFrontage && commercialFront && yard > 1.85 && headroom(0, w) > 4.6
 
@@ -357,24 +372,24 @@ export const stripRetailArchetype: BuildingArchetype = {
             !map.rail?.occupied(px, pz, 1.5)
           )
         }
-        // Flanking precast planters
+        // Flanking precast planters (kept cleanly clear of corner bollards at ±(half - 0.35))
         for (const side of [-1, 1] as const) {
-          const pu = side * Math.max(1.4, half - 0.95)
+          const pu = side * Math.max(1.4, half - 1.32)
           if (safeAt(pu, 0.72)) {
             const [px, pz] = loc(pu, 0.72)
             placePlanter(batch, px, map.height(px, pz), pz, yaw, 0.86, 0.64, 0.86, palette.trim)
           }
         }
-        // Commercial sidewalk litter bin near one end of frontage
-        const tu = (hashUnit(metrics.seed, wall.edgeIndex, 470) < 0.5 ? -1 : 1) * Math.max(1.2, half - 2.2)
-        if (w > 8 && safeAt(tu, 0.75)) {
+        // Commercial sidewalk litter bin near one end of frontage (separated from planters)
+        const tu = (hashUnit(metrics.seed, wall.edgeIndex, 470) < 0.5 ? -1 : 1) * Math.max(0.8, half - 2.55)
+        if (w > 9.2 && safeAt(tu, 0.75)) {
           const [tx, tz] = loc(tu, 0.75)
           placeTrashBin(batch, tx, map.height(tx, tz), tz, yaw, palette.frame)
         }
         // Protective safety bollards guarding storefront corners
         if (w > 11) {
           for (const side of [-1, 1] as const) {
-            const bu = side * (half - 0.45)
+            const bu = side * (half - 0.35)
             if (safeAt(bu, 0.65)) {
               const [bx, bz] = loc(bu, 0.65)
               placeBollard(batch, bx, map.height(bx, bz), bz, '#c9973b', 0.92, 0.19)

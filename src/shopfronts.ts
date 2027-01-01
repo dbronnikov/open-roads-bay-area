@@ -7,6 +7,7 @@ import { glazing } from './storefronts'
 import { isMilmontWorks } from './milmontWorks.ts'
 import { mccarthyRanch } from './mccarthyRanch'
 import { modeledSuites } from './districtLoader'
+import { isOfficeSuiteKind } from './arch/contract'
 import {
   placeAwningSlope,
   placeBladeSign,
@@ -66,10 +67,7 @@ export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Fl
       // Two bespoke Milpitas Square galleries already have a deep canopy.
       if (lot.osmId === 129081203 || lot.osmId === 129081204) continue
       const height = (lot.base ?? y) - y + (lot.survey ?? lot.height ?? 6)
-      const office =
-        /company|hotel|office|works|industrial|factory|research|financial|laboratory|engineer|storage|^it$/.test(
-          m.kind,
-        )
+      const office = isOfficeSuiteKind(m.kind)
       if (!office && isMilmontWorks(lot)) {
         // Keep the exact v18 contact and apron but omit the retail display.
         block(x + s * 0.31, z + c * 0.31, w, 0.62, yaw)
@@ -113,8 +111,9 @@ export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Fl
           )
           if (!entry) add('box', u, 0.19, 0.44, pitch - 0.06, 0.32, 0.22, trim)
           if (j > 0) add('box', u - pitch * 0.5, 1.41, 0.415, 0.09, 2.85, 0.13, ink)
-          add('box', u, 2.83, 0.68, Math.min(1.43, pitch - 0.25), 0.055, 0.22, '#ffe2b8', 0, true)
+          add('box', u, 2.94, 0.68, Math.min(1.43, pitch - 0.25), 0.055, 0.22, '#ffe2b8', 0, true)
         }
+        const doorU = (door + 0.5 - bays * 0.5) * pitch
         for (const f of [-1, 1]) {
           const u = f * (w * 0.5 - 0.094)
           add('box', u, 1.27, 0.38, 0.235, 3.88, 0.58, trim)
@@ -135,10 +134,17 @@ export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Fl
             placeAwningSlope(batch, ax, y + 2.86, az, yaw, awPitch - 0.14, 0.78, depth, awningCol)
           }
         } else {
-          // Cantilevered contemporary aluminum sunshade canopy with tie-rod struts
-          const ax = x + s * 0.28
-          const az = z + c * 0.28
-          placeCanopyBlade(batch, ax, y + 2.94, az, yaw, Math.max(1.2, w - 0.24), 0.76, depth, ink)
+          // Cantilevered contemporary aluminum sunshade canopy split into proportional bay modules
+          // so steel tie-rods & wall plates never stretch on wide major anchor storefronts.
+          const canopyGroups = w > 5.4 ? Math.max(2, Math.min(6, Math.round(w / 4.6))) : 1
+          const canopyPitch = Math.max(1.2, w - 0.28) / canopyGroups
+          const strutRise = major ? 0.54 : 0.68
+          for (let g = 0; g < canopyGroups; g++) {
+            const gu = (g + 0.5 - canopyGroups * 0.5) * canopyPitch
+            const ax = x + c * gu + s * 0.28
+            const az = z - s * gu + c * 0.28
+            placeCanopyBlade(batch, ax, y + 2.94, az, yaw, Math.max(1.1, canopyPitch - 0.08), strutRise, depth, ink)
+          }
           if (isFood && k % 4 === 0) {
             for (let j = 0.22; j < w; j += 0.6)
               add('box', j - w / 2, 3.06, depth + 0.31, 0.21, 0.16, 0.04, ivory)
@@ -154,27 +160,35 @@ export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Fl
           const glowCol = signGlowSwatches[k % signGlowSwatches.length]
           placeSignCabinet(batch, sx, y + signY, sz, yaw, signW, signH, 0.24, ink, glowCol)
         }
-        // Projecting pedestrian blade sign hanging cleanly below the canopy line on alternating retail suites
+        // Projecting pedestrian blade sign hanging cleanly below the canopy line clear of end pilasters
         if (!major && w >= 6.8 && k % 2 === 0) {
-          const bu = (k % 4 === 0 ? -1 : 1) * (w * 0.5 - 0.24)
+          const bu = (k % 4 === 0 ? -1 : 1) * (w * 0.5 - 0.34)
           placeBladeSign(batch, x + c * bu + s * 0.34, y + 2.5, z - s * bu + c * 0.34, yaw, 0.42, 0.72, ink, signGlowSwatches[(k + 2) % signGlowSwatches.length])
         }
-        // Sidewalk apron micro-clutter tucked cleanly within the storefront reveal envelope
+        const safePropAt = (px: number, pz: number) =>
+          map.closest(px, pz, 0).margin > 0.7 &&
+          !map.parking?.contains(px, pz) &&
+          !map.driveways.contains(px, pz) &&
+          !map.rail?.occupied(px, pz, 1.5)
+        // Sidewalk apron micro-clutter tucked cleanly within the storefront reveal envelope (never blocking entry door!)
         if (w >= 7.2) {
           for (const f of [-1, 1] as const) {
             const pu = f * (w * 0.5 - 0.54)
+            if (Math.abs(pu - doorU) < 1.35) continue
             const px = x + c * pu + s * 0.68
             const pz = z - s * pu + c * 0.68
-            if (map.closest(px, pz, 0).margin > 0.7 && !map.parking?.contains(px, pz)) {
+            if (safePropAt(px, pz)) {
               placePlanter(batch, px, map.height(px, pz), pz, yaw, 0.72, 0.56, 0.72, trim)
             }
           }
           if (w >= 9.5 && k % 3 === 0) {
-            const tu = (k % 2 ? 1 : -1) * (w * 0.5 - 1.38)
-            const tx = x + c * tu + s * 0.68
-            const tz = z - s * tu + c * 0.68
-            if (map.closest(tx, tz, 0).margin > 0.7 && !map.parking?.contains(tx, tz)) {
-              placeTrashBin(batch, tx, map.height(tx, tz), tz, yaw, ink)
+            const tu = (k % 2 ? 1 : -1) * (w * 0.5 - 1.48)
+            if (Math.abs(tu - doorU) >= 1.35) {
+              const tx = x + c * tu + s * 0.68
+              const tz = z - s * tu + c * 0.68
+              if (safePropAt(tx, tz)) {
+                placeTrashBin(batch, tx, map.height(tx, tz), tz, yaw, ink)
+              }
             }
           }
         }
@@ -183,7 +197,7 @@ export function storefronts(batch: Batches, map: Terrain, lots: Lot[], decor: Fl
             const bu = f * 2.2
             const bx = x + c * bu + s * 0.84
             const bz = z - s * bu + c * 0.84
-            if (map.closest(bx, bz, 0).margin > 0.7 && !map.parking?.contains(bx, bz)) {
+            if (safePropAt(bx, bz)) {
               placeBollard(batch, bx, map.height(bx, bz), bz, '#c7973c', 0.94, 0.19)
             }
           }
