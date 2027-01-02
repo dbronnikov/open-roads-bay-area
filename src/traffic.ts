@@ -108,6 +108,8 @@ type Driver = {
   cruise: number
   speed: number
   braking: boolean
+  phase: number
+  glareWeight: number
   tiers: number
 }
 
@@ -153,6 +155,10 @@ type ArterialDriver = {
   cruise: number
   yieldOffset: number
   braking: boolean
+  yielding: boolean
+  signal: -1 | 0 | 1
+  phase: number
+  glareWeight: number
   tiers: number
 }
 
@@ -190,6 +196,9 @@ type CanyonDriver = {
   braking: boolean
   avoiding: boolean
   yielding: boolean
+  signal: -1 | 0 | 1
+  phase: number
+  glareWeight: number
   tiers: number
 }
 
@@ -302,6 +311,8 @@ function routes(map: Terrain) {
           cruise,
           speed: cruise,
           braking: false,
+          phase: random(),
+          glareWeight: 0.78 + random() * 0.24,
           tiers,
         })
       }
@@ -597,6 +608,10 @@ function buildArterialRoutes(map: Terrain): ArterialRoute[] {
           cruise,
           yieldOffset: 0,
           braking: false,
+          yielding: false,
+          signal: 0,
+          phase: random(),
+          glareWeight: 0.72 + random() * 0.26,
           tiers,
         })
       }
@@ -765,6 +780,9 @@ function buildCanyonRoutes(map: Terrain): CanyonRoute[] {
         braking: false,
         avoiding: false,
         yielding: false,
+        signal: 0,
+        phase: random(),
+        glareWeight: 0.98 + random() * 0.22,
         tiers,
       })
     }
@@ -1088,6 +1106,8 @@ function stepArterial(
       d.speed = d.cruise
       d.yieldOffset = 0
       d.braking = false
+      d.yielding = false
+      d.signal = 0
     }
     return
   }
@@ -1140,6 +1160,10 @@ function stepArterial(
 
     const yDiff = desiredYield - d.yieldOffset
     d.yieldOffset += clamp(yDiff, -1.2 * elapsed, 1.2 * elapsed)
+    d.yielding = desiredYield !== 0 || Math.abs(d.yieldOffset) > 0.05
+    if (desiredYield > 0.05 || d.yieldOffset > 0.05) d.signal = 1
+    else if (desiredYield < -0.05 || d.yieldOffset < -0.05) d.signal = -1
+    else d.signal = 0
     d.braking = brake || target < d.speed - 0.15
     if (target > d.speed) d.speed = Math.min(target, d.speed + elapsed * 2.4)
     else d.speed = Math.max(0, Math.max(target, d.speed - elapsed * 5.2))
@@ -1203,6 +1227,7 @@ function stepCanyon(
       d.braking = false
       d.avoiding = false
       d.yielding = false
+      d.signal = 0
     }
     return
   }
@@ -1261,6 +1286,7 @@ function stepCanyon(
     const yDiff = desiredYield - d.yieldOffset
     const yRate = desiredYield > d.yieldOffset ? 1.6 : 0.9
     d.yieldOffset += clamp(yDiff, -yRate * elapsed, yRate * elapsed)
+    d.signal = d.yielding || d.avoiding || d.yieldOffset > 0.05 ? 1 : 0
 
     d.braking = brake || target < d.speed - 0.15
     if (target > d.speed) d.speed = Math.min(target, d.speed + elapsed * 2.2)
@@ -1271,13 +1297,44 @@ function stepCanyon(
   }
 }
 
-// One instanced ground shadow and four camera-facing lamp halos per vehicle,
-// all in a single transparent draw. Lamps face away from the car body.
+const HIGH_REAR_SILHOUETTES = new Set([
+  'vta_bus',
+  'box_truck',
+  'rivian_edv',
+  'sprinter_van',
+  'rivian_suv',
+  'rav4_suv',
+  'compact_suv',
+  'luxury_suv',
+  'police_suv',
+  'minivan',
+  'subaru_wagon',
+  'waymo_suv',
+])
+
+function computeChmsl(model: (typeof models)[number]) {
+  if (HIGH_REAR_SILHOUETTES.has(model.silhouette)) {
+    return {
+      y: clamp(model.roof - 0.16, model.sill + 0.14, model.roof - 0.08),
+      z: model.end + 0.04,
+    }
+  }
+  return {
+    y: clamp(model.sill + 0.14, 0.85, model.roof - 0.16),
+    z: model.end + 0.045,
+  }
+}
+
+// One instanced ground shadow, four headlights/taillights, four amber corner
+// blinkers, one CHMSL center stop bar, and one ground-projected headlight pool
+// per vehicle — all in a single transparent draw call.
 function lightCards() {
   const geo = new T.BufferGeometry()
   const vertices: number[] = [],
     faces: number[] = []
-  for (const id of [0, -1, 1, -2, 2]) {
+  // 0 = shadow, ±1 = headlights, ±2 = taillights/brake, ±3 = front amber blinkers,
+  // ±4 = rear amber blinkers, 5 = CHMSL stop bar, 6 = ground headlight pool
+  for (const id of [0, -1, 1, -2, 2, -3, 3, -4, 4, 5, 6]) {
     const i = vertices.length / 3
     vertices.push(-1, -1, id, 1, -1, id, 1, 1, id, -1, 1, id)
     faces.push(i, i + 1, i + 2, i, i + 2, i + 3)
@@ -1289,39 +1346,184 @@ function lightCards() {
     depthWrite: false,
     side: T.DoubleSide,
     forceSinglePass: true,
+    uniforms: {
+      uDaylight: lookdevUniforms.uDaylight,
+      uNight: lookdevUniforms.uNight,
+      uTime: lookdevUniforms.uTime,
+      uWetness: lookdevUniforms.uWetness,
+    },
     vertexShader: `
+      uniform float uDaylight;
+      uniform float uNight;
+      uniform float uTime;
+      uniform float uWetness;
       attribute vec4 lights;
+      attribute vec4 lampFx;
+      attribute vec4 lampGeom;
       varying vec2 uvLight;
       varying vec4 color;
+      varying float vCardKind;
+      varying float vGlare;
       void main() {
         uvLight = position.xy;
+        vCardKind = 0.;
+        vGlare = 0.;
+        float alpha = lights.x;
+        float id = position.z;
+        float dusk = clamp(1.0 - uDaylight - uNight, 0.0, 1.0);
+        float nightBoost = mix(1.0, 1.26, uNight);
+        float halfWidth = max(0.75, lampGeom.y);
         vec4 view;
-        if (position.z == 0.) {
+        if (id == 0.) {
           vec3 local = vec3(position.x * 1.49, .05, position.y * lights.z * 1.37);
           view = modelViewMatrix * instanceMatrix * vec4(local, 1.);
-          color = vec4(.005,.004,.016,.75 * lights.x);
-        } else {
-          float dir = abs(position.z) == 1. ? -1. : 1.;
-          vec3 lamp = vec3(sign(position.z) * .61, lights.y, dir * (lights.z + .065));
+          color = vec4(.005, .004, .016, .75 * alpha);
+          vCardKind = 0.;
+        } else if (id == 6.) {
+          float fwdT = (position.y + 1.0) * 0.5;
+          float poolLen = 9.5 + lampFx.w * 2.8 + uNight * 2.2;
+          float halfW = mix(max(0.95, halfWidth * 1.15), max(2.65, halfWidth * 2.85), fwdT);
+          vec3 local = vec3(position.x * halfW, 0.048, -(lights.z + 0.08 + fwdT * poolLen));
+          view = modelViewMatrix * instanceMatrix * vec4(local, 1.);
+          float range = 1. - smoothstep(95., 320., -view.z);
+          float poolAlpha = mix(0.055, 0.34, clamp(1.0 - uDaylight, 0.0, 1.0))
+            * mix(1.0, 1.26, uNight)
+            * (1.0 + 0.35 * uWetness)
+            * (1.0 + 0.28 * lampFx.w);
+          color = vec4(1.0, 0.89, 0.68, min(0.56, alpha * range * poolAlpha));
+          vCardKind = 5.;
+          if (color.a < 0.004) {
+            gl_Position = vec4(2., 2., 2., 1.);
+            return;
+          }
+        } else if (id == 5.) {
+          float brakeFlag = lampFx.y;
+          if (brakeFlag <= 0.25 || alpha < 0.01) {
+            gl_Position = vec4(2., 2., 2., 1.);
+            return;
+          }
+          vec3 lamp = vec3(0., lampGeom.z, lampGeom.w);
           vec4 world = modelMatrix * instanceMatrix * vec4(lamp, 1.);
-          vec3 normal = mat3(modelMatrix * instanceMatrix) * vec3(0., 0., dir);
-          float beam = smoothstep(.08,.96,dot(normal,normalize(cameraPosition-world.xyz)));
+          vec3 normal = normalize(mat3(modelMatrix * instanceMatrix) * vec3(0., 0., 1.));
+          float beam = smoothstep(.05, .86, dot(normal, normalize(cameraPosition - world.xyz)));
           view = viewMatrix * world;
-          float range = 1. - smoothstep(105.,440.,-view.z);
-          float size = dir < 0. ? 1.35 : .90;
-          view.xy += position.xy * (size + max(0.,-view.z)*.005);
-          vec4 tint = dir < 0. ? vec4(1.,.86,.64,.64) : vec4(1.,.012,.008,.46*lights.w);
-          color = vec4(tint.rgb, lights.x * beam * range * tint.a);
+          float range = 1. - smoothstep(110., 400., -view.z);
+          view.x += position.x * (0.68 + max(0., -view.z) * 0.0042);
+          view.y += position.y * (0.30 + max(0., -view.z) * 0.0022);
+          float tod = mix(0.82, 1.08, clamp(1.0 - uDaylight, 0.0, 1.0)) * mix(1.0, 1.12, uNight);
+          color = vec4(1., .018, .012, min(0.92, alpha * beam * range * brakeFlag * tod * 0.86));
+          vCardKind = 4.;
+          if (color.a < 0.004) {
+            gl_Position = vec4(2., 2., 2., 1.);
+            return;
+          }
+        } else if (abs(id) == 3. || abs(id) == 4.) {
+          float sig = lampFx.x;
+          bool sideMatch = (sig < -0.5 && id < 0.) || (sig > 0.5 && id > 0.);
+          if (!sideMatch || alpha < 0.01) {
+            gl_Position = vec4(2., 2., 2., 1.);
+            return;
+          }
+          float cyc = fract(uTime * 1.45 + lampGeom.x);
+          float blink = smoothstep(0.0, 0.055, cyc) * (1.0 - smoothstep(0.46, 0.57, cyc));
+          if (blink < 0.01) {
+            gl_Position = vec4(2., 2., 2., 1.);
+            return;
+          }
+          float dir = abs(id) == 3. ? -1. : 1.;
+          vec3 lamp = vec3(sign(id) * max(0.68, halfWidth * 0.90), lights.y + 0.02, dir * (lights.z + 0.075));
+          vec4 world = modelMatrix * instanceMatrix * vec4(lamp, 1.);
+          vec3 normal = normalize(mat3(modelMatrix * instanceMatrix) * vec3(0., 0., dir));
+          float beam = smoothstep(-0.18, 0.72, dot(normal, normalize(cameraPosition - world.xyz)));
+          view = viewMatrix * world;
+          float range = 1. - smoothstep(105., 380., -view.z);
+          float size = (dir < 0. ? 0.60 : 0.56) + max(0., -view.z) * 0.0034;
+          view.xy += position.xy * size;
+          float tod = mix(0.76, 1.0, clamp(1.0 - uDaylight, 0.0, 1.0)) * mix(1.0, 1.12, uNight);
+          // Linear RGB equivalent of crisp amber #ff9f1a (restrained bloom)
+          color = vec4(1.0, 0.35, 0.012, min(0.92, alpha * beam * range * blink * tod * 0.88));
+          vCardKind = 3.;
+        } else {
+          float dir = abs(id) == 1. ? -1. : 1.;
+          float lampX = sign(id) * clamp(halfWidth * 0.68, 0.60, 0.94);
+          vec3 lamp = vec3(lampX, lights.y, dir * (lights.z + .065));
+          vec4 world = modelMatrix * instanceMatrix * vec4(lamp, 1.);
+          vec3 normal = normalize(mat3(modelMatrix * instanceMatrix) * vec3(0., 0., dir));
+          float facing = dot(normal, normalize(cameraPosition - world.xyz));
+          float beam = smoothstep(.08, .96, facing);
+          view = viewMatrix * world;
+          float range = 1. - smoothstep(105., 440., -view.z);
+          if (dir < 0.) {
+            float oncoming = smoothstep(0.65, 0.99, facing);
+            float glareFactor = oncoming * lampFx.z * (0.14 + 0.58 * dusk + 0.82 * uNight + 0.38 * lampFx.w);
+            vGlare = clamp(glareFactor, 0.0, 1.45);
+            float size = 1.32 + glareFactor * 0.68 + max(0., -view.z) * 0.0052;
+            view.xy += position.xy * size;
+            float baseA = mix(0.42, 0.72, clamp(1.0 - uDaylight, 0.0, 1.0)) * nightBoost;
+            float a = min(0.95, alpha * beam * range * (baseA + glareFactor * 0.24));
+            vec3 headRgb = mix(vec3(1.0, 0.86, 0.64), vec3(1.0, 0.93, 0.80), clamp(glareFactor * 0.55, 0.0, 0.7));
+            color = vec4(headRgb, a);
+            vCardKind = 1.;
+          } else {
+            float brakeFlag = lampFx.y;
+            float size = (0.90 + brakeFlag * 0.36) + max(0., -view.z) * (0.005 + brakeFlag * 0.0018);
+            view.xy += position.xy * size;
+            float todTail = mix(0.68, 1.0, clamp(1.0 - uDaylight, 0.0, 1.0)) * mix(1.0, 1.15, uNight);
+            float baseA = 0.44 * lights.w * todTail * (1.0 + brakeFlag * 0.20);
+            color = vec4(1.0, mix(0.012, 0.022, brakeFlag), 0.008, min(0.94, alpha * beam * range * baseA));
+            vCardKind = 2.;
+            vGlare = brakeFlag;
+          }
         }
         gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: `
       varying vec2 uvLight;
       varying vec4 color;
+      varying float vCardKind;
+      varying float vGlare;
       void main() {
         vec2 p = uvLight * uvLight;
-        float weight = color.r < .1 ? 1. - smoothstep(.1,1.,dot(p,p)) : exp(-5.8*length(uvLight));
-        gl_FragColor = vec4(color.rgb, color.a * weight);
+        float r = length(uvLight);
+        float edge = 1.0 - smoothstep(0.76, 1.0, r);
+        float weight = 0.0;
+        vec3 rgb = color.rgb;
+        if (vCardKind < 0.5) {
+          weight = 1.0 - smoothstep(0.1, 1.0, dot(p, p));
+        } else if (vCardKind < 1.5) {
+          float core = exp(-7.2 * r);
+          float halo = exp(-3.6 * r) * 0.58 * edge;
+          float sx = 1.0 - smoothstep(0.70, 1.0, abs(uvLight.x));
+          float streak = exp(-abs(uvLight.y) * 9.5) * exp(-abs(uvLight.x) * 2.4) * vGlare * 0.42 * sx;
+          weight = min(1.0, core * edge + halo + streak);
+          rgb = mix(rgb, vec3(1.0, 0.96, 0.88), clamp(core * 0.55 + vGlare * 0.25, 0.0, 0.72));
+        } else if (vCardKind < 2.5) {
+          float core = exp(-7.4 * r);
+          float halo = exp(-4.0 * r) * (0.45 + 0.32 * vGlare);
+          weight = min(1.0, (core + halo) * edge);
+          rgb = mix(rgb, vec3(1.0, 0.11, 0.04), core * vGlare * 0.38);
+        } else if (vCardKind < 3.5) {
+          float core = exp(-8.5 * r);
+          float halo = exp(-4.6 * r) * 0.52;
+          weight = min(1.0, (core + halo) * edge);
+          rgb = mix(rgb, vec3(1.0, 0.58, 0.08), core * 0.28);
+        } else if (vCardKind < 4.5) {
+          float barD = length(vec2(uvLight.x * 0.92, uvLight.y * 2.15));
+          float barCore = exp(-4.8 * barD);
+          float barHalo = exp(-3.2 * r) * 0.42;
+          weight = min(1.0, (barCore + barHalo) * edge);
+          rgb = mix(rgb, vec3(1.0, 0.10, 0.03), barCore * 0.30);
+        } else {
+          float fwd = (uvLight.y + 1.0) * 0.5;
+          float edgeFade = 1.0 - smoothstep(0.32, 0.98, abs(uvLight.x));
+          float nearFade = smoothstep(0.0, 0.08, fwd);
+          float farFade = pow(max(1.0 - fwd, 0.0), 1.45);
+          float twinBase = max(abs(uvLight.x) - mix(0.38, 0.22, fwd), 0.0);
+          float twin = 0.62 + 0.38 * exp(-pow(twinBase, 2.0) * 9.5);
+          weight = edgeFade * nearFade * farFade * twin;
+        }
+        if (color.a * weight < 0.002) discard;
+        gl_FragColor = vec4(rgb, color.a * weight);
         #include <colorspace_fragment>
       }`,
   })
@@ -1352,7 +1554,7 @@ export function traffic(scene: T.Scene, map: Terrain) {
     mesh.frustumCulled = false
     mesh.count = 0
     scene.add(mesh)
-    return { mesh, attr }
+    return { mesh, attr, extraAttrs: [] as T.InstancedBufferAttribute[] }
   }
   const surface = finishes.clone()
   surface.uniforms.uSunDir = lookdevUniforms.uSunDir
@@ -1371,7 +1573,13 @@ export function traffic(scene: T.Scene, map: Terrain) {
   })
   const cards = lightCards(),
     lights = batch('lamps', cards.geo, cards.material, 'lights', 4)
+  const lampFx = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(T.DynamicDrawUsage)
+  const lampGeom = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(T.DynamicDrawUsage)
+  cards.geo.setAttribute('lampFx', lampFx)
+  cards.geo.setAttribute('lampGeom', lampGeom)
+  lights.extraAttrs.push(lampFx, lampGeom)
   lights.mesh.renderOrder = 1
+  const modelChmsl = models.map(computeChmsl)
   const batches = [...bodies, lights]
   const pose = new T.Object3D(),
     center = new T.Vector2(),
@@ -1523,16 +1731,17 @@ export function traffic(scene: T.Scene, map: Terrain) {
           if (body.mesh.count >= capacity || lights.mesh.count >= capacity) continue
           const index = body.mesh.count++,
             i = lights.mesh.count++
-          // Subtle rear-lamp modulation for braking, signaling lane changes, or yielding.
-          let brake = 1
-          if (d.braking) brake = 1.75
-          else if (d.signal !== 0) brake = 1.28 + 0.24 * Math.sin(seconds * 11)
-          else if (d.yielding) brake = 1.32
+          const brake = d.braking ? 1.75 : d.yielding ? 1.2 : 1
+          const brakeFlag = d.braking ? 1.0 : d.yielding ? 0.3 : 0.0
+          const signalDir = d.signal !== 0 ? d.signal : d.yielding ? 1 : 0
+          const chmsl = modelChmsl[d.model]
           body.mesh.setMatrixAt(index, pose.matrix)
           body.mesh.setColorAt(index, d.color)
           body.attr.setXYZ(index, alpha, d.at / model.tire, brake)
           lights.mesh.setMatrixAt(i, pose.matrix)
           lights.attr.setXYZW(i, alpha, Math.min(model.sill - 0.22, 0.92), model.end, brake)
+          lampFx.setXYZW(i, signalDir, brakeFlag, d.glareWeight, 0.35)
+          lampGeom.setXYZW(i, d.phase, model.halfWidth, chmsl.y, chmsl.z)
         }
       }
 
@@ -1615,12 +1824,17 @@ export function traffic(scene: T.Scene, map: Terrain) {
           if (body.mesh.count >= capacity || lights.mesh.count >= capacity) continue
           const index = body.mesh.count++,
             i = lights.mesh.count++
-          const brake = d.braking ? 1.75 : 1
+          const brake = d.braking ? 1.75 : d.yielding ? 1.18 : 1
+          const brakeFlag = d.braking ? 1.0 : d.yielding ? 0.2 : 0.0
+          const signalDir = d.signal !== 0 ? d.signal : d.yielding ? 1 : 0
+          const chmsl = modelChmsl[d.model]
           body.mesh.setMatrixAt(index, pose.matrix)
           body.mesh.setColorAt(index, d.color)
           body.attr.setXYZ(index, alpha, d.at / model.tire, brake)
           lights.mesh.setMatrixAt(i, pose.matrix)
           lights.attr.setXYZW(i, alpha, Math.min(model.sill - 0.22, 0.92), model.end, brake)
+          lampFx.setXYZW(i, signalDir, brakeFlag, d.glareWeight, 0.25)
+          lampGeom.setXYZW(i, d.phase, model.halfWidth, chmsl.y, chmsl.z)
         }
       }
 
@@ -1712,20 +1926,25 @@ export function traffic(scene: T.Scene, map: Terrain) {
             const index = body.mesh.count++,
               i = lights.mesh.count++
             const brake = d.braking ? 1.75 : d.yielding || d.avoiding ? 1.32 : 1
+            const brakeFlag = d.braking ? 1.0 : d.yielding || d.avoiding ? 0.55 : 0.0
+            const signalDir = d.signal !== 0 ? d.signal : d.yielding || d.avoiding ? 1 : 0
+            const chmsl = modelChmsl[d.model]
             body.mesh.setMatrixAt(index, pose.matrix)
             body.mesh.setColorAt(index, d.color)
             body.attr.setXYZ(index, alpha, d.at / model.tire, brake)
             lights.mesh.setMatrixAt(i, pose.matrix)
             lights.attr.setXYZW(i, alpha, Math.min(model.sill - 0.22, 0.92), model.end, brake)
+            lampFx.setXYZW(i, signalDir, brakeFlag, d.glareWeight, 1.0)
+            lampGeom.setXYZW(i, d.phase, model.halfWidth, chmsl.y, chmsl.z)
           }
         }
       }
     }
 
-    for (const { mesh, attr } of batches) {
+    for (const { mesh, attr, extraAttrs } of batches) {
       mesh.visible = mesh.count > 0
       if (!mesh.visible) continue
-      for (const buffer of [mesh.instanceMatrix, mesh.instanceColor, attr]) {
+      for (const buffer of [mesh.instanceMatrix, mesh.instanceColor, attr, ...extraAttrs]) {
         if (!buffer) continue
         buffer.clearUpdateRanges()
         buffer.addUpdateRange(0, mesh.count * buffer.itemSize)

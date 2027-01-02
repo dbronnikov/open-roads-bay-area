@@ -1189,6 +1189,12 @@ async function init() {
         realAudio,
         activeWeather,
         car.surfaceKind,
+        {
+          elevation: surface(car.x, car.z),
+          x: car.x,
+          daylight: lookdevUniforms.uDaylight.value,
+          night: lookdevUniforms.uNight.value,
+        },
       )
       if (
         car.speed ||
