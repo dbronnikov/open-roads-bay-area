@@ -407,6 +407,103 @@ for (const mustSee of [
   assert.ok(seenModels.has(mustSee), `Expected Bay Area iconic model '${mustSee}' in active traffic`)
 }
 
+// 10. Anti-pileup & motion regression tests across all corridors (including E Calaveras & Piedmont).
+const motionScene = new T.Scene()
+const motionFlow = traffic(motionScene, map)
+const motionMeshes = motionScene.children.filter((o) => o instanceof T.InstancedMesh)
+car.reset({ x: -1000, z: 0, yaw: 0 })
+car.speed = 0
+car.course = 0
+const parkRoad = map.closest(car.x, car.z).seg.road
+motionFlow.update(0, car, parkRoad, { density: 'heavy' })
+const snap0 = motionFlow.fleetSnapshot('heavy')
+for (let i = 1; i <= 50; i++) {
+  motionFlow.update(i * 0.1, car, parkRoad, { density: 'heavy' })
+}
+const snap5 = motionFlow.fleetSnapshot('heavy')
+
+const motionSummary = {}
+for (const corridor of ['freeway', 'arterial', 'canyon']) {
+  const a = snap0.filter((v) => v.corridor === corridor)
+  const b = snap5.filter((v) => v.corridor === corridor)
+  assert.equal(a.length, b.length, `Corridor ${corridor} count drifted during step`)
+  let stuck = 0
+  let minMove = Infinity
+  for (let i = 0; i < b.length; i++) {
+    const move = Math.hypot(b[i].x - a[i].x, b[i].z - a[i].z)
+    if (move < minMove) minMove = move
+    if (move < 10) stuck++
+  }
+  assert.equal(
+    stuck,
+    0,
+    `Expected 0 stuck (<10m in 5s) vehicles in ${corridor}, got ${stuck} (minMove=${minMove.toFixed(2)}m)`,
+  )
+  motionSummary[corridor] = { count: b.length, stuck, minMove: +minMove.toFixed(2) }
+}
+
+const canyonAt5 = snap5.filter((v) => v.corridor === 'canyon')
+let maxCanyonCluster = 0
+for (let i = 0; i < canyonAt5.length; i++) {
+  let nearby = 0
+  for (let j = 0; j < canyonAt5.length; j++) {
+    if (Math.hypot(canyonAt5[i].x - canyonAt5[j].x, canyonAt5[i].z - canyonAt5[j].z) < 20) nearby++
+  }
+  if (nearby > maxCanyonCluster) maxCanyonCluster = nearby
+}
+assert.ok(
+  maxCanyonCluster <= 3,
+  `Expected no canyon pile-up (>3 vehicles within 20m), got maxCluster=${maxCanyonCluster}`,
+)
+const canyonNear712 = canyonAt5.filter((v) => Math.hypot(v.x - 1027.5, v.z - -295.9) < 25).length
+assert.ok(
+  canyonNear712 <= 3,
+  `Expected <=3 canyon vehicles within 25m of E Calaveras & Piedmont (1027.5, -295.9), got ${canyonNear712}`,
+)
+const halfCanyon = Math.floor(canyonAt5.length / 2)
+const firstHalfFoothills = canyonAt5.slice(0, halfCanyon).some((v) => v.x > 3000)
+const secondHalfFoothills = canyonAt5.slice(halfCanyon).some((v) => v.x > 3000)
+assert.ok(
+  firstHalfFoothills && secondHalfFoothills,
+  `Expected both canyon loop directions to span foothills (x > 3000): first=${firstHalfFoothills}, second=${secondHalfFoothills}`,
+)
+let canyonOnRoad = 0
+for (const v of canyonAt5) {
+  if (map.driveHit(v.x, v.z).margin < 2.2) canyonOnRoad++
+}
+const canyonPavedPct = canyonOnRoad / canyonAt5.length
+assert.ok(
+  canyonPavedPct >= 0.95,
+  `Expected >=95% canyon vehicles on pavement, got ${(canyonPavedPct * 100).toFixed(1)}%`,
+)
+
+// Place player right at the reported E Calaveras Blvd & Piedmont Rd viewpoint and check rendered meshes.
+car.reset({ x: 1053.7, z: -306.1, yaw: -1.847 })
+car.speed = 0
+car.course = -1.847
+const viewRoad = map.closest(car.x, car.z).seg.road
+for (const tCheck of [0, 5.0]) {
+  motionFlow.update(tCheck, car, viewRoad, { density: 'heavy' })
+  const rendered = meshPositions(motionMeshes)
+  const nearInter = rendered.filter((p) => Math.hypot(p.x - 1032.7, p.z - -297.4) < 20).length
+  assert.ok(
+    nearInter <= 4,
+    `Expected <=4 rendered vehicles within 20m of (1032.7, -297.4) at t=${tCheck}, got ${nearInter}`,
+  )
+  let stacked = 0
+  for (let i = 0; i < rendered.length; i++) {
+    for (let j = i + 1; j < rendered.length; j++) {
+      if (
+        Math.hypot(rendered[i].x - rendered[j].x, rendered[i].z - rendered[j].z) < 0.5 &&
+        Math.abs(rendered[i].y - rendered[j].y) < 1.5
+      ) {
+        stacked++
+      }
+    }
+  }
+  assert.equal(stacked, 0, `Expected 0 stacked rendered vehicle pairs at t=${tCheck}, got ${stacked}`)
+}
+
 console.log(
   JSON.stringify(
     {
@@ -418,6 +515,12 @@ console.log(
       yieldStats,
       canyonStats: canyonFlow.stats(),
       bareFreewayActive: bareFlow.stats().freewayActive,
+      motionCheck: {
+        ...motionSummary,
+        maxCanyonCluster,
+        canyonNear712,
+        canyonPavedPct: +(canyonPavedPct * 100).toFixed(1),
+      },
       bayAreaFleetStats: {
         totalHeavySpawned: snapshot.length,
         arterialPavedPct: +(arterialPavedPct * 100).toFixed(1),

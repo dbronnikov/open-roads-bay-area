@@ -183,6 +183,7 @@ type CanyonRow = {
   laneOffset: number
   targetSpeed: number
   y: number
+  dirClearance: number
 }
 
 type CanyonDriver = {
@@ -680,10 +681,9 @@ function buildCanyonRoutes(map: Terrain): CanyonRoute[] {
     let seed = seedInit
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
     const raw: { x: number; z: number; road: Road }[] = []
-    let k = 0
+    let k = dir === 1 ? 0 : verts.length - 1
     for (let i = 0; i < count; i++) {
-      const targetS = dir === 1 ? i * exactStep : (totalLen - i * exactStep) % totalLen
-      if (dir === -1 && i === 0) k = verts.length - 1
+      const targetS = dir === 1 ? i * exactStep : totalLen - i * exactStep
       while (dir === 1 && k + 1 < verts.length && cum[k + 1] < targetS) k++
       while (dir === -1 && k > 0 && cum[k] > targetS) k--
       const segA = verts[k],
@@ -739,8 +739,23 @@ function buildCanyonRoutes(map: Terrain): CanyonRoute[] {
         laneOffset,
         targetSpeed,
         y: p.y,
+        dirClearance: Infinity,
       }
     })
+    if (dir === -1) {
+      const dist = rows.map((r) => (r.road.dir ? 0 : Infinity))
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < count; i++) {
+          const prev = dist[(i - 1 + count) % count]
+          if (prev + exactStep < dist[i]) dist[i] = prev + exactStep
+        }
+        for (let i = count - 1; i >= 0; i--) {
+          const next = dist[(i + 1) % count]
+          if (next + exactStep < dist[i]) dist[i] = next + exactStep
+        }
+      }
+      for (let i = 0; i < count; i++) rows[i].dirClearance = dist[i]
+    }
     const buckets = new Map<number, number[]>()
     for (let i = 0; i < rows.length; i++) {
       const key = bucket(rows[i].x, rows[i].z)
@@ -1865,7 +1880,7 @@ export function traffic(scene: T.Scene, map: Terrain) {
             const d = active[idx]
             const row = sampleCanyonRow(cRoute, d.at)
             // Keep reverse drivers off one-way divided segments (e.g. Piedmont Blvd).
-            if (cRoute.dir === -1 && row.road.dir) continue
+            if (cRoute.dir === -1 && (row.road.dir || row.dirClearance <= 2)) continue
             const lat = row.laneOffset + d.yieldOffset
             sampleCanyon(cRoute, d.at, lat, center)
             const x = center.x,
@@ -1875,6 +1890,8 @@ export function traffic(scene: T.Scene, map: Terrain) {
             const range = dx * dx + dz * dz
             if (range > 480 ** 2) continue
             let alpha = clamp((480 - Math.sqrt(range)) / 90, 0, 1)
+            if (cRoute.dir === -1) alpha *= clamp((row.dirClearance - 2) / 24, 0, 1)
+            if (alpha < 0.01) continue
             const model = models[d.model],
               r = model.axle
             const back = sampleCanyon(cRoute, d.at - r, lat, a)
@@ -1883,12 +1900,13 @@ export function traffic(scene: T.Scene, map: Terrain) {
             const yaw = Math.atan2(b.x - a.x, a.y - b.y)
             const c = Math.cos(yaw),
               s = Math.sin(yaw)
-            const h = (p: T.Vector2, rRoad: Road, u: number) => map.roadHeight(p.x + c * u, p.y + s * u, rRoad)
+            const h = (p: T.Vector2, rRoad: Road, u: number) => tryRoadHeight(map, p.x + c * u, p.y + s * u, rRoad)
             const fl = h(b, front.road, -0.8),
               fr = h(b, front.road, 0.8),
               bl = h(a, back.road, -0.8),
               br = h(a, back.road, 0.8)
             const height = (fl + fr + bl + br) / 4
+            if (!Number.isFinite(height)) continue
             if (range < 15 ** 2 && Math.abs(height - y) < 2.6) {
               const angle = yaw - car.yaw,
                 u = Math.abs(Math.cos(angle)),
