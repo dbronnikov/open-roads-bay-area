@@ -9,6 +9,7 @@ import { STRIDE, bucket, put, type Terrain } from './map.ts'
 import { clearVerge, habitat, randomAt, type Section } from './sierraData'
 import { hollowClearing, hollowPlants } from './calaverasHollow'
 import { specimen } from './sierraFlora'
+import { getFoliageAtlasTexture, lookdevUniforms } from './lookdev.ts'
 
 const tau = 2 * Math.PI
 const tile = 48
@@ -35,6 +36,21 @@ function layer(scene: T.Scene, kind: string, full: number, range: number, limit:
   const b = new T.InstancedBufferAttribute(new Float32Array(limit * 4), 4).setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('place', a)
   geometry.setAttribute('pose', b)
+  const isAtlas =
+    kind === 'oak0' ||
+    kind === 'oak1' ||
+    kind === 'leaf0' ||
+    kind === 'leaf1' ||
+    kind === 'bendOak' ||
+    kind === 'sage'
+  const swayAmp =
+    kind === 'rock' || kind === 'chip'
+      ? 0.0
+      : kind === 'grass' || kind === 'heads'
+        ? 0.042
+        : kind === 'sage'
+          ? 0.018
+          : 0.014
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
     // Blend the outer band over the already drawn landscape. Near instances
@@ -47,41 +63,122 @@ function layer(scene: T.Scene, kind: string, full: number, range: number, limit:
       sunHigh: habitat.uniforms.svDay,
       fullReach: { value: full },
       sunColor: { value: new T.Color('#ffdc9b') },
+      uFoliageAtlas: { value: getFoliageAtlasTexture() },
+      uUseAtlas: { value: isAtlas ? 1.0 : 0.0 },
+      uSwayAmp: { value: swayAmp },
+      uTime: lookdevUniforms.uTime,
+      uWetness: lookdevUniforms.uWetness,
+      uSunDir: lookdevUniforms.uSunDir,
+      uDaylight: lookdevUniforms.uDaylight,
+      uNight: lookdevUniforms.uNight,
+      uOvercast: lookdevUniforms.uOvercast,
     },
     vertexShader: `
     attribute vec4 place,pose;
     attribute vec3 tint;
-    uniform float reach,sunHigh,fullReach;
-    uniform vec3 sunColor;
-    varying vec3 pigment;
+    uniform float reach,fullReach,uSwayAmp,uTime,uWetness,uUseAtlas;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec3 vTint;
+    varying vec3 vDry;
+    varying vec2 vUv;
+    varying float vShade;
+    varying float vDist;
     varying float opacity;
     void main(){
       float d=length(place.xz-cameraPosition.xz);
+      vDist=d;
       // Camera distance changes only visibility. The silhouette and the
       // contact with the slope are identical all the way through the fade.
       opacity=1.-smoothstep(fullReach,reach,d);
+      vec3 localPos=position;
+      if(uSwayAmp>0.){
+        float wStart=uUseAtlas>0.5?.22:.02;
+        float windW=smoothstep(wStart,.95,position.y);
+        float phase=uTime*1.45+place.x*.17+place.z*.13;
+        float gust=uSwayAmp*(1.+1.15*uWetness)*windW;
+        localPos.x+=sin(phase)*gust;
+        localPos.z+=cos(phase*.83+1.3)*gust*.75;
+      }
       vec2 ax=pose.xy,az=vec2(-pose.y,pose.x)*pose.z;
-      vec2 flatPos=place.xz+(ax*position.x+az*position.z);
-      vec3 world=vec3(flatPos.x,place.y+position.y*place.w,flatPos.y);
+      vec2 flatPos=place.xz+(ax*localPos.x+az*localPos.z);
+      vec3 world=vec3(flatPos.x,place.y+localPos.y*place.w,flatPos.y);
       vec2 side=normalize(ax);
       vec2 horizontal=side*normal.x+vec2(-side.y,side.x)*normal.z;
       vec3 n=vec3(horizontal.x,normal.y,horizontal.y);
-      n*=sign(n.y+.15);
-      float key=max(0.,dot(n,vec3(.81,.51,-.28)));
-      vec3 lit=mix(vec3(.30,.39,.61),vec3(.59,.67,.77),sunHigh)+sunColor*key*(.56+.24*sunHigh);
-      vec3 dry=mix(vec3(.65,.86,1.01),vec3(1.1,1.02,.84),pose.w);
-      vec3 c=lit*dry*tint*(.60+.56*pose.w);
-      vec3 haze=mix(vec3(.44,.255,.39),vec3(.48,.53,.64),sunHigh);
-      float f=1.-exp(-.000006*d*d);
-      pigment=mix(c,haze,f);
+      vNormal=length(n)>1e-5?normalize(n):vec3(0.,1.,0.);
+      vWorldPos=world;
+      vTint=tint;
+      vDry=mix(vec3(.65,.86,1.01),vec3(1.1,1.02,.84),pose.w);
+      vShade=.60+.56*pose.w;
+      vUv=uv;
       gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
     }`,
     fragmentShader: `
-    varying vec3 pigment;
+    uniform sampler2D uFoliageAtlas;
+    uniform float uUseAtlas,sunHigh,uWetness,uDaylight,uNight,uOvercast;
+    uniform vec3 sunColor,uSunDir;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    varying vec3 vTint;
+    varying vec3 vDry;
+    varying vec2 vUv;
+    varying float vShade;
+    varying float vDist;
     varying float opacity;
     void main(){
       if(opacity<=0.) discard;
-      gl_FragColor=vec4(pigment,opacity);
+      vec3 texRgb=vec3(1.);
+      if(uUseAtlas>.5){
+        vec4 tex=texture2D(uFoliageAtlas,vUv);
+        if(tex.a<.36) discard;
+        texRgb=tex.rgb;
+      }
+      float dayMix=max(uDaylight,sunHigh);
+      float barkUv=step(.502,vUv.x)*step(.502,vUv.y);
+      float leafMask=uUseAtlas*(1.-barkUv);
+      vec3 n=normalize(vNormal);
+      if(uUseAtlas<.5&&!gl_FrontFacing) n=-n;
+      vec3 sunDir=length(uSunDir)>1e-4?normalize(uSunDir):vec3(.81,.51,-.28);
+      float ndl=dot(n,sunDir);
+      // Soft half-Lambert wrap for botanical leaves; crisper Lambert for solid stones/blades.
+      float key=mix(max(0.,ndl),clamp(ndl*.65+.35,0.,1.),leafMask);
+      float sunGain=(1.-uOvercast*.68)*(1.-uNight*.72);
+      vec3 sunDusk=mix(sunColor,vec3(1.,.79,.57),.45);
+      vec3 sunDay=vec3(1.,.95,.87);
+      vec3 sunNight=vec3(.52,.64,.96);
+      vec3 activeSun=mix(mix(sunDusk,sunDay,dayMix),sunNight,uNight);
+
+      vec3 hemiSky=mix(mix(vec3(.44,.38,.52),vec3(.62,.72,.84),dayMix),vec3(.12,.17,.30),uNight);
+      vec3 hemiGround=mix(mix(vec3(.24,.20,.32),vec3(.36,.33,.28),dayMix),vec3(.05,.06,.11),uNight);
+      vec3 ambient=mix(hemiGround,hemiSky,n.y*.5+.5);
+      vec3 overcastAmb=mix(vec3(.20,.23,.27),vec3(.50,.55,.61),dayMix)*(1.-uNight*.76);
+      ambient=mix(ambient,overcastAmb,uOvercast*.72);
+
+      vec3 lit=ambient+activeSun*key*(.62+.28*dayMix)*sunGain;
+      vec3 dry=mix(vec3(1.),vDry,mix(.28,1.,leafMask));
+      vec3 baseCol=vTint*texRgb*dry*vShade*(1.-uWetness*.12*max(leafMask,1.-uUseAtlas));
+      vec3 col=lit*baseCol;
+
+      // Warm backlit leaf SSS translucency matching lookdev.ts.
+      if(leafMask>.5){
+        vec3 viewW=normalize(cameraPosition-vWorldPos);
+        float backlight=pow(clamp(dot(viewW,-sunDir),0.,1.),2.5);
+        float rimWrap=.35+.65*clamp(ndl*.5+.5,0.,1.);
+        vec3 sssTint=mix(vec3(1.,.58,.24),vec3(.92,.96,.56),dayMix);
+        float sssGain=leafMask*(1.-uNight*.95)*(1.-uOvercast*.85)*mix(.44,.30,dayMix);
+        col+=baseCol*sssTint*(backlight*.88+.20*rimWrap)*sssGain;
+      }
+
+      // Smooth horizon haze matched across dusk, daylight, night, and overcast.
+      vec3 fogDusk=vec3(.44,.255,.39);
+      vec3 fogDay=vec3(.48,.56,.68);
+      vec3 fogNight=vec3(.036,.044,.095);
+      vec3 fogOver=mix(vec3(.16,.18,.22),vec3(.42,.46,.52),dayMix)*(1.-uNight*.72);
+      vec3 haze=mix(mix(fogDusk,fogDay,dayMix),fogNight,uNight);
+      haze=mix(haze,fogOver,uOvercast*.78);
+      float f=1.-exp(-.000006*vDist*vDist);
+      gl_FragColor=vec4(mix(col,haze,f),opacity);
       #include <colorspace_fragment>
     }`,
   })

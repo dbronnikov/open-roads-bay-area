@@ -588,6 +588,8 @@ export function ground(
         grain: { value: grain },
         uSurfaceNoise: lookdevUniforms.uSurfaceNoise,
         uWetness: lookdevUniforms.uWetness,
+        uOvercast: lookdevUniforms.uOvercast,
+        uTime: lookdevUniforms.uTime,
         uShadowCenter: lookdevUniforms.uShadowCenter,
         uShadowRadius: lookdevUniforms.uShadowRadius,
         uDaylight: lookdevUniforms.uDaylight,
@@ -637,7 +639,7 @@ export function ground(
           uniform sampler2D surface, grain, detail, uSurfaceNoise;
           uniform vec2 origin;
           uniform float tileSize;
-          uniform float uWetness, uShadowRadius, uDaylight, uNight;
+          uniform float uWetness, uOvercast, uTime, uShadowRadius, uDaylight, uNight;
           uniform vec3 uShadowCenter, fogCol;
           uniform float strength;
           ${vehicleLight}
@@ -650,6 +652,23 @@ export function ground(
               c = mix( c, texture2D( detail, detUV ).rgb, detBlend );
             }
             return c;
+          }
+          float poolMaskAt( vec3 c ) {
+            float l = dot( c, vec3( 0.299, 0.587, 0.114 ) );
+            float pnt = clamp(
+              smoothstep( 0.40, 0.49, l ) +
+              smoothstep( 0.24, 0.44, c.r - c.b ) * smoothstep( 0.28, 0.45, c.r ),
+              0.0, 1.0
+            );
+            return smoothstep( 0.022, 0.072, c.r - c.g ) * smoothstep( 0.095, 0.132, c.b ) * ( 1.0 - pnt );
+          }
+          float roadLikeAt( vec3 c ) {
+            float l = dot( c, vec3( 0.299, 0.587, 0.114 ) );
+            float notGreen = 1.0 - smoothstep( 0.008, 0.036, c.g - c.r );
+            float notWalk = 1.0 - smoothstep( 0.145, 0.21, l );
+            float aboveGutter = smoothstep( 0.026, 0.050, l );
+            float warmPool = smoothstep( 0.022, 0.072, c.r - c.g ) * smoothstep( 0.095, 0.132, c.b );
+            return clamp( notGreen * notWalk * aboveGutter + warmPool * 0.6, 0.0, 1.0 );
           }`,
         )
         .replace(
@@ -722,24 +741,55 @@ export function ground(
 
           // Asphalt aggregate & weathered bitumen contrast + subtle quartz sparkle + tar-sealant cracks
           float asphaltDetail = ( ( nFine.g - 0.5 ) * 0.25 + ( nMed.g - 0.5 ) * 0.16 + ( nMacro.r - 0.5 ) * 0.18 ) * isAsphalt;
-          float sparkle = smoothstep( 0.82, 0.97, nFine.a ) * isAsphalt * microFade * 0.045;
           float crackFade = 1.0 - smoothstep( 22.0, 52.0, gDist );
           vec2 crackWarp = ( nMed.rb - 0.5 ) * 0.16;
           float nCrack = texture2D( uSurfaceNoise, wp.xz * 0.19 + crackWarp ).b;
           float crackFw = max( 0.008, length( fwidth( wp.xz ) ) * 0.18 );
           float crackPatch = smoothstep( 0.60, 0.78, nMacro.b );
           float tarCrack = ( 1.0 - smoothstep( 0.0, 0.020 + crackFw, abs( nCrack - 0.5 ) ) ) * crackPatch * isAsphalt * crackFade;
+          float sparkle = smoothstep( 0.82, 0.97, nFine.a ) * isAsphalt * microFade * ( 1.0 - tarCrack ) * 0.045;
           float sidewalkDetail = ( ( nFine.g - 0.5 ) * 0.11 + ( nMed.r - 0.5 ) * 0.08 + slabTone ) * isSidewalk;
           float grassDetail = ( ( nFine.g - 0.5 ) * 0.20 + ( nMed.r - 0.5 ) * 0.22 + ( nMacro.b - 0.5 ) * 0.14 ) * isGrass;
 
+          // Subtle dual wheel-path wear & intersection tire/oil tonal variation on asphalt
+          float gWheelRut = 0.0;
+          float gOilWear = 0.0;
+          if ( isAsphalt > 0.05 && gDist < 140.0 ) {
+            float axisOff = 6.2 / tileSize;
+            float openE = roadLikeAt( texture2D( surface, clamp( page + vec2( axisOff, 0.0 ), 0.002, 0.998 ) ).rgb );
+            float openW = roadLikeAt( texture2D( surface, clamp( page - vec2( axisOff, 0.0 ), 0.002, 0.998 ) ).rgb );
+            float openN = roadLikeAt( texture2D( surface, clamp( page + vec2( 0.0, axisOff ), 0.002, 0.998 ) ).rgb );
+            float openS = roadLikeAt( texture2D( surface, clamp( page - vec2( 0.0, axisOff ), 0.002, 0.998 ) ).rgb );
+            float openX = openE + openW;
+            float openZ = openN + openS;
+            float axisConf = smoothstep( 0.28, 0.85, abs( openX - openZ ) );
+            float isXRoad = smoothstep( -0.15, 0.15, openX - openZ );
+            float isJunc = smoothstep( 1.25, 1.85, min( openX, openZ ) ) * ( 1.0 - isHillZone );
+            float crossCoord = mix( wp.x, wp.z, isXRoad );
+            float lanePos = abs( mod( crossCoord + 1.775, 3.55 ) - 1.775 );
+            float uRut = ( lanePos - 0.86 ) / 0.34;
+            float uCtr = lanePos / 0.48;
+            float rutBand = exp( -uRut * uRut );
+            float centerStrip = exp( -uCtr * uCtr );
+            float wearFade = ( 1.0 - smoothstep( 42.0, 140.0, gDist ) ) * isAsphalt * ( 1.0 - tarCrack ) * ( 1.0 - isHillZone * 0.72 );
+            float macroWear = 0.45 + 0.55 * nMacro.r;
+            gWheelRut = rutBand * axisConf * macroWear * wearFade;
+            float patchOil = smoothstep( 0.42, 0.78, nMacro.b * 0.58 + nMed.r * 0.42 );
+            float juncRubber = isJunc * smoothstep( 0.30, 0.76, nMacro.r * 0.52 + nMed.b * 0.48 );
+            gOilWear = clamp( centerStrip * axisConf * patchOil * 0.55 + juncRubber * 0.85, 0.0, 1.0 ) * wearFade;
+          }
+
           col *= 1.0 + asphaltDetail + sidewalkDetail + grassDetail + variation * 0.10;
+          col = mix( col, col * vec3( 1.055, 1.05, 1.07 ), gWheelRut * 0.78 );
+          col *= 1.0 - gOilWear * 0.11;
           col *= 1.0 - tarCrack * 0.24;
           col += sparkle;
           col *= 1.0 - slabJoint * 0.18;
 
-          // Wet weather puddle mask & physical darkening of damp asphalt/concrete
-          float puddleNoise = nMacro.b * 0.62 + nMed.r * 0.38;
-          float gPuddle = smoothstep( 0.42, 0.72, puddleNoise ) * uWetness * ( isAsphalt + isSidewalk * 0.40 );
+          // Wet weather puddle mask (slight wheel-rut pooling, slope-gated, matte tar cracks excluded)
+          float puddleNoise = nMacro.b * 0.62 + nMed.r * 0.38 + gWheelRut * 0.085;
+          float flatGate = smoothstep( 0.76, 0.96, N.y );
+          float gPuddle = smoothstep( 0.42, 0.72, puddleNoise ) * uWetness * ( isAsphalt + isSidewalk * 0.40 ) * flatGate * ( 1.0 - tarCrack * 0.88 );
           float wetDarken = uWetness * ( isAsphalt * 0.36 + isSidewalk * 0.22 + isGrass * 0.14 );
           col *= 1.0 - wetDarken * ( 0.55 + 0.45 * gPuddle );
 
@@ -781,38 +831,95 @@ export function ground(
           // Calibrated reflectance gain for lit PBR ground across dusk / daylight / night
           float albedoGain = mix( 1.22, 1.08, uDaylight ) * mix( 1.0, 1.24, uNight );
           diffuseColor.rgb = min( col * albedoGain, vec3( 0.94 ) );
-          // Warm streetlight pools painted onto the night/dusk canvas stay softly emissive & reflect in wet weather
-          totalEmissiveRadiance += baseColor * vec3( 1.32, 0.88, 0.44 ) * streetPoolMask * mix( 0.18, 0.82, uNight ) * ( 1.0 - uDaylight );`,
+          // Warm streetlight pools painted onto the night/dusk canvas stay softly emissive
+          float poolCore = streetPoolMask * pow( max( streetPoolMask, 1e-4 ), 0.15 );
+          float poolGain = mix( 0.22, 0.88, uNight ) * ( 1.0 - uDaylight );
+          totalEmissiveRadiance += baseColor * vec3( 1.50, 0.86, 0.35 ) * poolCore * poolGain;
+
+          // Specular wet-road sodium-amber streak reflection aligned along camera view ray
+          if ( uWetness > 0.02 && uDaylight < 0.95 && isHillZone < 0.95 && gDist < 220.0 ) {
+            float streakSurf = isAsphalt + isSidewalk * 0.22;
+            if ( streakSurf > 0.04 ) {
+              vec3 toCam = cameraPosition - wp;
+              float camLen = max( length( toCam ), 0.001 );
+              vec2 vDirXZ = -toCam.xz / max( length( toCam.xz ), 0.001 );
+              float nv = clamp( dot( N, toCam / camLen ), 0.0, 1.0 );
+              float streakFres = pow( max( 1.0 - nv, 1e-4 ), 1.8 );
+              float s1 = poolMaskAt( texture2D( surface, clamp( page + vDirXZ * ( 3.0 / tileSize ), 0.002, 0.998 ) ).rgb );
+              float s2 = poolMaskAt( texture2D( surface, clamp( page + vDirXZ * ( 6.8 / tileSize ), 0.002, 0.998 ) ).rgb );
+              float s3 = poolMaskAt( texture2D( surface, clamp( page + vDirXZ * ( 11.2 / tileSize ), 0.002, 0.998 ) ).rgb );
+              float streakTap = s1 * 0.48 + s2 * 0.34 + s3 * 0.22;
+              float rainShimmer = 1.0;
+              if ( uWetness > 0.6 ) {
+                rainShimmer = 0.86 + 0.14 * sin( wp.x * 5.2 + wp.z * 3.7 + uTime * 5.5 );
+              }
+              float breakup = 0.50 + 0.50 * smoothstep( 0.26, 0.78, nMed.g * 0.55 + nFine.g * 0.45 );
+              float streakFade = 1.0 - smoothstep( 90.0, 220.0, gDist );
+              float streakStr = streakTap * uWetness * streakSurf * mix( 0.24, 1.0, gPuddle ) * streakFres * breakup * rainShimmer * streakFade * ( 1.0 - tarCrack * 0.90 ) * mix( 0.42, 0.92, uNight ) * ( 1.0 - uDaylight );
+              vec3 streakCol = vec3( 1.48, 0.82, 0.30 ) * streakStr * 0.48;
+              totalEmissiveRadiance += streakCol / ( 1.0 + streakCol * 0.55 );
+            }
+          }`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
           // Physically differentiated surface roughness: asphalt vs concrete vs paint vs grass
-          float dryAsphaltR = clamp( 0.78 + ( nMacro.r - 0.5 ) * 0.18 + ( nMed.r - 0.5 ) * 0.14 + ( nFine.g - 0.5 ) * 0.12 - tarCrack * 0.02, 0.68, 0.93 );
+          float dryAsphaltR = clamp( 0.78 + ( nMacro.r - 0.5 ) * 0.18 + ( nMed.r - 0.5 ) * 0.14 + ( nFine.g - 0.5 ) * 0.12 - gWheelRut * 0.09 + tarCrack * 0.06, 0.64, 0.95 );
           float drySidewalkR = clamp( 0.87 + ( nMed.r - 0.5 ) * 0.10 + ( nFine.g - 0.5 ) * 0.08, 0.78, 0.96 );
           float dryPaintR = 0.58;
           float dryGrassR = 0.96;
           float baseRough = dryAsphaltR * isAsphalt + drySidewalkR * isSidewalk + dryGrassR * isGrass;
           float wSum = max( 0.001, isAsphalt + isSidewalk + isGrass );
           baseRough = mix( baseRough / wSum, dryPaintR, isPaint * 0.75 );
-          // Wet & puddle roughness drops cleanly for realistic rain-slicked reflections without glare blowout
-          float wetRough = mix( baseRough * 0.62, 0.27, gPuddle );
+          // Damp asphalt sits ~0.36-0.50; deep standing puddles drop cleanly to ~0.082-0.13
+          float dampRough = max( 0.34, baseRough * mix( 0.64, 0.50, uWetness ) - gOilWear * 0.04 );
+          float puddleTargetR = mix( 0.13, 0.082, smoothstep( 0.45, 0.90, gPuddle ) );
+          float wetRough = mix( dampRough, puddleTargetR, smoothstep( 0.08, 0.82, gPuddle ) );
+          // Keep tar-sealant cracks matte even in rain (no bright white crack glare)
+          wetRough = mix( wetRough, max( baseRough, 0.78 ), tarCrack * 0.90 );
           roughnessFactor = mix( baseRough, wetRough, uWetness * ( 1.0 - isGrass * 0.74 ) );`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
-          if ( microFade > 0.005 ) {
-            // World-space finite-difference procedural micro-normals -> view space
-            float gEps = 0.065;
-            float h0 = nFine.g * 0.65 + nMed.g * 0.35;
-            float hx = texture2D( uSurfaceNoise, ( wp.xz + vec2( gEps, 0.0 ) ) * 2.65 ).g * 0.65
-                     + texture2D( uSurfaceNoise, ( wp.xz + vec2( gEps, 0.0 ) ) * 0.32 ).g * 0.35;
-            float hz = texture2D( uSurfaceNoise, ( wp.xz + vec2( 0.0, gEps ) ) * 2.65 ).g * 0.65
-                     + texture2D( uSurfaceNoise, ( wp.xz + vec2( 0.0, gEps ) ) * 0.32 ).g * 0.35;
-            float bumpAmp = ( isAsphalt * 0.78 + isSidewalk * 0.42 + isGrass * 0.55 ) * ( 1.0 - gPuddle * 0.82 );
-            vec3 gWorldPerturb = vec3( -( hx - h0 ) * bumpAmp, 0.0, -( hz - h0 ) * bumpAmp ) * microFade;
-            normal = normalize( normal + ( viewMatrix * vec4( gWorldPerturb, 0.0 ) ).xyz );
+          vec3 gRippleWorld = vec3( 0.0 );
+          float gRainGate = smoothstep( 0.6, 0.88, uWetness ) * smoothstep( 0.05, 0.45, gPuddle ) * ( 1.0 - smoothstep( 18.0, 58.0, gDist ) ) * ( 1.0 - tarCrack * 0.90 );
+          if ( gRainGate > 0.004 ) {
+            vec2 rpGrad = vec2( 0.0 );
+            for ( int rl = 0; rl < 2; rl++ ) {
+              float rScale = rl == 0 ? 1.35 : 1.92;
+              vec2 rq = wp.xz * rScale + vec2( float( rl ) * 17.3, float( rl ) * 9.7 );
+              vec2 rCell = floor( rq );
+              vec2 rLocal = fract( rq ) - 0.5;
+              float rh1 = fract( sin( dot( rCell, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+              float rh2 = fract( sin( dot( rCell, vec2( 269.5, 183.3 ) ) ) * 43758.5453 );
+              vec2 rCenter = ( vec2( rh1, rh2 ) - 0.5 ) * 0.36;
+              vec2 rVec = rLocal - rCenter;
+              float rDist = length( rVec );
+              float rPhase = fract( uTime * ( 0.95 + rh1 * 0.45 ) + rh2 * 6.283 );
+              float rRad = rPhase * 0.30;
+              float rRing = rDist - rRad;
+              float rEnv = smoothstep( 0.0, 0.08, rPhase ) * ( 1.0 - rPhase );
+              float rWave = exp( -rRing * rRing * 190.0 ) * sin( rRing * 52.0 ) * rEnv;
+              rpGrad += ( rVec / max( rDist, 0.005 ) ) * rWave * ( rl == 0 ? 1.0 : 0.72 );
+            }
+            gRippleWorld = vec3( rpGrad.x, 0.0, rpGrad.y ) * 0.095 * gRainGate;
+          }
+          if ( microFade > 0.005 || gRainGate > 0.004 ) {
+            vec3 gWorldPerturb = vec3( 0.0 );
+            if ( microFade > 0.005 ) {
+              // World-space finite-difference procedural micro-normals -> view space
+              float gEps = 0.065;
+              float h0 = nFine.g * 0.65 + nMed.g * 0.35;
+              float hx = texture2D( uSurfaceNoise, ( wp.xz + vec2( gEps, 0.0 ) ) * 2.65 ).g * 0.65
+                       + texture2D( uSurfaceNoise, ( wp.xz + vec2( gEps, 0.0 ) ) * 0.32 ).g * 0.35;
+              float hz = texture2D( uSurfaceNoise, ( wp.xz + vec2( 0.0, gEps ) ) * 2.65 ).g * 0.65
+                       + texture2D( uSurfaceNoise, ( wp.xz + vec2( 0.0, gEps ) ) * 0.32 ).g * 0.35;
+              float bumpAmp = ( isAsphalt * 0.78 + isSidewalk * 0.42 + isGrass * 0.55 ) * ( 1.0 - gPuddle * 0.88 );
+              gWorldPerturb = vec3( -( hx - h0 ) * bumpAmp, 0.0, -( hz - h0 ) * bumpAmp ) * microFade;
+            }
+            normal = normalize( normal + ( viewMatrix * vec4( gWorldPerturb + gRippleWorld, 0.0 ) ).xyz );
           }`,
         )
         .replace(
@@ -830,16 +937,53 @@ export function ground(
         )
         .replace(
           '#include <opaque_fragment>',
-          `// Player car undercarriage contact shadow + mode-calibrated headlights & brake glow
+          `// Fresnel dusk/sky horizon mirror reflection inside standing rain puddles
+          float gPuddleReflMask = smoothstep( 0.06, 0.75, gPuddle ) * smoothstep( 0.05, 0.85, uWetness ) * ( 1.0 - tarCrack * 0.92 ) * ( 1.0 - isGrass );
+          if ( gPuddleReflMask > 0.005 && gDist < 320.0 ) {
+            vec3 gWorldN = normalize( N + gRippleWorld * 1.4 );
+            vec3 gViewDir = normalize( cameraPosition - wp );
+            vec3 gReflDir = reflect( -gViewDir, gWorldN );
+            float gNdotV = clamp( dot( gWorldN, gViewDir ), 0.0, 1.0 );
+            float gFresnel = 0.04 + 0.96 * pow( max( 1.0 - gNdotV, 1e-4 ), 4.2 );
+            float gHoriz = 1.0 - smoothstep( 0.0, 0.48, max( 0.0, gReflDir.y ) );
+            vec3 gSkyZenith = mix( mix( vec3( 0.24, 0.22, 0.40 ), vec3( 0.26, 0.46, 0.78 ), uDaylight ), vec3( 0.05, 0.075, 0.15 ), uNight );
+            vec3 gSkyHoriz = mix( mix( vec3( 0.74, 0.44, 0.35 ), vec3( 0.62, 0.74, 0.88 ), uDaylight ), vec3( 0.16, 0.22, 0.36 ), uNight );
+            vec3 gSkyRefl = mix( gSkyZenith, gSkyHoriz, gHoriz );
+            vec3 gOvercastRefl = mix( mix( vec3( 0.28, 0.31, 0.36 ), vec3( 0.48, 0.52, 0.57 ), uDaylight ), vec3( 0.09, 0.11, 0.16 ), uNight );
+            gSkyRefl = mix( gSkyRefl, gOvercastRefl, uOvercast * 0.78 );
+            float gReflFade = 1.0 - smoothstep( 120.0, 320.0, gDist );
+            float gReflW = gPuddleReflMask * gFresnel * mix( mix( 0.32, 0.24, uDaylight ), 0.38, uNight ) * mix( 1.0, 0.70, uOvercast ) * gContactAO * gReflFade;
+            outgoingLight += gSkyRefl * gReflW;
+          }
+          // Player car undercarriage contact shadow + asymmetric dual-beam headlights & brake glow
           if ( abs( wp.y - carY ) <= 3.0 ) {
             vec2 gRel = wp.xz - vehicle.xy;
             float gAlong = dot( gRel, vehicle.zw );
-            float gSide = abs( dot( gRel, vec2( -vehicle.w, vehicle.z ) ) );
-            float gLane = exp( -pow( abs( gSide - footprint.x * 0.78 ) / ( 0.68 + max( 0.0, gAlong ) * 0.13 ), 2.0 ) );
-            float gBeam = smoothstep( footprint.y - 0.4, footprint.y + 2.0, gAlong ) * ( 1.0 - smoothstep( 4.0, 26.0, gAlong ) );
-            float gHeadGain = mix( 0.42, 0.05, uDaylight ) * mix( 1.0, 3.3, uNight );
-            float gWetBoost = 1.0 + uWetness * ( 0.42 + 0.48 * gPuddle );
-            outgoingLight += vec3( 0.22, 0.205, 0.175 ) * gLane * gBeam * gHeadGain * gWetBoost;
+            float gSignedSide = dot( gRel, vec2( -vehicle.w, vehicle.z ) );
+            float gSide = abs( gSignedSide );
+            float gFwd = max( 0.0, gAlong );
+            float gLampOff = footprint.x * 0.78;
+            float gFront = smoothstep( footprint.y - 0.35, footprint.y + 1.35, gAlong );
+            // Asymmetric right-hand-traffic projector cones: crisp ~42m long-throw core + curb/verge spill
+            float gWL = 0.46 + gFwd * 0.076;
+            float gWR = 0.50 + gFwd * 0.094;
+            float gUL = ( gSignedSide + gLampOff + gFwd * 0.030 ) / gWL;
+            float gUR = ( gSignedSide - gLampOff - gFwd * 0.052 ) / gWR;
+            float gCoreL = exp( -gUL * gUL ) * ( 1.0 - smoothstep( 12.0, 38.0, gAlong ) );
+            float gCoreR = exp( -gUR * gUR ) * ( 1.0 - smoothstep( 15.0, 44.0, gAlong ) );
+            float gCoreAtten = 1.0 / ( 1.0 + 0.0020 * gFwd * gFwd );
+            float gCore = ( gCoreL * 0.92 + gCoreR * 1.04 ) * gFront * gCoreAtten;
+            float gSpillW = 1.95 + gFwd * 0.27;
+            float gUSp = ( gSignedSide - gFwd * 0.035 ) / gSpillW;
+            float gSpillEnv = smoothstep( footprint.y - 0.45, footprint.y + 1.0, gAlong ) * ( 1.0 - smoothstep( 5.0, 26.0, gAlong ) ) / ( 1.0 + 0.0075 * gFwd * gFwd );
+            float gSpill = exp( -gUSp * gUSp ) * gSpillEnv;
+            float gUK = ( gSignedSide - ( 1.7 + gFwd * 0.15 ) ) / ( 1.8 + gFwd * 0.19 );
+            float gCurbKick = smoothstep( -0.2, 2.1, gSignedSide ) * exp( -gUK * gUK ) * smoothstep( footprint.y, footprint.y + 2.4, gAlong ) * ( 1.0 - smoothstep( 10.0, 34.0, gAlong ) );
+            float gHeadGain = mix( 0.46, 0.04, uDaylight ) * mix( 1.0, 2.55, uNight );
+            float gWetBoost = 1.0 + uWetness * ( 0.34 + 0.42 * gPuddle );
+            float gPaintLift = 1.0 + isPaint * 0.28;
+            vec3 gBeamRad = ( vec3( 0.25, 0.236, 0.198 ) * gCore + vec3( 0.105, 0.096, 0.082 ) * ( gSpill * 0.58 + gCurbKick * 0.42 ) ) * gHeadGain * gWetBoost * gPaintLift;
+            outgoingLight += gBeamRad / ( 1.0 + gBeamRad * 0.42 );
             float gTailGain = mix( 0.95, 0.48, uDaylight ) * mix( 1.0, 1.45, uNight );
             outgoingLight += vec3( 0.28, 0.022, 0.015 ) * ( 0.42 + brake ) * exp( -4.0 * abs( gSide - footprint.x * 0.76 ) - abs( gAlong + footprint.y + 0.1 ) * 2.0 ) * gTailGain * gWetBoost;
             vec2 gCarShad = vec2( gSide, abs( gAlong ) ) / footprint;

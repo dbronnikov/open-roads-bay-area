@@ -4,6 +4,7 @@ import {
   createArchitecturalMaterial,
   createAwningMaterial,
   createMetalKitMaterial,
+  createRoadReflectorMaterial,
   createSignGlowMaterial,
 } from '../lookdev.ts'
 import { KIT_PARTS } from './contract.ts'
@@ -22,6 +23,7 @@ export const EXTRA_KIT_PARTS = {
   poleTransformer: 'kitPoleTransformer',
   drainGrate: 'kitDrainGrate',
   manholeCover: 'kitManholeCover',
+  roadMarker: 'kitRoadMarker',
 } as const
 
 export type ExtraKitPartKey = (typeof EXTRA_KIT_PARTS)[keyof typeof EXTRA_KIT_PARTS]
@@ -973,6 +975,36 @@ function buildManholeCover(): T.BufferGeometry {
   return b.build()
 }
 
+/**
+ * Beveled raised California Botts'-dot / cat's-eye pavement reflector stud (10 tris,
+ * outward-wound indexed frustum, bottom skipped). Local +Z / -Z are the sloped
+ * retro-reflective lens faces; local X spans across the lane line.
+ */
+function buildRoadMarker(): T.BufferGeometry {
+  const b = new KitBuilder()
+  const hx0 = 0.082
+  const hz0 = 0.068
+  const hx1 = 0.054
+  const hz1 = 0.032
+  const y0 = -0.008
+  const y1 = 0.026
+  const topCol: [number, number, number] = [0.88, 0.88, 0.88]
+  const lensCol: [number, number, number] = [1.0, 1.0, 1.0]
+  const sideCol: [number, number, number] = [0.74, 0.74, 0.74]
+
+  // +Z sloped retro-reflective lens face
+  b.quad([-hx0, y0, hz0], [hx0, y0, hz0], [hx1, y1, hz1], [-hx1, y1, hz1], lensCol)
+  // -Z sloped retro-reflective lens face
+  b.quad([hx0, y0, -hz0], [-hx0, y0, -hz0], [-hx1, y1, -hz1], [hx1, y1, -hz1], lensCol)
+  // +X beveled side cheek
+  b.quad([hx0, y0, hz0], [hx0, y0, -hz0], [hx1, y1, -hz1], [hx1, y1, hz1], sideCol)
+  // -X beveled side cheek
+  b.quad([-hx0, y0, -hz0], [-hx0, y0, hz0], [-hx1, y1, hz1], [-hx1, y1, -hz1], sideCol)
+  // +Y ceramic top crown
+  b.quad([-hx1, y1, hz1], [hx1, y1, hz1], [hx1, y1, -hz1], [-hx1, y1, -hz1], topCol)
+  return b.build()
+}
+
 // ---------------------------------------------------------------------------
 // Shared Material & Registration Singleton
 // ---------------------------------------------------------------------------
@@ -982,6 +1014,7 @@ interface KitAssets {
   metalMat: T.MeshStandardMaterial
   awningMat: T.MeshStandardMaterial
   signGlowMat: T.MeshStandardMaterial
+  reflectorMat: T.MeshStandardMaterial
   geos: Record<string, { geo: T.BufferGeometry; lowGeo?: T.BufferGeometry }>
 }
 
@@ -994,6 +1027,7 @@ function getKitAssets(): KitAssets {
     metalMat: createMetalKitMaterial(),
     awningMat: createAwningMaterial(),
     signGlowMat: createSignGlowMaterial(),
+    reflectorMat: createRoadReflectorMaterial(),
     geos: {
       [KIT_PARTS.awningSlope]: { geo: buildAwningSlope(false), lowGeo: buildAwningSlope(true) },
       [KIT_PARTS.canopyBlade]: { geo: buildCanopyBlade(false), lowGeo: buildCanopyBlade(true) },
@@ -1029,6 +1063,7 @@ function getKitAssets(): KitAssets {
       [EXTRA_KIT_PARTS.poleTransformer]: { geo: buildPoleTransformer() },
       [EXTRA_KIT_PARTS.drainGrate]: { geo: buildDrainGrate() },
       [EXTRA_KIT_PARTS.manholeCover]: { geo: buildManholeCover() },
+      [EXTRA_KIT_PARTS.roadMarker]: { geo: buildRoadMarker() },
     },
   }
   return cachedAssets
@@ -1042,11 +1077,12 @@ export function registerMicroPropKit(batch: Batches): void {
   if (
     batch.parts.has(KIT_PARTS.hvacRtu) &&
     batch.parts.has(EXTRA_KIT_PARTS.bench) &&
-    batch.parts.has(EXTRA_KIT_PARTS.utilityPole)
+    batch.parts.has(EXTRA_KIT_PARTS.utilityPole) &&
+    batch.parts.has(EXTRA_KIT_PARTS.roadMarker)
   ) {
     return
   }
-  const { archMat, metalMat, awningMat, signGlowMat, geos } = getKitAssets()
+  const { archMat, metalMat, awningMat, signGlowMat, reflectorMat, geos } = getKitAssets()
 
   batch.registerPart(KIT_PARTS.awningSlope, {
     geo: geos[KIT_PARTS.awningSlope].geo,
@@ -1337,6 +1373,16 @@ export function registerMicroPropKit(batch: Batches): void {
     mobileCullDistance: 70,
     castShadow: false,
     receiveShadow: true,
+    tier: 'micro',
+  })
+
+  batch.registerPart(EXTRA_KIT_PARTS.roadMarker, {
+    geo: geos[EXTRA_KIT_PARTS.roadMarker].geo,
+    mat: reflectorMat,
+    cullDistance: 135,
+    mobileCullDistance: 85,
+    castShadow: false,
+    receiveShadow: false,
     tier: 'micro',
   })
 }
@@ -1768,5 +1814,23 @@ export function placeManholeCover(
     batch.shapeOriented(EXTRA_KIT_PARTS.manholeCover, x, y, z, diameter, 1, diameter, color, yaw, pitch, roll)
   } else {
     batch.shape(EXTRA_KIT_PARTS.manholeCover, x, y, z, diameter, 1, diameter, color, yaw)
+  }
+}
+
+/** Place a raised California Botts'-dot / cat's-eye pavement reflector stud flush to road grade. */
+export function placeRoadMarker(
+  batch: Batches,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  color: string,
+  pitch = 0,
+  roll = 0,
+) {
+  if (Math.abs(pitch) > 1e-4 || Math.abs(roll) > 1e-4) {
+    batch.shapeOriented(EXTRA_KIT_PARTS.roadMarker, x, y, z, 1, 1, 1, color, yaw, pitch, roll)
+  } else {
+    batch.shape(EXTRA_KIT_PARTS.roadMarker, x, y, z, 1, 1, 1, color, yaw)
   }
 }

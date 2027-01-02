@@ -1,16 +1,16 @@
 # Open Roads: Bay Area — Playtest Card
 
 ## Run It
-`npm run dev` (append `?daylight`, `?night`, `?weather=wet|rain`, `?postfx=0` to disable HDR bloom/scatter, `?building=314942708` Abel Plaza signs, or `?building=174702118` Town Center signs)
+`npm run dev` (append `?daylight`, `?night`, `?weather=wet|rain`, `?place=Sierra+Vista`, or `?postfx=0` to disable HDR bloom/scatter)
 
 ## What's New
-- **Wooden utility poles, transformers & catenary power lines** (`src/arch/microProps.ts`, `src/arch/streetClutter.ts`): creosote PG&E distribution poles (`kitUtilityPole` + `lowGeo`, behind sidewalks `margin >= 2.02`), pole-mounted oil-cooled transformers (~25%), and 4 merged catenary wire ribbons per span (3 top + 1 telecom, `>= 7.3 m` primary / `>= 5.9 m` telecom clearance). Only poles with `>= 1` connected span are emitted (zero orphan bare poles).
-- **Flush storm-drain grates & manhole covers** (`src/arch/microProps.ts`, `src/arch/streetClutter.ts`): dark cast-iron curb-gutter grates (`kitDrainGrate`) and travel-lane manhole covers (`kitManholeCover`), grade-pitched flush to road slope across all curbed streets.
-- **Real OSM backlit business fascia signage** (`src/arch/signAtlas.ts`, `src/shopfronts.ts`, `src/lookdev.ts`): packs real `directory.json` `m.name` records into per-192m-cell power-of-two `CanvasTexture` atlases with category-harmonized palettes and time-of-day backlit HDR glow inside `kitSignBox` cabinets. (Pedestrians intentionally excluded.)
+- **Botanical Sierra / Calaveras canyon flora** (`src/sierraFlora.ts`, `src/sierraVerges.ts`): replaced faceted icosahedron crowns on `oak0`, `oak1`, `leaf0`, `leaf1`, `bendOak`, and `sage` with alpha-cutout leaf-sprig cards, soft shaded inner canopy cores, outward canopy-transferred normals, wind sway, backlit leaf SSS, and day/dusk/night/overcast haze parity (-29% to -40% tris on `bendOak`/`leaf0`).
+- **Asymmetric headlights, wet puddles & sodium pools** (`src/ground.ts`, `src/roadLighting.ts`): US dual-beam projector cones (~38 m left / ~44 m right + shoulder spill), specular wet-road sodium streetlight streaks, dual wheel-path asphalt wear & intersection tire/oil toning, Fresnel rain-puddle sky reflections (`0.08–0.13` roughness), and animated rain ripples (`uWetness > 0.6`), keeping tar-sealant cracks matte.
+- **California Botts' dots & CVC 22514 red hydrant curbs** (`src/arch/microProps.ts`, `src/arch/streetClutter.ts`, `src/lookdev.ts`): retro-reflective amber centerline & white lane-divider studs (`kitRoadMarker`, 10 tris) across two-way arterials and Calaveras Rd, plus red no-parking curb tinting within `4.6 m` of placed hydrants.
 
 ## Visual Proof
-- `/Users/dbronnik/projects/milpitas/verification/step4-living/`: `daylight-sign-abel-north.png`, `daylight-sign-abel-east.png`, `daylight-sign-town-center.png`, `dusk-sign-abel-north.png`, `night-sign-abel-north.png`, `dusk-sign-town-center.png`, `daylight-poles-dixon-landing.png`, `daylight-drains-manhole-south-main.png`, `daylight-drains-manhole-ayer.png`
+- `/Users/dbronnik/projects/milpitas/verification/step5-canyon-roads/`: `calaveras-bendoak-daylight.png`, `calaveras-bendoak-dusk.png`, `calaveras-east-night.png`, `rain-dusk-park-victoria.png`, `rain-daylight-ayer.png`, `wet-dusk-south-main.png`, `dusk-red-curb-hydrant-south-main.png`, `daylight-botts-dots-park-victoria.png`, `night-botts-dots-ayer.png`
 
 ## Rough Edges
-- Live production (`drive.dbronnik.com`) currently serves Step 3 (`a9c7963`, Version ID `b78761c6-e6c1-4cc8-9d1f-a97bfefd5fc7`) until Step 4 is deployed to Cloudflare prod.
-- Catenary spans chain within each 192m cell boundary, so single poles straddling cell edges are pruned to avoid orphan wire-less poles.
+- Live production (`drive.dbronnik.com`) serves Step 4 + Park Victoria pin & Calaveras wall fixes (`a3b9828`, Version ID `b6740d29-85d9-49c9-bc37-9f2063276191`) until Step 5 is deployed.
+- Next recommended polish: **Step 6** (traffic turn signals/brake flare/oncoming canyon glare, rain tire spray & foothill dust FX, glowing hot brake rotors, ambient soundscape).

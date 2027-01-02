@@ -16,6 +16,7 @@ import {
   placeManholeCover,
   placeNewsRack,
   placePoleTransformer,
+  placeRoadMarker,
   placeTrashBin,
   placeUtilityBox,
   placeUtilityPole,
@@ -146,6 +147,39 @@ function isCurbedRoad(road: Road): boolean {
     road.tunnel ||
     road.name === 'Calaveras Road'
   )
+}
+
+function isMarkerRoad(road: Road): boolean {
+  return !(road.freeway || road.deck || road.parking || road.bridge || road.tunnel)
+}
+
+interface PlacedHydrant {
+  x: number
+  z: number
+  inX: number
+  inZ: number
+}
+
+const HYDRANT_CURB_RADIUS_SQ = 4.6 * 4.6
+const CURB_COLOR_DEFAULT = '#aba59d'
+const CURB_COLOR_RED = '#a8322c'
+
+function isHydrantRedCurb(
+  hydrants: PlacedHydrant[],
+  cx: number,
+  cz: number,
+  inX: number,
+  inZ: number,
+): boolean {
+  for (let i = 0; i < hydrants.length; i++) {
+    const h = hydrants[i]
+    const dx = cx - h.x
+    const dz = cz - h.z
+    if (dx * dx + dz * dz < HYDRANT_CURB_RADIUS_SQ && inX * h.inX + inZ * h.inZ > 0.35) {
+      return true
+    }
+  }
+  return false
 }
 
 function getCurbTopo(map: Terrain): CurbTopo {
@@ -322,6 +356,7 @@ function tryPlaceCurbChord(
   batch: Batches,
   map: Terrain,
   decor: Flat,
+  placedHydrants: PlacedHydrant[],
   x0: number,
   z0: number,
   x1: number,
@@ -370,13 +405,17 @@ function tryPlaceCurbChord(
   const dyLocalX = alongLocalX >= 0 ? y1 - y0 : y0 - y1
   const curbRoll = Math.atan2(dyLocalX, horizLen)
   const len3D = Math.hypot(horizLen, dyLocalX) + overlap
-  placeCurb(batch, cx, 0.5 * (y0 + y1), cz, curbYaw, Math.max(0.38, len3D), 0.135, 0.24, '#aba59d', curbRoll)
+  const curbColor = isHydrantRedCurb(placedHydrants, cx, cz, inX, inZ)
+    ? CURB_COLOR_RED
+    : CURB_COLOR_DEFAULT
+  placeCurb(batch, cx, 0.5 * (y0 + y1), cz, curbYaw, Math.max(0.38, len3D), 0.135, 0.24, curbColor, curbRoll)
 }
 
 function emitArcCurbs(
   batch: Batches,
   map: Terrain,
   decor: Flat,
+  placedHydrants: PlacedHydrant[],
   cx: number,
   cz: number,
   rCurb: number,
@@ -399,7 +438,7 @@ function emitArcCurbs(
     const z0 = cz + rVert * Math.sin(a0)
     const x1 = cx + rVert * Math.cos(a1)
     const z1 = cz + rVert * Math.sin(a1)
-    tryPlaceCurbChord(batch, map, decor, x0, z0, x1, z1, -Math.cos(aMid), -Math.sin(aMid), 0.055)
+    tryPlaceCurbChord(batch, map, decor, placedHydrants, x0, z0, x1, z1, -Math.cos(aMid), -Math.sin(aMid), 0.055)
   }
 }
 
@@ -439,8 +478,11 @@ export function decorateStreetCell({
   const poleDistByRoad = new Map<string, number>()
   const drainDistByRoad = new Map<string, number>()
   const manholeDistByRoad = new Map<string, number>()
+  const amberDotDistByRoad = new Map<string, number>()
+  const whiteDotDistByRoad = new Map<string, number>()
   const polesByRoad = new Map<string, PoleNode[]>()
   const placedProps: [number, number][] = []
+  const placedHydrants: PlacedHydrant[] = []
 
   const tooCloseToProp = (x: number, z: number, minDist: number) => {
     const r2 = minDist * minDist
@@ -450,6 +492,65 @@ export function decorateStreetCell({
       if (dx * dx + dz * dz < r2) return true
     }
     return false
+  }
+
+  // 2. Deterministic urban street-edge fire hydrants (curb-edge furniture zone) &
+  //    PG&E utility transformer boxes (strictly BEHIND the 0.46..2.00m pedestrian sidewalk!).
+  //    Runs BEFORE curb emission so California CVC 22514 red no-parking hydrant curbs
+  //    within 4.6m on the same side of the road can be tinted #a8322c with zero extra geometry.
+  for (const seg of segments) {
+    const road = seg.road
+    if (!isCurbedRoad(road)) continue
+
+    const halfW = road.width * 0.5
+    const segLen = seg.l
+    if (segLen < 2.2) continue
+
+    const prevDist = distByRoad.get(road.name) ?? 0
+    distByRoad.set(road.name, prevDist + segLen)
+    const spacing = road.rank <= 2 ? 96 : 112
+    const k0 = Math.floor(prevDist / spacing)
+    const k1 = Math.floor((prevDist + segLen) / spacing)
+    if (k1 !== k0) {
+      const t = ((k0 + 1) * spacing - prevDist) / segLen
+      const pickSeed = Math.round(seg.a[0] * 17 + seg.a[1] * 31 + k0 * 97)
+      // On one-way divided arterials (road.dir), place props strictly on the outer right verge (+1), never center medians!
+      const sign: -1 | 1 = road.dir ? 1 : hashUnit(pickSeed, 1) < 0.5 ? -1 : 1
+      const isHydrant = hashUnit(pickSeed, 2) < 0.68
+      const vergeOffset = sign * (halfW + (isHydrant ? 0.54 : 2.58))
+      const [px, pz] = sidePoint(seg, t, vergeOffset)
+
+      const hit = map.closest(px, pz, 0)
+      const minMargin = isHydrant ? 0.46 : 2.15
+      if (
+        !excludedZone(px, pz) &&
+        !(map.parking?.contains(px, pz) || map.driveways.contains(px, pz) || map.rail?.occupied(px, pz, 2.2)) &&
+        !nearJunction(map, px, pz, 5.2) &&
+        !inPavingPlot(decor.paving, px, pz, 1.05) &&
+        !nearHardware(streetAssets, px, pz, 4.2) &&
+        !(collision(px, pz, 1.55) || obstructed?.(px, pz, 1.65)) &&
+        !tooCloseToProp(px, pz, 5.0) &&
+        hit.margin >= minMargin
+      ) {
+        const propYaw = -seg.heading - sign * (Math.PI * 0.5)
+        const py = map.height(px, pz)
+        if (isHydrant) {
+          // Classic Santa Clara County yellow fire hydrant (occasional red commercial hydrant)
+          const col = road.rank <= 2 && hashUnit(pickSeed, 3) < 0.25 ? '#b93f34' : '#d8aa2c'
+          placeHydrant(batch, px, py, pz, propYaw, col)
+          placedHydrants.push({
+            x: px,
+            z: pz,
+            inX: -sign * Math.cos(seg.heading),
+            inZ: -sign * Math.sin(seg.heading),
+          })
+        } else {
+          // Pad-mounted PG&E dark-sage electrical transformer / telecom cabinet (off sidewalk!)
+          placeUtilityBox(batch, px, py, pz, propYaw, 1.06, 1.14, 0.88, '#4c6a53')
+        }
+        placedProps.push([px, pz])
+      }
+    }
   }
 
   for (const seg of segments) {
@@ -502,51 +603,7 @@ export function decorateStreetCell({
         const t1 = tMin + ((tMax - tMin) * (i + 1)) / pieceCount
         const [x0, z0] = sidePoint(seg, t0, offset)
         const [x1, z1] = sidePoint(seg, t1, offset)
-        tryPlaceCurbChord(batch, map, decor, x0, z0, x1, z1, inX, inZ, overlap)
-      }
-    }
-
-    if (segLen < 2.2) continue
-
-    // 2. Deterministic urban street-edge fire hydrants (curb-edge furniture zone) &
-    //    PG&E utility transformer boxes (strictly BEHIND the 0.46..2.00m pedestrian sidewalk!).
-    const prevDist = distByRoad.get(road.name) ?? 0
-    distByRoad.set(road.name, prevDist + segLen)
-    const spacing = road.rank <= 2 ? 96 : 112
-    const k0 = Math.floor(prevDist / spacing)
-    const k1 = Math.floor((prevDist + segLen) / spacing)
-    if (k1 !== k0) {
-      const t = ((k0 + 1) * spacing - prevDist) / segLen
-      const pickSeed = Math.round(seg.a[0] * 17 + seg.a[1] * 31 + k0 * 97)
-      // On one-way divided arterials (road.dir), place props strictly on the outer right verge (+1), never center medians!
-      const sign: -1 | 1 = road.dir ? 1 : hashUnit(pickSeed, 1) < 0.5 ? -1 : 1
-      const isHydrant = hashUnit(pickSeed, 2) < 0.68
-      const vergeOffset = sign * (halfW + (isHydrant ? 0.54 : 2.58))
-      const [px, pz] = sidePoint(seg, t, vergeOffset)
-
-      const hit = map.closest(px, pz, 0)
-      const minMargin = isHydrant ? 0.46 : 2.15
-      if (
-        !excludedZone(px, pz) &&
-        !(map.parking?.contains(px, pz) || map.driveways.contains(px, pz) || map.rail?.occupied(px, pz, 2.2)) &&
-        !nearJunction(map, px, pz, 5.2) &&
-        !inPavingPlot(decor.paving, px, pz, 1.05) &&
-        !nearHardware(streetAssets, px, pz, 4.2) &&
-        !(collision(px, pz, 1.55) || obstructed?.(px, pz, 1.65)) &&
-        !tooCloseToProp(px, pz, 5.0) &&
-        hit.margin >= minMargin
-      ) {
-        const propYaw = -seg.heading - sign * (Math.PI * 0.5)
-        const py = map.height(px, pz)
-        if (isHydrant) {
-          // Classic Santa Clara County yellow fire hydrant (occasional red commercial hydrant)
-          const col = road.rank <= 2 && hashUnit(pickSeed, 3) < 0.25 ? '#b93f34' : '#d8aa2c'
-          placeHydrant(batch, px, py, pz, propYaw, col)
-        } else {
-          // Pad-mounted PG&E dark-sage electrical transformer / telecom cabinet (off sidewalk!)
-          placeUtilityBox(batch, px, py, pz, propYaw, 1.06, 1.14, 0.88, '#4c6a53')
-        }
-        placedProps.push([px, pz])
+        tryPlaceCurbChord(batch, map, decor, placedHydrants, x0, z0, x1, z1, inX, inZ, overlap)
       }
     }
 
@@ -914,18 +971,84 @@ export function decorateStreetCell({
     }
   }
 
+  // 6. California Botts'-dot / cat's-eye raised pavement reflectors.
+  //    Amber centerline studs (#f0a42c) every ~14m along two-way arterials & Calaveras Road;
+  //    white lane-divider studs (#e8edf2) every ~16m on multi-lane urban arterials (lanes >= 3).
+  for (const seg of segments) {
+    const road = seg.road
+    if (!isMarkerRoad(road)) continue
+    const segLen = seg.l
+    if (segLen < 0.45) continue
+
+    const tanX = seg.dx / segLen
+    const tanZ = seg.dz / segLen
+    const markerYaw = Math.atan2(tanX, tanZ)
+
+    const tryMarkerAt = (t: number, offset: number, color: string) => {
+      const clampedT = Math.max(0.02, Math.min(0.98, t))
+      const [mx, mz] = sidePoint(seg, clampedT, offset)
+      if (
+        excludedZone(mx, mz) ||
+        map.parking?.contains(mx, mz) ||
+        map.driveways.contains(mx, mz) ||
+        map.rail?.occupied(mx, mz, 2.2) ||
+        nearJunction(map, mx, mz, 5.0)
+      ) {
+        return
+      }
+      const my = map.height(mx, mz)
+      const my0 = map.height(mx - tanX * 0.4, mz - tanZ * 0.4)
+      const my1 = map.height(mx + tanX * 0.4, mz + tanZ * 0.4)
+      const dy = my1 - my0
+      if (Math.abs(dy) > 0.22) return
+      const pitch = -Math.atan2(dy, 0.8)
+      placeRoadMarker(batch, mx, my + 0.008, mz, markerYaw, color, pitch)
+    }
+
+    if ((road.rank >= 2 && !road.dir) || road.name === 'Calaveras Road') {
+      const amberSpacing = 14
+      const prevAmber = amberDotDistByRoad.get(road.name) ?? 0
+      amberDotDistByRoad.set(road.name, prevAmber + segLen)
+      const ak0 = Math.floor(prevAmber / amberSpacing)
+      const ak1 = Math.floor((prevAmber + segLen) / amberSpacing)
+      for (let k = ak0 + 1; k <= ak1; k++) {
+        tryMarkerAt((k * amberSpacing - prevAmber) / segLen, 0, '#f0a42c')
+      }
+    }
+
+    if (road.rank >= 2 && road.lanes >= 3) {
+      const whiteSpacing = 16
+      const prevWhite = whiteDotDistByRoad.get(road.name) ?? 0
+      whiteDotDistByRoad.set(road.name, prevWhite + segLen)
+      const wk0 = Math.floor(prevWhite / whiteSpacing)
+      const wk1 = Math.floor((prevWhite + segLen) / whiteSpacing)
+      if (wk1 !== wk0) {
+        const halfW = road.width * 0.5
+        const laneW = road.width / road.lanes
+        for (let k = wk0 + 1; k <= wk1; k++) {
+          const wt = (k * whiteSpacing - prevWhite) / segLen
+          for (let lane = 1; lane < road.lanes; lane++) {
+            const offset = -halfW + lane * laneW
+            if (!road.dir && Math.abs(offset) < 0.35) continue
+            tryMarkerAt(wt, offset, '#e8edf2')
+          }
+        }
+      }
+    }
+  }
+
   // 1b. Smooth curved outer bend arc curbs where two curbed segments meet at >= 8 deg bend
   if (bends) {
     for (const bend of bends) {
       const baseTheta = bend.outSign === 1 ? bend.h0 : bend.h0 + Math.PI
-      emitArcCurbs(batch, map, decor, bend.pt[0], bend.pt[1], bend.halfW + 0.21, baseTheta, bend.dH, 1)
+      emitArcCurbs(batch, map, decor, placedHydrants, bend.pt[0], bend.pt[1], bend.halfW + 0.21, baseTheta, bend.dH, 1)
     }
   }
 
   // 1c. Smooth semicircular cul-de-sac / dead-end bulb curbs (e.g. Yampa Ct, Rosegarden Ct)
   if (bulbs) {
     for (const bulb of bulbs) {
-      emitArcCurbs(batch, map, decor, bulb.pt[0], bulb.pt[1], bulb.halfW + 0.21, bulb.outHeading, -Math.PI, 6)
+      emitArcCurbs(batch, map, decor, placedHydrants, bulb.pt[0], bulb.pt[1], bulb.halfW + 0.21, bulb.outHeading, -Math.PI, 6)
     }
   }
 }

@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { Batches } from '../src/batch.ts'
-import { Terrain, bucket, segDist } from '../src/map.ts'
+import { STRIDE, Terrain, bucket, segDist } from '../src/map.ts'
 import { decodeRoof } from '../src/roof.ts'
 import { survey } from '../src/survey.ts'
 import {
@@ -51,6 +51,7 @@ registerHooks({
 })
 
 const { populate: populateParkingRow } = await import('../src/parkingScene.ts')
+const { specimen: floraSpecimen } = await import('../src/sierraFlora.ts')
 
 const read = (p) => JSON.parse(readFileSync(p, 'utf8'))
 
@@ -60,7 +61,7 @@ registerMicroPropKit(testBatch)
 const partKeys = Object.values(KIT_PARTS)
 assert.equal(partKeys.length, 19, 'expected 19 registered frozen kit parts')
 const extraPartKeys = Object.values(EXTRA_KIT_PARTS)
-assert.equal(extraPartKeys.length, 9, 'expected 9 registered Step 2b+4 extra kit parts')
+assert.equal(extraPartKeys.length, 10, 'expected 10 registered Step 2b+4+5 extra kit parts')
 for (const expectedKey of [
   'kitBench',
   'kitBikeRack',
@@ -71,6 +72,7 @@ for (const expectedKey of [
   'kitPoleTransformer',
   'kitDrainGrate',
   'kitManholeCover',
+  'kitRoadMarker',
 ]) {
   assert(extraPartKeys.includes(expectedKey), `missing expected EXTRA_KIT_PARTS entry: ${expectedKey}`)
 }
@@ -132,6 +134,7 @@ const extraBudgets = {
   [EXTRA_KIT_PARTS.poleTransformer]: 68,
   [EXTRA_KIT_PARTS.drainGrate]: 48,
   [EXTRA_KIT_PARTS.manholeCover]: 40,
+  [EXTRA_KIT_PARTS.roadMarker]: 20,
 }
 const extraTriCounts = {}
 for (const key of extraPartKeys) {
@@ -158,7 +161,15 @@ for (const key of extraPartKeys) {
   assert(spec.cullDistance && spec.cullDistance >= 100 && spec.cullDistance <= 400, `${key}: invalid cullDistance`)
   assert(spec.mobileCullDistance && spec.mobileCullDistance < spec.cullDistance, `${key}: invalid mobileCullDistance`)
 }
-console.log('Kit geometry audit PASSED (19 frozen + 9 Step 2b/4 extra parts outward-wound, indexed, within tri budget):', {
+{
+  const rmSpec = testBatch.parts.get(EXTRA_KIT_PARTS.roadMarker)
+  assert.equal(rmSpec.cullDistance, 135, 'kitRoadMarker cullDistance should be 135')
+  assert.equal(rmSpec.mobileCullDistance, 85, 'kitRoadMarker mobileCullDistance should be 85')
+  assert.equal(rmSpec.castShadow, false, 'kitRoadMarker should not castShadow')
+  assert.equal(rmSpec.receiveShadow, false, 'kitRoadMarker should not receiveShadow')
+  assert.equal(rmSpec.tier, 'micro', 'kitRoadMarker tier should be micro')
+}
+console.log('Kit geometry audit PASSED (19 frozen + 10 Step 2b/4/5 extra parts outward-wound, indexed, within tri budget):', {
   frozen: triCounts,
   extra: extraTriCounts,
 })
@@ -814,6 +825,8 @@ const samplePoints = [
   [-1619, 2900, 'south-main'], // South Main St arterial bench + bike rack
   [-1735, -563, 'milpitas-blvd'], // N Milpitas Blvd arterial furniture
   [-2544, -2394, 'dixon-landing'], // Dixon Landing Rd arterial bench + news rack
+  [2131.8, -1027.76, 'calaveras-west'], // Calaveras Rd canyon centerline Botts' dots
+  [3677.28, -1047.61, 'calaveras-east'], // Sierra canyon eastern Calaveras Rd
 ]
 let curbCount = 0
 let hillCurbCount = 0
@@ -821,6 +834,7 @@ let hillSlopedCurbs = 0
 let yampaBulbCurbs = 0
 let rosegardenBulbCurbs = 0
 let hydrantCount = 0
+let redCurbCount = 0
 let utilityCount = 0
 let benchCount = 0
 let bikeRackCount = 0
@@ -832,7 +846,15 @@ let minPrimaryWireClear = Infinity
 let minTelecomWireClear = Infinity
 let drainGrateCount = 0
 let manholeCount = 0
+let amberMarkerCount = 0
+let whiteMarkerCount = 0
+let calaverasAmberCount = 0
 let wheelStopCount = 0
+
+const redCurbHex = new T.Color('#a8322c')
+const amberMarkerHex = new T.Color('#f0a42c')
+const whiteMarkerHex = new T.Color('#e8edf2')
+const tmpColor = new T.Color()
 
 for (const [sx, sz, tag] of samplePoints) {
   const key = bucket(sx, sz)
@@ -850,6 +872,14 @@ for (const [sx, sz, tag] of samplePoints) {
   const pPlus = new T.Vector3()
   const pMinus = new T.Vector3()
   const pFwd = new T.Vector3()
+  const cellHydrants = []
+  const cellRedCurbs = []
+  for (const cell of cellBatch.cells.values()) {
+    for (const inst of cell.pieces.get(KIT_PARTS.hydrant) ?? []) {
+      const hp = new T.Vector3().setFromMatrixPosition(inst.model)
+      cellHydrants.push(hp)
+    }
+  }
   for (const cell of cellBatch.cells.values()) {
     for (const [part, list] of cell.pieces) {
       for (const inst of list) {
@@ -858,6 +888,15 @@ for (const [sx, sz, tag] of samplePoints) {
         if (part === KIT_PARTS.curbSegment) {
           curbCount++
           assert(hit.margin >= 0.08, `curb encroached road asphalt: margin=${hit.margin} at (${posVec.x},${posVec.z})`)
+          if (inst.col) {
+            tmpColor.copy(inst.col)
+            if (Math.abs(tmpColor.r - redCurbHex.r) < 0.02 && Math.abs(tmpColor.g - redCurbHex.g) < 0.02 && Math.abs(tmpColor.b - redCurbHex.b) < 0.02) {
+              redCurbCount++
+              cellRedCurbs.push(posVec.clone())
+              const minHydrantDist = Math.min(...cellHydrants.map((hp) => Math.hypot(hp.x - posVec.x, hp.z - posVec.z)))
+              assert(minHydrantDist <= 4.61, `red hydrant curb #a8322c too far from hydrant: ${minHydrantDist.toFixed(2)}m`)
+            }
+          }
           if (tag === 'seacliff') {
             hillCurbCount++
             pPlus.set(0.5, 0, 0).applyMatrix4(inst.model)
@@ -916,6 +955,38 @@ for (const [sx, sz, tag] of samplePoints) {
           assert(hit.margin < -0.5, `manhole cover outside travel lane: margin=${hit.margin.toFixed(2)}`)
           const gy = map.height(posVec.x, posVec.z)
           assert(Math.abs(posVec.y - (gy + 0.008)) < 0.05, `manhole cover not flush with road: dy=${(posVec.y - gy).toFixed(3)}`)
+        } else if (part === EXTRA_KIT_PARTS.roadMarker) {
+          const gy = map.height(posVec.x, posVec.z)
+          assert(Math.abs(posVec.y - (gy + 0.008)) < 0.05, `roadMarker not flush with road: dy=${(posVec.y - gy).toFixed(3)}`)
+          assert(hit.margin < 0.05, `roadMarker outside road pavement: margin=${hit.margin.toFixed(2)} at (${posVec.x.toFixed(1)},${posVec.z.toFixed(1)})`)
+          // Check clear of junctions (>= 5.0m beyond junction radius)
+          const jb = bucket(posVec.x, posVec.z)
+          for (let dj = -1; dj <= 1; dj++) {
+            for (let di = -1; di <= 1; di++) {
+              const jlist = map.junctionTiles.get(jb + di + dj * STRIDE)
+              if (!jlist) continue
+              for (const j of jlist) {
+                const d = Math.hypot(j.p[0] - posVec.x, j.p[1] - posVec.z)
+                assert(d >= j.radius + 4.95, `roadMarker too close to junction: d=${d.toFixed(2)} < ${j.radius + 5.0}`)
+              }
+            }
+          }
+          tmpColor.copy(inst.col)
+          const isAmber =
+            Math.abs(tmpColor.r - amberMarkerHex.r) < 0.02 &&
+            Math.abs(tmpColor.g - amberMarkerHex.g) < 0.02 &&
+            Math.abs(tmpColor.b - amberMarkerHex.b) < 0.02
+          const isWhite =
+            Math.abs(tmpColor.r - whiteMarkerHex.r) < 0.02 &&
+            Math.abs(tmpColor.g - whiteMarkerHex.g) < 0.02 &&
+            Math.abs(tmpColor.b - whiteMarkerHex.b) < 0.02
+          assert(isAmber || isWhite, `unexpected roadMarker color: #${inst.col.getHexString()}`)
+          if (isAmber) {
+            amberMarkerCount++
+            if (tag.startsWith('calaveras-')) calaverasAmberCount++
+          } else {
+            whiteMarkerCount++
+          }
         }
       }
     }
@@ -944,6 +1015,9 @@ assert(
   `invalid catenary wires (orphan pole detected?): spans=${wireSpanCount}, poles=${poleCount}, primary=${minPrimaryWireClear}, telecom=${minTelecomWireClear}`,
 )
 assert(drainGrateCount >= 4 && manholeCount >= 4, `expected drain grates & manholes, got drains=${drainGrateCount}, manholes=${manholeCount}`)
+assert(redCurbCount > 0, `expected CVC 22514 red hydrant curbs (#a8322c) near sampled hydrants (hydrants=${hydrantCount})`)
+assert(amberMarkerCount >= 10 && whiteMarkerCount >= 10, `expected amber & white Botts' dots across sampled arterials, got amber=${amberMarkerCount}, white=${whiteMarkerCount}`)
+assert(calaverasAmberCount >= 2, `expected amber centerline Botts' dots on Calaveras Road, got ${calaverasAmberCount}`)
 
 // Check parking wheel stops, cart corrals, dumpster enclosures & protective bollards across ALL parking rows
 const stopBatch = new Batches(testBatch)
@@ -1014,6 +1088,10 @@ console.log('Street clutter, cul-de-sac curbs, furniture & parking-lot clutter s
   minTelecomWireClear: Number.isFinite(minTelecomWireClear) ? +minTelecomWireClear.toFixed(2) : null,
   drainGrateCount,
   manholeCount,
+  redCurbCount,
+  amberMarkerCount,
+  whiteMarkerCount,
+  calaverasAmberCount,
   wheelStopCount,
   cartCorralCount,
   minCorralAisle: +minCorralAisle.toFixed(2),
@@ -1021,3 +1099,54 @@ console.log('Street clutter, cul-de-sac curbs, furniture & parking-lot clutter s
   minDumpsterAisle: +minDumpsterAisle.toFixed(2),
   dumpsterBollardCount,
 })
+
+// 5. Step 5 botanical flora geometry audit (src/sierraFlora.ts)
+{
+  const kinds = ['oak0', 'oak1', 'leaf0', 'leaf1', 'bendOak', 'sage', 'grass', 'heads', 'rock', 'chip']
+  const floraSummary = {}
+  for (const kind of kinds) {
+    const geo = floraSpecimen(kind)
+    const pos = geo.getAttribute('position')
+    const norm = geo.getAttribute('normal')
+    const tint = geo.getAttribute('tint')
+    const uv = geo.getAttribute('uv')
+    const idx = geo.getIndex()
+    assert(pos && pos.count > 0, `flora ${kind}: missing position`)
+    assert(norm && norm.count === pos.count, `flora ${kind}: missing/mismatched normal`)
+    assert(tint && tint.count === pos.count, `flora ${kind}: missing/mismatched tint`)
+    assert(uv && uv.count === pos.count, `flora ${kind}: missing/mismatched uv`)
+    assert(idx && idx.count > 0 && idx.count % 3 === 0, `flora ${kind}: missing/invalid index`)
+    let minY = Infinity
+    let maxY = -Infinity
+    let topIdx = 0
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i)
+      assert(Number.isFinite(px) && Number.isFinite(py) && Number.isFinite(pz), `flora ${kind}: non-finite pos at ${i}`)
+      const nx = norm.getX(i), ny = norm.getY(i), nz = norm.getZ(i)
+      const nLen = Math.hypot(nx, ny, nz)
+      assert(Number.isFinite(nLen) && nLen > 0.85 && nLen < 1.15, `flora ${kind}: non-unit normal ${nLen} at ${i}`)
+      const u = uv.getX(i), v = uv.getY(i)
+      assert(Number.isFinite(u) && Number.isFinite(v), `flora ${kind}: non-finite UV (${u},${v})`)
+      if (kind !== 'rock' && kind !== 'chip') {
+        assert(u >= -0.01 && u <= 1.01 && v >= -0.01 && v <= 1.01, `flora ${kind}: atlas UV out of [0,1] (${u},${v})`)
+      }
+      if (py < minY) minY = py
+      if (py > maxY) {
+        maxY = py
+        topIdx = i
+      }
+    }
+    for (let i = 0; i < idx.count; i++) {
+      const vi = idx.getX(i)
+      assert(vi >= 0 && vi < pos.count, `flora ${kind}: OOB index ${vi}`)
+    }
+    if (kind === 'bendOak') {
+      assert(maxY >= 0.99 && maxY <= 1.01, `flora bendOak top Y pin out of bounds: ${maxY}`)
+      assert(minY >= -0.15 && minY <= 0.05, `flora bendOak root Y out of bounds: ${minY}`)
+      const tx = pos.getX(topIdx), tz = pos.getZ(topIdx)
+      assert(Math.abs(tx - 4.79 / 16) < 0.01 && Math.abs(tz - 2.32 / 16) < 0.01, `flora bendOak top XZ pin mismatch: (${tx.toFixed(4)}, ${tz.toFixed(4)})`)
+    }
+    floraSummary[kind] = { tris: idx.count / 3, verts: pos.count }
+  }
+  console.log('Step 5 sierraFlora specimen audit PASSED (UVs, finite pos/norms, bendOak pin):', floraSummary)
+}

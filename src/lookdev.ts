@@ -1059,3 +1059,75 @@ export function createBacklitSignFaceMaterial(map: T.CanvasTexture): T.MeshStand
   }
   return mat
 }
+
+/**
+ * Retro-reflective California Botts'-dot / cat's-eye pavement marker material.
+ * Matte glazed ceramic dots in daylight; crisp grazing-angle glowing amber/white
+ * reflectors at dusk/night kept cleanly below blinding bloom levels.
+ */
+export function createRoadReflectorMaterial(): T.MeshStandardMaterial {
+  const mat = new T.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: T.FrontSide,
+    roughness: 0.42,
+    metalness: 0.08,
+    envMapIntensity: 0.55,
+  })
+  mat.customProgramCacheKey = () => 'ld-road-reflector-v1'
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uDaylight = lookdevUniforms.uDaylight
+    shader.uniforms.uNight = lookdevUniforms.uNight
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vLdWorldPos;
+        varying vec3 vLdWorldNormal;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 ldWp = vec4( transformed, 1.0 );
+        vec3 ldWn = objectNormal;
+        #ifdef USE_INSTANCING
+          ldWp = instanceMatrix * ldWp;
+          ldWn = mat3( instanceMatrix ) * ldWn;
+        #endif
+        ldWp = modelMatrix * ldWp;
+        vLdWorldPos = ldWp.xyz;
+        vLdWorldNormal = normalize( mat3( modelMatrix ) * ldWn );`,
+      )
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uDaylight;
+        uniform float uNight;
+        varying vec3 vLdWorldPos;
+        varying vec3 vLdWorldNormal;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix( 0.24, 0.58, uDaylight );`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        vec3 ldRefN = normalize( vLdWorldNormal );
+        vec3 ldRefV = normalize( cameraPosition - vLdWorldPos );
+        float ldNdotV = clamp( dot( ldRefN, ldRefV ), 0.0, 1.0 );
+        float ldLensFace = 1.0 - smoothstep( 0.52, 0.90, abs( ldRefN.y ) );
+        float ldGrazing = pow( max( 1.0 - ldNdotV, 0.0 ), 1.65 );
+        float ldAlign = smoothstep( 0.03, 0.45, ldNdotV );
+        float ldGlint = mix( 0.28, 1.0, ldLensFace ) * ( 0.34 + 0.66 * ldGrazing ) * ( 0.42 + 0.58 * ldAlign );
+        float ldNightMask = ( 1.0 - smoothstep( 0.22, 0.88, uDaylight ) ) * mix( 0.62, 1.0, uNight );
+        float ldReflectGain = ldNightMask * ( 0.22 + 0.72 * ldGlint );
+        totalEmissiveRadiance += diffuseColor.rgb * ldReflectGain;`,
+      )
+  }
+  return mat
+}
